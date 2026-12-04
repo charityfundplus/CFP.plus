@@ -1,0 +1,16 @@
+variables=36 collections=3 contrastPairs=14 fails=1 booths=100
+HUB69 1.1.0            --ink/--paper 11.28 text:PASS ui:PASS
+HUB69 1.1.0            --ink/--surface 12.22 text:PASS ui:PASS
+HUB69 1.1.0            --muted/--paper 5.68 text:PASS ui:PASS
+HUB69 1.1.0            --muted/--surface 6.15 text:PASS ui:PASS
+HUB69 1.1.0            --on-accent/--green 9.83 text:PASS ui:PASS
+HUB69 1.1.0            --green/--surface 9.74 text:PASS ui:PASS
+HUB69 1.1.0            --amber/--warning-surface 5.6 text:PASS ui:PASS
+HUB69 1.1.0            --ink/--lime 9.66 text:PASS ui:PASS
+HUB69 1.1.0            --line/--surface 1.31 text:FAIL ui:FAIL
+styles.css gốc (main)  --ink/--surface 17.31 text:PASS ui:PASS
+styles.css gốc (main)  --muted/--surface 5.46 text:PASS ui:PASS
+styles.css gốc (main)  white/--accent 5.26 text:PASS ui:PASS
+styles.css gốc (main)  white/--accent-dark 7.93 text:PASS ui:PASS
+styles.css gốc (main)  --accent/white 5.26 text:PASS ui:PASS
+unique slots 100 nonNullIds 0

@@ -1,0 +1,4110 @@
+{
+  "_meta": {
+    "source": "Notion • Hoa Kỳ 🇺🇸 • 100 Doanh nghiệp lớn ưu tiên CFP+ • https://app.notion.com/p/3e4caac9a5578151ae45d6204c29c1c8",
+    "fieldTemplate": "Notion • TMTC 8682 • Mẫu Chuẩn Sản Phẩm • Hàng Hóa • Tài Sản v0.1 • https://app.notion.com/p/3e5caac9a55781288304db5cf5b9eb9a",
+    "rule": "boothSlot chỉ là vị trí hiển thị sandbox, KHÔNG phải Canonical/Enterprise ID. ID gọi lại từ Registry khi đối chiếu; không cấp trùng. Không dùng logo/nhãn hiệu khi chưa có quyền.",
+    "count": 100
+  },
+  "booths": [
+    {
+      "boothSlot": "US-0-01",
+      "displayName": "NVIDIA",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-02",
+      "displayName": "Apple",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-03",
+      "displayName": "Microsoft",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-04",
+      "displayName": "Alphabet",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-05",
+      "displayName": "Amazon",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-06",
+      "displayName": "Meta Platforms",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-07",
+      "displayName": "Broadcom",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-08",
+      "displayName": "Oracle",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-09",
+      "displayName": "IBM",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-0-10",
+      "displayName": "Cisco",
+      "sourceGroup": {
+        "order": 0,
+        "label": "Công nghệ • AI • Cloud • Semiconductor"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-01",
+      "displayName": "JPMorgan Chase",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-02",
+      "displayName": "Bank of America",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-03",
+      "displayName": "Citigroup",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-04",
+      "displayName": "Wells Fargo",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-05",
+      "displayName": "Goldman Sachs",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-06",
+      "displayName": "Morgan Stanley",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-07",
+      "displayName": "American Express",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-08",
+      "displayName": "Visa",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-09",
+      "displayName": "Mastercard",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-1-10",
+      "displayName": "Berkshire Hathaway",
+      "sourceGroup": {
+        "order": 1,
+        "label": "Tài chính • Ngân hàng • Thanh toán • Đầu tư"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-01",
+      "displayName": "BlackRock",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-02",
+      "displayName": "Vanguard",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-03",
+      "displayName": "Fidelity Investments",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-04",
+      "displayName": "State Street",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-05",
+      "displayName": "Capital Group",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-06",
+      "displayName": "Blackstone",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-07",
+      "displayName": "KKR",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-08",
+      "displayName": "Apollo Global Management",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-09",
+      "displayName": "T. Rowe Price",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-2-10",
+      "displayName": "Franklin Templeton",
+      "sourceGroup": {
+        "order": 2,
+        "label": "Asset Management • Private Capital"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-01",
+      "displayName": "ExxonMobil",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-02",
+      "displayName": "Chevron",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-03",
+      "displayName": "ConocoPhillips",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-04",
+      "displayName": "NextEra Energy",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-05",
+      "displayName": "Duke Energy",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-06",
+      "displayName": "Southern Company",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-07",
+      "displayName": "GE Vernova",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-08",
+      "displayName": "Kinder Morgan",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-09",
+      "displayName": "Enterprise Products Partners",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-3-10",
+      "displayName": "Phillips 66",
+      "sourceGroup": {
+        "order": 3,
+        "label": "Năng lượng • Dầu khí • Điện • Hạ tầng năng lượng"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-01",
+      "displayName": "Boeing",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-02",
+      "displayName": "Lockheed Martin",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-03",
+      "displayName": "RTX",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-04",
+      "displayName": "GE Aerospace",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-05",
+      "displayName": "Caterpillar",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-06",
+      "displayName": "Deere & Company",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-07",
+      "displayName": "Honeywell Technologies",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-08",
+      "displayName": "3M",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-09",
+      "displayName": "Northrop Grumman",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-4-10",
+      "displayName": "General Dynamics",
+      "sourceGroup": {
+        "order": 4,
+        "label": "Công nghiệp • Hàng không • Quốc phòng • Thiết bị"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-01",
+      "displayName": "Tesla",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-02",
+      "displayName": "General Motors",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-03",
+      "displayName": "Ford Motor",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-04",
+      "displayName": "UPS",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-05",
+      "displayName": "FedEx",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-06",
+      "displayName": "Delta Air Lines",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-07",
+      "displayName": "United Airlines Holdings",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-08",
+      "displayName": "American Airlines Group",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-09",
+      "displayName": "Union Pacific",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-5-10",
+      "displayName": "CSX",
+      "sourceGroup": {
+        "order": 5,
+        "label": "Ô tô • Mobility • Logistics • Transportation"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-01",
+      "displayName": "UnitedHealth Group",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-02",
+      "displayName": "CVS Health",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-03",
+      "displayName": "McKesson",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-04",
+      "displayName": "Cencora",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-05",
+      "displayName": "Johnson & Johnson",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-06",
+      "displayName": "Eli Lilly",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-07",
+      "displayName": "Merck",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-08",
+      "displayName": "Pfizer",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-09",
+      "displayName": "Abbott Laboratories",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-6-10",
+      "displayName": "Thermo Fisher Scientific",
+      "sourceGroup": {
+        "order": 6,
+        "label": "Y tế • Dược • Thiết bị y tế"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-01",
+      "displayName": "Walmart",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-02",
+      "displayName": "Costco Wholesale",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-03",
+      "displayName": "Home Depot",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-04",
+      "displayName": "Lowe's",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-05",
+      "displayName": "Procter & Gamble",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-06",
+      "displayName": "Coca-Cola",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-07",
+      "displayName": "PepsiCo",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-08",
+      "displayName": "Nike",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-09",
+      "displayName": "Starbucks",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-7-10",
+      "displayName": "McDonald's",
+      "sourceGroup": {
+        "order": 7,
+        "label": "Retail • Consumer • Food • Global Brands"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-01",
+      "displayName": "AT&T",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-02",
+      "displayName": "Verizon",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-03",
+      "displayName": "Comcast",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-04",
+      "displayName": "T-Mobile US",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-05",
+      "displayName": "Walt Disney",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-06",
+      "displayName": "Netflix",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-07",
+      "displayName": "Warner Bros. Discovery",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-08",
+      "displayName": "Charter Communications",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-09",
+      "displayName": "Adobe",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-8-10",
+      "displayName": "Salesforce",
+      "sourceGroup": {
+        "order": 8,
+        "label": "Telecom • Media • Digital Platforms"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-01",
+      "displayName": "Dow",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-02",
+      "displayName": "DuPont",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-03",
+      "displayName": "Linde",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-04",
+      "displayName": "Nucor",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-05",
+      "displayName": "Freeport-McMoRan",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-06",
+      "displayName": "Prologis",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-07",
+      "displayName": "CBRE Group",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-08",
+      "displayName": "Equinix",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-09",
+      "displayName": "Digital Realty",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    },
+    {
+      "boothSlot": "US-9-10",
+      "displayName": "Waste Management",
+      "sourceGroup": {
+        "order": 9,
+        "label": "Materials • Chemicals • Real Estate • Business Infrastructure"
+      },
+      "market": "US",
+      "platforms": {
+        "website9397": "booth-card",
+        "tmtc8682": "listing + RFQ",
+        "forum3374": "thread"
+      },
+      "tradeDirection": [
+        "US→Global",
+        "Global→US"
+      ],
+      "transactionTypes": [
+        "SELL",
+        "BUY",
+        "TRADE",
+        "RFQ",
+        "QUOTE",
+        "SUPPLY"
+      ],
+      "ids": {
+        "enterpriseId": null,
+        "countryId": null,
+        "parent": null,
+        "did": null,
+        "canonical": null
+      },
+      "legalNameVerified": false,
+      "officialUrl": null,
+      "ads": {
+        "status": "NOT STARTED",
+        "creativeOwner": "Canva / Muse (đề xuất)",
+        "claimsRequireEvidence": true
+      },
+      "status": "DRAFT • CHƯA LIÊN HỆ • KHÔNG PHẢI ĐỐI TÁC"
+    }
+  ]
+}
