@@ -1,0 +1,671 @@
+{
+  "_meta": {
+    "source": "hub69/ui/public/design-tokens.json",
+    "sourceVersion": "1.1.0",
+    "target": "Figma Variables REST POST /v1/files/:file_key/variables (Enterprise + Full seat + file_variables:write) HOẶC Figma MCP remote (use_figma) HOẶC nhập tay",
+    "status": "DRAFT • SANDBOX PRACTICE • chưa ghi vào Figma",
+    "note": "id dạng v_/c_/m_ là temp id nội bộ của payload Figma, KHÔNG phải Canonical ID CFP+."
+  },
+  "variableCollections": [
+    {
+      "action": "CREATE",
+      "id": "c_color",
+      "name": "CFP+ • Color",
+      "initialModeId": "m_light"
+    },
+    {
+      "action": "CREATE",
+      "id": "c_space",
+      "name": "CFP+ • Spacing & Radius",
+      "initialModeId": "m_base"
+    },
+    {
+      "action": "CREATE",
+      "id": "c_type",
+      "name": "CFP+ • Typography",
+      "initialModeId": "m_base"
+    }
+  ],
+  "variableModes": [],
+  "variables": [
+    {
+      "action": "CREATE",
+      "id": "v_paper",
+      "name": "color/paper",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--paper)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_surface",
+      "name": "color/surface",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--surface)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_ink",
+      "name": "color/ink",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--ink)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_muted",
+      "name": "color/muted",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--muted)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_line",
+      "name": "color/line",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--line)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_green",
+      "name": "color/green",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--green)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_lime",
+      "name": "color/lime",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--lime)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_amber",
+      "name": "color/amber",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--amber)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_warning-surface",
+      "name": "color/warning-surface",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--warning-surface)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_focus",
+      "name": "color/focus",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--focus)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_on-accent",
+      "name": "color/on-accent",
+      "variableCollectionId": "c_color",
+      "resolvedType": "COLOR",
+      "codeSyntax": {
+        "WEB": "var(--on-accent)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_font-body",
+      "name": "type/font-body",
+      "variableCollectionId": "c_type",
+      "resolvedType": "STRING",
+      "codeSyntax": {
+        "WEB": "var(--font-body)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_font-mono",
+      "name": "type/font-mono",
+      "variableCollectionId": "c_type",
+      "resolvedType": "STRING",
+      "codeSyntax": {
+        "WEB": "var(--font-mono)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_text-xs",
+      "name": "type/text-xs",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--text-xs)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_text-sm",
+      "name": "type/text-sm",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--text-sm)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_text-body",
+      "name": "type/text-body",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--text-body)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_text-lg",
+      "name": "type/text-lg",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--text-lg)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_text-title",
+      "name": "type/text-title",
+      "variableCollectionId": "c_type",
+      "resolvedType": "STRING",
+      "codeSyntax": {
+        "WEB": "var(--text-title)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_line-height",
+      "name": "type/line-height",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--line-height)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_weight-regular",
+      "name": "type/weight-regular",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--weight-regular)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_weight-medium",
+      "name": "type/weight-medium",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--weight-medium)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_weight-bold",
+      "name": "type/weight-bold",
+      "variableCollectionId": "c_type",
+      "resolvedType": "FLOAT",
+      "codeSyntax": {
+        "WEB": "var(--weight-bold)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-1",
+      "name": "space/space-1",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-1)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-2",
+      "name": "space/space-2",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-2)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-3",
+      "name": "space/space-3",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-3)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-4",
+      "name": "space/space-4",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-4)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-6",
+      "name": "space/space-6",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-6)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-8",
+      "name": "space/space-8",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-8)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_space-12",
+      "name": "space/space-12",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--space-12)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_radius-sm",
+      "name": "radius/radius-sm",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--radius-sm)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_radius-md",
+      "name": "radius/radius-md",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--radius-md)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_radius-lg",
+      "name": "radius/radius-lg",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--radius-lg)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_touch-target",
+      "name": "touch/touch-target",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--touch-target)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_focus-width",
+      "name": "focus/focus-width",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--focus-width)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_content-max",
+      "name": "content/content-max",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--content-max)"
+      }
+    },
+    {
+      "action": "CREATE",
+      "id": "v_sidebar-width",
+      "name": "sidebar/sidebar-width",
+      "variableCollectionId": "c_space",
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "codeSyntax": {
+        "WEB": "var(--sidebar-width)"
+      }
+    }
+  ],
+  "variableModeValues": [
+    {
+      "variableId": "v_paper",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.9608,
+        "g": 0.9608,
+        "b": 0.9373,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_surface",
+      "modeId": "m_light",
+      "value": {
+        "r": 1,
+        "g": 0.9961,
+        "b": 0.9765,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_ink",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.0784,
+        "g": 0.2314,
+        "b": 0.1961,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_muted",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.3098,
+        "g": 0.4,
+        "b": 0.3529,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_line",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.8627,
+        "g": 0.8863,
+        "b": 0.851,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_green",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.0902,
+        "g": 0.298,
+        "b": 0.2353,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_lime",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.8471,
+        "g": 0.9294,
+        "b": 0.5686,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_amber",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.502,
+        "g": 0.3255,
+        "b": 0.0902,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_warning-surface",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.9569,
+        "g": 0.9216,
+        "b": 0.8549,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_focus",
+      "modeId": "m_light",
+      "value": {
+        "r": 0.0902,
+        "g": 0.298,
+        "b": 0.2353,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_on-accent",
+      "modeId": "m_light",
+      "value": {
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+      }
+    },
+    {
+      "variableId": "v_font-body",
+      "modeId": "m_base",
+      "value": "Arial, \"Segoe UI\", sans-serif"
+    },
+    {
+      "variableId": "v_font-mono",
+      "modeId": "m_base",
+      "value": "ui-monospace, Consolas, monospace"
+    },
+    {
+      "variableId": "v_text-xs",
+      "modeId": "m_base",
+      "value": 13
+    },
+    {
+      "variableId": "v_text-sm",
+      "modeId": "m_base",
+      "value": 14
+    },
+    {
+      "variableId": "v_text-body",
+      "modeId": "m_base",
+      "value": 16
+    },
+    {
+      "variableId": "v_text-lg",
+      "modeId": "m_base",
+      "value": 18
+    },
+    {
+      "variableId": "v_text-title",
+      "modeId": "m_base",
+      "value": "clamp(2rem, 5vw, 3rem)"
+    },
+    {
+      "variableId": "v_line-height",
+      "modeId": "m_base",
+      "value": 1.6
+    },
+    {
+      "variableId": "v_weight-regular",
+      "modeId": "m_base",
+      "value": 400
+    },
+    {
+      "variableId": "v_weight-medium",
+      "modeId": "m_base",
+      "value": 600
+    },
+    {
+      "variableId": "v_weight-bold",
+      "modeId": "m_base",
+      "value": 700
+    },
+    {
+      "variableId": "v_space-1",
+      "modeId": "m_base",
+      "value": 4
+    },
+    {
+      "variableId": "v_space-2",
+      "modeId": "m_base",
+      "value": 8
+    },
+    {
+      "variableId": "v_space-3",
+      "modeId": "m_base",
+      "value": 12
+    },
+    {
+      "variableId": "v_space-4",
+      "modeId": "m_base",
+      "value": 16
+    },
+    {
+      "variableId": "v_space-6",
+      "modeId": "m_base",
+      "value": 24
+    },
+    {
+      "variableId": "v_space-8",
+      "modeId": "m_base",
+      "value": 32
+    },
+    {
+      "variableId": "v_space-12",
+      "modeId": "m_base",
+      "value": 48
+    },
+    {
+      "variableId": "v_radius-sm",
+      "modeId": "m_base",
+      "value": 8
+    },
+    {
+      "variableId": "v_radius-md",
+      "modeId": "m_base",
+      "value": 12
+    },
+    {
+      "variableId": "v_radius-lg",
+      "modeId": "m_base",
+      "value": 20
+    },
+    {
+      "variableId": "v_touch-target",
+      "modeId": "m_base",
+      "value": 44
+    },
+    {
+      "variableId": "v_focus-width",
+      "modeId": "m_base",
+      "value": 3
+    },
+    {
+      "variableId": "v_content-max",
+      "modeId": "m_base",
+      "value": 1200
+    },
+    {
+      "variableId": "v_sidebar-width",
+      "modeId": "m_base",
+      "value": 244
+    }
+  ]
+}

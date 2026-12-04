@@ -1,0 +1,145 @@
+{
+  "standard": "WCAG 2.x contrast ratio; AA text ≥ 4.5, AA large text/UI ≥ 3",
+  "pairs": [
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--ink",
+      "bg": "--paper",
+      "fgHex": "#143b32",
+      "bgHex": "#f5f5ef",
+      "ratio": 11.28,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--ink",
+      "bg": "--surface",
+      "fgHex": "#143b32",
+      "bgHex": "#fffef9",
+      "ratio": 12.22,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--muted",
+      "bg": "--paper",
+      "fgHex": "#4f665a",
+      "bgHex": "#f5f5ef",
+      "ratio": 5.68,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--muted",
+      "bg": "--surface",
+      "fgHex": "#4f665a",
+      "bgHex": "#fffef9",
+      "ratio": 6.15,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--on-accent",
+      "bg": "--green",
+      "fgHex": "#ffffff",
+      "bgHex": "#174c3c",
+      "ratio": 9.83,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--green",
+      "bg": "--surface",
+      "fgHex": "#174c3c",
+      "bgHex": "#fffef9",
+      "ratio": 9.74,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--amber",
+      "bg": "--warning-surface",
+      "fgHex": "#805317",
+      "bgHex": "#f4ebda",
+      "ratio": 5.6,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--ink",
+      "bg": "--lime",
+      "fgHex": "#143b32",
+      "bgHex": "#d8ed91",
+      "ratio": 9.66,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "HUB69 1.1.0",
+      "fg": "--line",
+      "bg": "--surface",
+      "fgHex": "#dce2d9",
+      "bgHex": "#fffef9",
+      "ratio": 1.31,
+      "AA_text": "FAIL",
+      "AA_large_or_ui": "FAIL"
+    },
+    {
+      "set": "styles.css gốc (main)",
+      "fg": "--ink",
+      "bg": "--surface",
+      "fgHex": "#101418",
+      "bgHex": "#f5f8f7",
+      "ratio": 17.31,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "styles.css gốc (main)",
+      "fg": "--muted",
+      "bg": "--surface",
+      "fgHex": "#5d6670",
+      "bgHex": "#f5f8f7",
+      "ratio": 5.46,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "styles.css gốc (main)",
+      "fg": "white",
+      "bg": "--accent",
+      "fgHex": "#ffffff",
+      "bgHex": "#117a65",
+      "ratio": 5.26,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "styles.css gốc (main)",
+      "fg": "white",
+      "bg": "--accent-dark",
+      "fgHex": "#ffffff",
+      "bgHex": "#0b5c4c",
+      "ratio": 7.93,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    },
+    {
+      "set": "styles.css gốc (main)",
+      "fg": "--accent",
+      "bg": "white",
+      "fgHex": "#117a65",
+      "bgHex": "#ffffff",
+      "ratio": 5.26,
+      "AA_text": "PASS",
+      "AA_large_or_ui": "PASS"
+    }
+  ]
+}
