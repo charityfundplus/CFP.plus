@@ -1,6 +1,18 @@
 # Runbook • Render `cfp-forum-office-sandbox-p0` ↔ Supabase `cfp-plus-forum-sandbox` (lưu bền vững)
 
-**SANDBOX • chưa thực hiện • cần Human Governance phê duyệt từng bước có đánh dấu 🔒.** Tài liệu này không chứa secret.
+**SANDBOX • ĐÃ THỰC HIỆN 06/12/2026 (Người sáng lập duyệt "Claude làm hết") • PRODUCTION NO-GO.** Tài liệu này không chứa secret.
+
+## Kết quả 06/12/2026
+
+| Bước | Kết quả |
+|---|---|
+| 1 Mật khẩu role | Sinh mới trên server cho `cfp_forum_auth_rw`, `cfp_forum_sbd_rw`, `cfp_forum_hstdn_rw`, `office_app` (bật LOGIN, conn limit 20). Không ghi vào GitHub/chat. |
+| Host pooler | **`aws-1-us-west-2.pooler.supabase.com`** (aws-0 trả `tenant/user … not found` — deploy `dep-dcad90uk1f9s739jrhj0` update_failed, bản cũ vẫn chạy). Hai tệp `sql/set_password*_sandbox.sql` đã sửa theo. |
+| 2 Biến Render | 4 URL đặt dạng secret. `CFP_SANDBOX_EPHEMERAL=0` (công cụ API không xóa được biến lẻ; app chỉ bật chế độ tạm khi `=1`). `CFP_BOOTSTRAP_*` còn nhưng không có tác dụng ngoài chế độ tạm. |
+| 3 Health check path | **Chưa đặt** — API Render hiện có không đổi được; cần đặt `/api/health` trên Dashboard → Settings. |
+| 4 Deploy | `287ce64` live (`dep-dcad9k68bjmc739nn58g`), `/api/health`: `storage=configured`, auth/forums/office = `postgresql`. |
+| 6 Smoke HTTPS | Xem `evidence/supabase-20261206/`. Worker = HOLD (004 chưa duyệt). |
+
 
 ## Hiện trạng đã kiểm (chỉ đọc, 20/11/2026)
 

@@ -8,7 +8,7 @@
 
 DROP TABLE IF EXISTS pg_temp.cfp_pooler, pg_temp.cfp_forum_urls;
 CREATE TEMP TABLE cfp_pooler(host text);
-INSERT INTO cfp_pooler VALUES ('aws-0-us-west-2.pooler.supabase.com');   -- <== SỬA DÒNG NÀY NẾU KHÁC
+INSERT INTO cfp_pooler VALUES ('aws-1-us-west-2.pooler.supabase.com');   -- <== SỬA DÒNG NÀY NẾU KHÁC
 
 CREATE TEMP TABLE cfp_forum_urls(env_key text, url text);
 

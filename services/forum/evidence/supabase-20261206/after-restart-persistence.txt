@@ -1,0 +1,6 @@
+06/12/2026 sau restart (deploy dep-dcadangjo6nc73avp0j0, instance mới)
+health: 287ce64 configured postgresql {'db': 'postgresql', 'offices': 1}
+login tài khoản tạo TRƯỚC restart: 200
+GET nhiệm vụ #1: 404 {"detail":"Not Found"}
+Diễn Đàn Siêu Bộ Đôi: bài còn lại = 1 | tiêu đề bài #1 bắt đầu bằng [smoke-: True
+GET /api/office/tasks/1/loop: 200 | số bước vòng khép kín: 12
