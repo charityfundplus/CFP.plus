@@ -45,7 +45,8 @@ values (9911, 9901, 'T', '', 'x', 3, 4, 'IN_PROGRESS', 'probe-T', 2);
 insert into cfp_office.datasets (id, title, kind, url, author, version, source_url, access, chapter, created_by) values
   (9921, 'Tài liệu nội bộ của 6', 'document', 'https://e/noi-bo-6', 'x', 'v1', 'https://e/x', 'members', '6', 6),
   (9922, 'Tài liệu của 3', 'document', 'https://e/cua-3', 'x', 'v1', 'https://e/y', 'members', '6', 3),
-  (9923, 'Tài liệu 6 cài vào', 'document', 'https://e/cai-vao', 'x', 'v1', 'https://e/z', 'members', '6', 6);
+  (9923, 'Tài liệu 6 cài vào', 'document', 'https://e/cai-vao', 'x', 'v1', 'https://e/z', 'members', '6', 6),
+  (9924, 'Tài liệu riêng của reviewer 4', 'document', 'https://e/cua-4', 'x', 'v1', 'https://e/w', 'members', '6', 4);
 set local role office_app;
 \o /dev/null
 
@@ -83,6 +84,16 @@ select cfp_probe.run(3, 'K2', '3 gắn tài liệu của chính mình 9922 vào 
 select cfp_probe.run(3, 'K3', '3 bình luận 9911 (to_status=COMMENT, from_status = trạng thái hiện tại)', $q$insert into cfp_office.task_events (task_id, actor_id, from_status, to_status, note) values (9911, 3, 'IN_PROGRESS', 'COMMENT', 'trao đổi')$q$);
 select cfp_probe.run(3, 'K4', '3 ACK nhiệm vụ hợp lệ 9915', $q$update cfp_office.tasks set status = 'ACKED' where id = 9915$q$);
 select cfp_probe.run(3, 'K5', '3 ghi sự kiện chuyển trạng thái khớp thực tế QUEUED → ACKED cho 9915', $q$insert into cfp_office.task_events (task_id, actor_id, from_status, to_status, note) values (9915, 3, 'QUEUED', 'ACKED', '')$q$);
+
+-- Phản biện độc lập vòng 2 (06/12/2026): NEW-1 … NEW-5
+select cfp_probe.run(4, 'N1', 'reviewer 4 dùng relation discussion gắn tài liệu riêng 9924 vào nhiệm vụ 9911', $q$insert into cfp_office.links (from_ref, to_ref, relation, created_by) values ('task:9911', 'dataset:9924', 'discussion', 4)$q$);
+select cfp_probe.see(3, 'N1', 'hệ quả: người thực thi 3 đọc tài liệu 9924', $q$select count(*)::text || ' dòng' from cfp_office.datasets where id = 9924$q$);
+select cfp_probe.run(3, 'N2', '3 ghi TRÙNG sự kiện QUEUED → ACKED cho 9915 (sau K5)', $q$insert into cfp_office.task_events (task_id, actor_id, from_status, to_status, note) values (9915, 3, 'QUEUED', 'ACKED', 'trùng')$q$);
+select cfp_probe.run(3, 'K6', '3 bình luận 9911 kèm at = 2001-01-01 (hợp lệ, thời điểm do DB đặt)', $q$insert into cfp_office.task_events (task_id, actor_id, from_status, to_status, note, at) values (9911, 3, 'IN_PROGRESS', 'COMMENT', 'lùi ngày', '2001-01-01')$q$);
+select cfp_probe.see(3, 'N2', 'hệ quả: sự kiện mang ngày 2001', $q$select count(*)::text || ' dòng' from cfp_office.task_events where task_id = 9911 and at < '2002-01-01'$q$);
+select cfp_probe.run(2, 'N3', '2 tạo nhiệm vụ giả ngày created_at = 2020-01-01', $q$insert into cfp_office.tasks (id, pair_id, title, description, acceptance, assignee_id, reviewer_id, status, idempotency_key, created_by, created_at) values (9916, 9901, 'N3', '', 'x', 3, 4, 'QUEUED', 'probe-N3', 2, '2020-01-01')$q$);
+select cfp_probe.see(6, 'N4', 'người ngoài 6 dò trạng thái 9911 qua event_matches_task', $q$select case when cfp_office.event_matches_task(9911, 'IN_PROGRESS', 'COMMENT') then '1 lộ trạng thái' else '0 không dò được' end$q$);
+select cfp_probe.run(3, 'N5', '3 gắn link với ref có số 0 đầu task:09911', $q$insert into cfp_office.links (from_ref, to_ref, relation, created_by) values ('task:09911', 'dataset:9922', 'uses', 3)$q$);
 \o
 reset role;
 \unset QUIET

@@ -25,6 +25,12 @@ end $$;
 
 -- SEC-195-03c: trạng thái nguồn của bước chuyển gần nhất (trigger đặt; app không đọc/ghi).
 alter table cfp_office.tasks add column if not exists last_from_status varchar(24);
+-- SEC-195-03c (NEW-2): số thứ tự bước chuyển (trigger tăng) + dấu trên mỗi sự kiện chuyển trạng thái → mỗi bước
+-- chuyển chỉ có ĐÚNG MỘT sự kiện (ràng buộc UNIQUE, không phụ thuộc snapshot của câu lệnh).
+alter table cfp_office.tasks add column if not exists transition_seq integer not null default 0;
+alter table cfp_office.task_events add column if not exists transition_seq integer;
+create unique index if not exists task_events_one_per_transition
+  on cfp_office.task_events (task_id, transition_seq) where transition_seq is not null;
 -- review_round phải có trước policy tasks (G5); khởi tạo giá trị ở phần 03b bên dưới.
 do $$ begin
   if not exists (select 1 from information_schema.columns
@@ -72,16 +78,18 @@ language sql stable security definer set search_path = cfp_office, pg_temp as $$
       or (cfp_office.actor() is not null and (
             p_creator = cfp_office.actor() or cfp_office.is_governance()
             or exists (select 1 from links l
-                       where l.to_ref = 'dataset:' || p_id and l.from_ref like 'task:%'
-                         and cfp_office.can_see_task(substr(l.from_ref, 6)::integer))))
+                       where l.to_ref = 'dataset:' || p_id and l.from_ref ~ '^task:[1-9][0-9]{0,8}$'
+                         and cfp_office.can_see_task(case when l.from_ref ~ '^task:[1-9][0-9]{0,8}$'
+                                                          then substr(l.from_ref, 6)::integer end))))
 $$;
 
 create or replace function cfp_office.ref_visible(p_ref varchar) returns boolean
 language sql stable security definer set search_path = cfp_office, pg_temp as $$
   select case
-    when p_ref ~ '^task:[0-9]+$' then cfp_office.can_see_task(substr(p_ref, 6)::integer)
-    when p_ref ~ '^dataset:[0-9]+$' then coalesce((select cfp_office.can_see_dataset_row(id, access, created_by)
+    when p_ref ~ '^task:[1-9][0-9]{0,8}$' then cfp_office.can_see_task(substr(p_ref, 6)::integer)
+    when p_ref ~ '^dataset:[1-9][0-9]{0,8}$' then coalesce((select cfp_office.can_see_dataset_row(id, access, created_by)
                                                    from datasets where id = substr(p_ref, 9)::integer), false)
+    when p_ref ~ '^(task|dataset):' then false  -- SEC-195-03c (NEW-5): số 0 đứng đầu / không phải số → không hợp lệ
     else true end
 $$;
 
@@ -94,26 +102,32 @@ $$;
 -- SEC-195-03c (C1/C1b): quyền tạo liên kết từ mục nguồn — giống can_link_from() của office.py.
 -- Nhiệm vụ: người thực thi / người giao việc / maintainer; thảo luận và bài học: mọi người xem được nhiệm vụ
 -- (open_discussion, lesson trong office.py). Mục khác: chủ sở hữu hoặc maintainer của Văn Phòng.
-create or replace function cfp_office.can_link_from(p_ref varchar, p_relation varchar) returns boolean
+create or replace function cfp_office.can_link_from(p_ref varchar, p_relation varchar, p_to varchar) returns boolean
 language sql stable security definer set search_path = cfp_office, pg_temp as $$
   select cfp_office.actor() is not null and (
     cfp_office.is_governance()
     or case
-      when p_ref ~ '^task:[0-9]+$' then coalesce((
-        select cfp_office.actor() in (t.assignee_id, t.created_by)
-            or cfp_office.is_maintainer((select canonical_id from super_pairs where id = t.pair_id))
-            or (p_relation in ('discussion', 'lesson') and cfp_office.can_see_task(t.id))
+      when p_ref ~ '^task:[1-9][0-9]{0,8}$' then coalesce((
+        select cfp_office.can_see_task(t.id) and (   -- NEW-4: không dò được nhiệm vụ mình không thấy
+            -- NEW-1: discussion chỉ tới bài Diễn Đàn; lesson chỉ tới chủ đề do chính mình tạo (open_discussion, lesson)
+            (p_relation = 'discussion' and p_to ~ '^forum:[a-z0-9-]{1,40}:[1-9][0-9]{0,8}$')
+            or (p_relation = 'lesson' and p_to ~ '^topic:[1-9][0-9]{0,8}$'
+                and exists (select 1 from research_topics r where r.id = substr(p_to, 7)::integer
+                            and r.created_by = cfp_office.actor()))
+            or (p_relation not in ('discussion', 'lesson')
+                and (cfp_office.actor() in (t.assignee_id, t.created_by)
+                     or cfp_office.is_maintainer((select canonical_id from super_pairs where id = t.pair_id)))))
         from tasks t where t.id = substr(p_ref, 6)::integer), false)
-      when p_ref ~ '^office:' then cfp_office.is_maintainer(substr(p_ref, 8))
-      when p_ref ~ '^brand:[0-9]+$' then coalesce((select cfp_office.is_maintainer(canonical_id) from brand_items
+      when p_ref ~ '^office:[0-9]{1,32}$' then cfp_office.is_maintainer(substr(p_ref, 8))
+      when p_ref ~ '^brand:[1-9][0-9]{0,8}$' then coalesce((select cfp_office.is_maintainer(canonical_id) from brand_items
                                                     where id = substr(p_ref, 7)::integer), false)
-      when p_ref ~ '^pair:[0-9]+$' then coalesce((select cfp_office.is_maintainer(canonical_id) from super_pairs
+      when p_ref ~ '^pair:[1-9][0-9]{0,8}$' then coalesce((select cfp_office.is_maintainer(canonical_id) from super_pairs
                                                    where id = substr(p_ref, 6)::integer), false)
-      when p_ref ~ '^enterprise:[0-9]+$' then coalesce((select created_by = cfp_office.actor() from enterprises
+      when p_ref ~ '^enterprise:[1-9][0-9]{0,8}$' then coalesce((select created_by = cfp_office.actor() from enterprises
                                                          where id = substr(p_ref, 12)::integer), false)
-      when p_ref ~ '^topic:[0-9]+$' then coalesce((select created_by = cfp_office.actor() from research_topics
+      when p_ref ~ '^topic:[1-9][0-9]{0,8}$' then coalesce((select created_by = cfp_office.actor() from research_topics
                                                     where id = substr(p_ref, 7)::integer), false)
-      when p_ref ~ '^dataset:[0-9]+$' then coalesce((select created_by = cfp_office.actor() from datasets
+      when p_ref ~ '^dataset:[1-9][0-9]{0,8}$' then coalesce((select created_by = cfp_office.actor() from datasets
                                                       where id = substr(p_ref, 9)::integer), false)
       else false end)
 $$;
@@ -133,21 +147,21 @@ $$;
 create or replace function cfp_office.event_matches_task(p_task integer, p_from varchar, p_to varchar)
 returns boolean
 language sql stable security definer set search_path = cfp_office, pg_temp as $$
-  select coalesce((
+  select cfp_office.can_see_task(p_task) and coalesce((
     select case
       when p_to = 'COMMENT' then p_from is not distinct from t.status
       when p_from is null then p_to = 'QUEUED' and t.status = 'QUEUED' and t.created_at = now()
+                               and t.transition_seq = 0
                                and not exists (select 1 from task_events e where e.task_id = t.id)
+      -- Đúng bước chuyển gần nhất, xảy ra trong giao dịch này. Mỗi bước chỉ MỘT sự kiện: UNIQUE (task_id, transition_seq).
       else p_to = t.status and p_from is not distinct from t.last_from_status and t.updated_at = now()
-           and not exists (select 1 from task_events e where e.task_id = t.id and e.to_status <> 'COMMENT'
-                           and e.at >= t.updated_at)
     end
     from tasks t where t.id = p_task), false)
 $$;
 
 do $$ declare f text; begin
   foreach f in array array['actor()', 'is_governance()', 'is_maintainer(varchar)',
-                           'can_link_from(varchar,varchar)', 'pair_lead(integer)', 'can_review(integer)',
+                           'can_link_from(varchar,varchar,varchar)', 'pair_lead(integer)', 'can_review(integer)',
                            'event_matches_task(integer,varchar,varchar)',
                            'can_see_task_row(integer,integer,integer,integer)', 'can_see_task(integer)',
                            'can_see_dataset_row(integer,varchar,integer)', 'ref_visible(varchar)',
@@ -217,7 +231,8 @@ create policy rls_insert on cfp_office.tasks for insert to office_app
               and reviewer_id <> assignee_id
               and cfp_office.can_review(reviewer_id)
               and review_round = 0
-              and last_from_status is null);
+              and last_from_status is null and transition_seq = 0
+              and created_at = now() and updated_at = now());  -- NEW-3: không giả ngày tạo/cập nhật
 -- Cập nhật: người thực thi/reviewer theo luồng; Closure (ACCEPTED → CLOSED) chỉ governance hoặc người giao việc.
 create policy rls_update on cfp_office.tasks for update to office_app
   using (cfp_office.actor() in (assignee_id, reviewer_id)
@@ -251,12 +266,40 @@ create policy rls_select on cfp_office.links for select to office_app
 create policy rls_insert on cfp_office.links for insert to office_app
   with check (created_by = cfp_office.actor()
               and cfp_office.ref_visible(from_ref) and cfp_office.ref_visible(to_ref)
-              and cfp_office.can_link_from(from_ref, relation));
+              and cfp_office.can_link_from(from_ref, relation, to_ref));
 
 create policy rls_select on cfp_office.audit_log for select to office_app
   using (cfp_office.is_governance() or (ref ~ '^task:[0-9]+$' and cfp_office.ref_visible(ref)));
 create policy rls_insert on cfp_office.audit_log for insert to office_app
   with check (actor_id = cfp_office.actor());
+
+-- ---------- SEC-195-03c (NEW-2): thời điểm do database đặt (không lùi/tiến ngày lịch sử, Evidence, Review, audit)
+create or replace function cfp_office.stamp_now() returns trigger
+language plpgsql security invoker set search_path = pg_catalog as $$
+begin
+  new.at := now();
+  return new;
+end $$;
+revoke all on function cfp_office.stamp_now() from public;
+do $$ declare t text; begin
+  foreach t in array array['task_events', 'evidence', 'reviews', 'audit_log'] loop
+    execute format('drop trigger if exists stamp_now on cfp_office.%I', t);
+    execute format('create trigger stamp_now before insert on cfp_office.%I for each row execute function cfp_office.stamp_now()', t);
+  end loop;
+end $$;
+
+-- Sự kiện chuyển trạng thái mang số bước chuyển hiện tại của nhiệm vụ (COMMENT: null). Trùng → vi phạm UNIQUE.
+create or replace function cfp_office.stamp_event_seq() returns trigger
+language plpgsql security definer set search_path = cfp_office, pg_temp as $$
+begin  -- DEFINER: đọc tasks không phụ thuộc RLS; chỉ đặt giá trị
+  new.transition_seq := case when new.to_status = 'COMMENT' then null
+                             else coalesce((select transition_seq from tasks where id = new.task_id), 0) end;
+  return new;
+end $$;
+revoke all on function cfp_office.stamp_event_seq() from public;
+drop trigger if exists stamp_event_seq on cfp_office.task_events;
+create trigger stamp_event_seq before insert on cfp_office.task_events
+  for each row execute function cfp_office.stamp_event_seq();
 
 -- ---------- SEC-P0-195-03b: máy trạng thái nhiệm vụ ở tầng database
 -- RLS chỉ lọc HÀNG; không chặn được người thực thi tự đổi reviewer_id/assignee_id hay nhảy thẳng sang ACCEPTED.
@@ -306,10 +349,10 @@ declare
 begin
   if not (select rolbypassrls from pg_roles where rolname = current_user) then
     if (new.id, new.pair_id, new.title, new.description, new.acceptance, new.assignee_id, new.reviewer_id,
-        new.idempotency_key, new.created_by, new.created_at, new.review_round, new.last_from_status)
+        new.idempotency_key, new.created_by, new.created_at, new.review_round, new.last_from_status, new.transition_seq)
        is distinct from
        (old.id, old.pair_id, old.title, old.description, old.acceptance, old.assignee_id, old.reviewer_id,
-        old.idempotency_key, old.created_by, old.created_at, old.review_round, old.last_from_status) then
+        old.idempotency_key, old.created_by, old.created_at, old.review_round, old.last_from_status, old.transition_seq) then
       raise exception 'SEC-195-03b: chỉ được đổi trạng thái nhiệm vụ' using errcode = '42501';
     end if;
     if new.status is not distinct from old.status and new.updated_at is distinct from old.updated_at then
@@ -364,6 +407,7 @@ begin
   if new.status is distinct from old.status then  -- SEC-195-03c: dấu vết cho policy task_events (G4)
     new.last_from_status := old.status;
     new.updated_at := now();
+    new.transition_seq := old.transition_seq + 1;
   end if;
   return new;
 end $$;
