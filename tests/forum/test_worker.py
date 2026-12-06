@@ -189,6 +189,10 @@ def test_migration_004_matches_code():
     for t in W.md.sorted_tables:
         assert str(CreateTable(t, if_not_exists=True).compile(dialect=postgresql.dialect())).strip() + ";" in sql, t.name
         assert f"alter table cfp_worker.{t.name} force row level security;" in sql
+    # Giới hạn tài nguyên của worker_app (06/12/2026): giống 3 role diễn đàn
+    for line in ("alter role worker_app connection limit 5;", "alter role worker_app set statement_timeout = '15s';",
+                 "alter role worker_app set idle_in_transaction_session_timeout = '60s';"):
+        assert line in sql, line
 
 
 @pytest.mark.parametrize("outcome", ["done", "error"])

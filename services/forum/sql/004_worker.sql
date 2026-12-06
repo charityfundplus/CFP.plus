@@ -88,6 +88,12 @@ drop policy if exists worker_governance_log on cfp_worker.logs;
 create policy worker_governance_log on cfp_worker.logs for insert to worker_governance with check (event = 'kill_switch');
 insert into cfp_worker.control (key, value) values ('paused', 'false') on conflict (key) do nothing;
 alter role worker_app set search_path = cfp_worker;
+-- Giới hạn tài nguyên (06/12/2026, giống 3 role diễn đàn): câu lệnh treo / giao dịch bỏ dở / quá nhiều kết nối
+-- không chiếm hết gói Free. Worker P0 dùng 1 kết nối/tiến trình; app chỉ ĐỌC trạng thái.
+alter role worker_app connection limit 5;
+alter role worker_app set statement_timeout = '15s';
+alter role worker_app set idle_in_transaction_session_timeout = '60s';
+alter role worker_app set lock_timeout = '10s';
 do $$ declare r text; begin
   foreach r in array array['anon','authenticated','service_role','office_app','cfp_forum_auth_rw','cfp_forum_sbd_rw','cfp_forum_hstdn_rw'] loop
     if exists (select 1 from pg_roles where rolname = r) then
