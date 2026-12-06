@@ -1,0 +1,77 @@
+ n  |                              label                              | actor | result  |                                       evidence                                        
+----+-----------------------------------------------------------------+-------+---------+---------------------------------------------------------------------------------------
+  1 | C1 6 office:O1 -> dataset:852                                   |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  2 | C1 6 office:O1 -> dataset:851 (own ds, not maint)               |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  3 | C1 6 brand:811 -> dataset:851                                   |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  4 | C1 6 pair:801 -> dataset:851                                    |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  5 | C1 6 topic:831(own) -> dataset:852                              |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  6 | C1 6 topic:831(own) -> task:821                                 |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  7 | C1 6 enterprise:841(own) -> dataset:852                         |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  8 | C1 6 forum:x:1 -> dataset:851                                   |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+  9 | C1 6 catalog:X -> dataset:851                                   |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 10 | C1 6 registry:X -> dataset:851                                  |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 11 | C1b 6 task:821 discussion -> dataset:851                        |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 12 | C1b 6 task:821 lesson -> topic:831                              |     6 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 13 | C1 3 task:821 uses -> dataset:851                               |     3 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 14 | C1 3 task:821 discussion -> dataset:853 (3 cannot see)          |     3 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 15 | C1 3 created_by spoof 2                                         |     3 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 16 | C1 3 task:0821 (leading zero) -> dataset:852                    |     3 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 17 | NEW-1 before: 3 sees D8                                         |     3 | SEE     | 0
+ 18 | NEW-1 before: 2 (maint O1) sees D8                              |     2 | SEE     | 0
+ 19 | NEW-1 4(reviewer-only of T1) task:821 discussion -> dataset:853 |     4 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 20 | NEW-1 4 task:821 uses -> dataset:853 (control)                  |     4 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 21 | NEW-1 after: 3 sees D8                                          |     3 | SEE     | ∅
+ 22 | NEW-1 after: 2 sees D8                                          |     2 | SEE     | 0
+ 23 | NEW-1b 4 task:821 lesson -> task:822                            |     4 | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 24 | C2 insert ACCEPTED                                              |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 25 | C2 insert CLOSED                                                |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 26 | C2 close legacy ACCEPTED T3 w/o review                          |     2 | BLOCKED | 23514 SEC-195-03c: Closure cần Review ACCEPT độc lập của vòng 0
+ 27 | C2 gov close T3 w/o review                                      |     1 | BLOCKED | 23514 SEC-195-03c: Closure cần Review ACCEPT độc lập của vòng 0
+ 28 | C2 close IN_PROGRESS T1 directly                                |     2 | OK      | 0 rows
+ 29 | C2 reviewer T1 IN_PROGRESS->ACCEPTED                            |     4 | BLOCKED | 23514 SEC-195-03b: không cho phép IN_PROGRESS → ACCEPTED
+ 30 | stale: reviewer T4 IN_REVIEW->ACCEPTED using round0 review      |     4 | BLOCKED | 23514 SEC-195-03b: thiếu Review ACCEPTED của vòng 1 (có: không có)
+ 31 | stale: insert review with review_round=1 explicit for T4        |     4 | OK      | 1 rows
+ 32 | stale: stamped round of that review                             |     4 | SEE     | 0,1
+ 33 | review by non-assigned reviewer 5                               |     5 | BLOCKED | 42501 new row violates row-level security policy for table "reviews"
+ 34 | review on T1 not IN_REVIEW                                      |     3 | BLOCKED | 42501 new row violates row-level security policy for table "reviews"
+ 35 | G3 assignee non-lead 6                                          |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 36 | G3 reviewer==assignee 3                                         |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 37 | G3 reviewer w/o role 6                                          |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 38 | cross-office: 2 task in pair 802 (O2)                           |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 39 | G5 review_round=3                                               |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 40 | G4 insert with last_from_status                                 |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 41 | NEW-3 insert backdated created_at/updated_at future             |     2 | BLOCKED | 42501 new row violates row-level security policy for table "tasks"
+ 42 | NEW-3 stored                                                    |     2 | SEE     | ∅
+ 43 | G4 updated_at alone                                             |     3 | BLOCKED | 42501 SEC-195-03c: updated_at chỉ đổi cùng bước chuyển trạng thái
+ 44 | G4 event wrong from (ACKED->IN_REVIEW) w/o transition           |     3 | BLOCKED | 42501 new row violates row-level security policy for table "task_events"
+ 45 | G4 event null->QUEUED on old task                               |     3 | BLOCKED | 42501 new row violates row-level security policy for table "task_events"
+ 46 | legit: T1 IN_PROGRESS->IN_REVIEW                                |     3 | OK      | 1 rows
+ 47 | G4 wrong from after legit (ACKED->IN_REVIEW)                    |     3 | BLOCKED | 42501 new row violates row-level security policy for table "task_events"
+ 48 | G4 actor spoof (actor_id=4)                                     |     3 | BLOCKED | 42501 new row violates row-level security policy for table "task_events"
+ 49 | NEW-2a MULTI-ROW duplicate legit event x2 in one statement      |     3 | BLOCKED | 23505 duplicate key value violates unique constraint "task_events_one_per_transition"
+ 50 | G4 duplicate (3rd) w/ default at                                |     3 | OK      | 1 rows
+ 51 | NEW-2b duplicate w/ backdated at                                |     3 | BLOCKED | 23505 duplicate key value violates unique constraint "task_events_one_per_transition"
+ 52 | NEW-2c COMMENT backdated                                        |     3 | OK      | 1 rows
+ 53 | NEW-2d future-dated dup event (poison)                          |     3 | BLOCKED | 23505 duplicate key value violates unique constraint "task_events_one_per_transition"
+ 54 | G4 history of T1 seen by reviewer                               |     4 | SEE     | IN_PROGRESS→IN_REVIEW@2026, IN_REVIEW→COMMENT@2026
+ 55 | legit create T6                                                 |     2 | OK      | 1 rows
+ 56 | NEW-2a multi-row null->QUEUED x2                                |     2 | BLOCKED | 23505 duplicate key value violates unique constraint "task_events_one_per_transition"
+ 57 | NEW-2a INSERT..SELECT x3 null->QUEUED (dup) on T5 backdated     |     2 | BLOCKED | 23505 duplicate key value violates unique constraint "task_events_one_per_transition"
+ 58 | 2tx: T6 QUEUED->ACKED                                           |     3 | OK      | 1 rows
+ 59 | 2tx: event QUEUED->ACKED                                        |     3 | OK      | 1 rows
+ 60 | 2tx: T6 ACKED->IN_PROGRESS                                      |     3 | OK      | 1 rows
+ 61 | 2tx: event ACKED->IN_PROGRESS (same txn)                        |     3 | OK      | 1 rows
+ 62 | reviewer review ACCEPT T1                                       |     4 | OK      | 1 rows
+ 63 | reviewer T1 IN_REVIEW->ACCEPTED                                 |     4 | OK      | 1 rows
+ 64 | reviewer event IN_REVIEW->ACCEPTED (after poison)               |     4 | OK      | 1 rows
+ 65 | assignee close own                                              |     3 | BLOCKED | 42501 SEC-195-03b: Closure chỉ governance hoặc người giao việc
+ 66 | creator close T1                                                |     2 | OK      | 1 rows
+ 67 | NEW-4 oracle: 6 sees T2 status via event_matches_task           |     6 | SEE     | ∅
+ 68 | NEW-4 6 select T2 directly                                      |     6 | SEE     | 0
+ 69 | in_progress_count                                               |     6 | SEE     | 1
+ 70 | no identity: tasks visible                                      |       | SEE     | 0
+ 71 | no identity: insert link                                        |       | BLOCKED | 42501 new row violates row-level security policy for table "links"
+ 72 | delete links                                                    |     6 | OK      | 0 rows
+ 73 | update datasets access                                          |     6 | OK      | 0 rows
+ 74 | update super_pairs lead                                         |     2 | OK      | 0 rows
+

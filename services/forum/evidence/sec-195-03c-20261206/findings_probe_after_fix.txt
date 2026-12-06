@@ -1,0 +1,35 @@
+ n  | finding |                                     step                                      | actor | result  |                                   evidence                                   
+----+---------+-------------------------------------------------------------------------------+-------+---------+------------------------------------------------------------------------------
+  1 | C1      | trước: 3 đọc dataset 9921                                                     |     3 | THẤY    | 0 dòng
+  2 | C1      | 3 tạo link task:9911 → dataset:9921 (đích 3 không thấy)                       |     3 | BỊ CHẶN | 42501 new row violates row-level security policy for table "links"
+  3 | C1      | sau: 3 đọc dataset 9921                                                       |     3 | THẤY    | 0 dòng: 
+  4 | C1      | hệ quả: reviewer 4 cũng đọc được 9921                                         |     4 | THẤY    | 0 dòng
+  5 | C1b     | 6 thấy nhiệm vụ 9911                                                          |     6 | THẤY    | 0 dòng
+  6 | C1b     | 6 tạo link task:9911 → dataset:9923 (nguồn 6 không thấy)                      |     6 | BỊ CHẶN | 42501 new row violates row-level security policy for table "links"
+  7 | C1b     | hệ quả: người thực thi 3 thấy link + tài liệu do 6 cài                        |     3 | THẤY    | 0 link; dataset: ∅
+  8 | C2      | 2 INSERT nhiệm vụ 9912 status=ACCEPTED, reviewer=assignee=3                   |     2 | BỊ CHẶN | 42501 new row violates row-level security policy for table "tasks"
+  9 | C2      | 2 Closure 9912 (ACCEPTED → CLOSED)                                            |     2 | OK      | 0 hàng
+ 10 | C2      | hệ quả: trạng thái 9912 • số Review                                           |     2 | THẤY    | ∅
+ 11 | G3      | 2 INSERT nhiệm vụ 9913 QUEUED, assignee=6 (lead là 3)                         |     2 | BỊ CHẶN | 42501 new row violates row-level security policy for table "tasks"
+ 12 | G3      | hệ quả: 6 ACK nhiệm vụ 9913                                                   |     6 | OK      | 0 hàng
+ 13 | G4      | 3 INSERT task_events giả IN_REVIEW → ACCEPTED cho 9911 (đang IN_PROGRESS)     |     3 | BỊ CHẶN | 42501 new row violates row-level security policy for table "task_events"
+ 14 | G4      | hệ quả: reviewer 4 đọc lịch sử 9911 • trạng thái thật                         |     4 | THẤY    | ∅
+ 15 | G5      | 2 INSERT nhiệm vụ 9914 với review_round=5                                     |     2 | BỊ CHẶN | 42501 new row violates row-level security policy for table "tasks"
+ 16 | G5      | hệ quả: review_round của 9914                                                 |     2 | THẤY    | ∅
+ 17 | K1      | 2 tạo nhiệm vụ hợp lệ 9915 (QUEUED, lead 3, reviewer 4)                       |     2 | OK      | 1 hàng
+ 18 | K2      | 3 gắn tài liệu của chính mình 9922 vào nhiệm vụ mình 9911                     |     3 | OK      | 1 hàng
+ 19 | K3      | 3 bình luận 9911 (to_status=COMMENT, from_status = trạng thái hiện tại)       |     3 | OK      | 1 hàng
+ 20 | K4      | 3 ACK nhiệm vụ hợp lệ 9915                                                    |     3 | OK      | 1 hàng
+ 21 | K5      | 3 ghi sự kiện chuyển trạng thái khớp thực tế QUEUED → ACKED cho 9915          |     3 | OK      | 1 hàng
+ 22 | N1      | reviewer 4 dùng relation discussion gắn tài liệu riêng 9924 vào nhiệm vụ 9911 |     4 | BỊ CHẶN | 42501 new row violates row-level security policy for table "links"
+ 23 | N1      | hệ quả: người thực thi 3 đọc tài liệu 9924                                    |     3 | THẤY    | 0 dòng
+ 24 | N2      | 3 ghi TRÙNG sự kiện QUEUED → ACKED cho 9915 (sau K5)                          |     3 | BỊ CHẶN | 23505 duplicate key value violates unique constraint "task_events_one_per_tr
+ 25 | K6      | 3 bình luận 9911 kèm at = 2001-01-01 (hợp lệ, thời điểm do DB đặt)            |     3 | OK      | 1 hàng
+ 26 | N2      | hệ quả: sự kiện mang ngày 2001                                                |     3 | THẤY    | 0 dòng
+ 27 | N3      | 2 tạo nhiệm vụ giả ngày created_at = 2020-01-01                               |     2 | BỊ CHẶN | 42501 new row violates row-level security policy for table "tasks"
+ 28 | N4      | người ngoài 6 dò trạng thái 9911 qua event_matches_task                       |     6 | THẤY    | 0 không dò được
+ 29 | N5      | 3 gắn link với ref có số 0 đầu task:09911                                     |     3 | BỊ CHẶN | 42501 new row violates row-level security policy for table "links"
+
+Output format is unaligned.
+RLS003_FINDINGS pass=29 fail=0
+ROLLBACK
