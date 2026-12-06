@@ -630,6 +630,14 @@ def create_app(stores: Stores | None = None) -> FastAPI:
             out["data_inventory"] = data_inventory()
         return out
 
+    @app.get("/api/health{tail:path}", include_in_schema=False)
+    def health_trailing(tail: str):
+        """Link dán vào tin nhắn hay dính dấu câu (vd. "…/api/health]" → 404 trong log 06/12).
+        Chỉ chuyển hướng khi phần thừa toàn là dấu câu; mọi đường dẫn khác vẫn 404."""
+        if tail and re.fullmatch(r"[\]\)\}>.,;:!?'\"*/]+", tail):
+            return RedirectResponse("/api/health", status_code=308)
+        raise HTTPException(404)
+
     def data_inventory() -> dict:
         """Chế độ tạm: đếm dữ liệu do NGƯỜI THẬT tạo (khác tài khoản thử nghiệm @example.org và tài khoản bootstrap)
         — điều kiện an toàn trước mỗi lần deploy/khởi động lại (dữ liệu tạm sẽ mất). Chỉ số đếm, không lộ nội dung."""

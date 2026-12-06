@@ -469,3 +469,15 @@ def test_ephemeral_data_inventory_gates_restart(tmp_path, monkeypatch):
                    "safe_to_restart": False}
     assert "nguoi.that" not in t.get("/api/health").text  # chỉ số đếm, không lộ email/nội dung
     st.dispose()
+
+
+def test_health_trailing_punctuation_redirects(urls):
+    client = make_client(urls)
+    """Link /api/health dán kèm dấu "]" hay ")" (log Render 06/12: GET /api/health%5D → 404) → 308 về /api/health."""
+    for junk in ("]", ")", ".", "%5D", "/"):
+        r = client.get("/api/health" + junk, follow_redirects=False)
+        assert r.status_code == 308, junk
+        assert r.headers["location"] == "/api/health"
+    assert client.get("/api/health]").status_code == 200
+    for other in ("x", "/x", "z]", "check"):
+        assert client.get("/api/health" + other, follow_redirects=False).status_code == 404, other
