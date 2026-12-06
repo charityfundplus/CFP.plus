@@ -5,9 +5,6 @@ drop trigger if exists enforce_task_transition on cfp_office.tasks;
 drop function if exists cfp_office.enforce_task_transition();
 drop trigger if exists stamp_review_round on cfp_office.reviews;
 drop function if exists cfp_office.stamp_review_round();
--- Số vòng duyệt chỉ là dữ liệu dẫn xuất của 003b (Review, Evidence, nhật ký vẫn giữ nguyên).
-alter table cfp_office.reviews drop column if exists review_round;
-alter table cfp_office.tasks drop column if exists review_round;
 revoke update (status, updated_at) on cfp_office.tasks from office_app;
 grant update on cfp_office.tasks to office_app;
 do $$ declare t text; begin
@@ -20,6 +17,14 @@ do $$ declare t text; begin
     execute format('create policy office_app_all on cfp_office.%I for all to office_app using (true) with check (true)', t);
   end loop;
 end $$;
+-- Cột dẫn xuất của 003b/003c: bỏ SAU policy (policy tasks tham chiếu cột). Review, Evidence, nhật ký giữ nguyên.
+alter table cfp_office.reviews drop column if exists review_round;
+alter table cfp_office.tasks drop column if exists review_round;
+alter table cfp_office.tasks drop column if exists last_from_status;
+drop function if exists cfp_office.event_matches_task(integer, varchar, varchar);
+drop function if exists cfp_office.can_review(integer);
+drop function if exists cfp_office.pair_lead(integer);
+drop function if exists cfp_office.can_link_from(varchar, varchar);
 drop function if exists cfp_office.in_progress_count();
 drop function if exists cfp_office.ref_visible(varchar);
 drop function if exists cfp_office.can_see_dataset_row(integer, varchar, integer);

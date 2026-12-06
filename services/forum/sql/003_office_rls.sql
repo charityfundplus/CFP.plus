@@ -23,6 +23,17 @@ do $$ begin
   end if;
 end $$;
 
+-- SEC-195-03c: trạng thái nguồn của bước chuyển gần nhất (trigger đặt; app không đọc/ghi).
+alter table cfp_office.tasks add column if not exists last_from_status varchar(24);
+-- review_round phải có trước policy tasks (G5); khởi tạo giá trị ở phần 03b bên dưới.
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'cfp_office' and table_name = 'tasks' and column_name = 'review_round') then
+    alter table cfp_office.tasks add column review_round integer not null default 0;
+    update cfp_office.tasks set review_round = 1 where status = 'IN_REVIEW';
+  end if;
+end $$;
+
 -- ---------- hàm kiểm quyền (đọc danh tính từ GUC giao dịch)
 create or replace function cfp_office.actor() returns integer
 language sql stable set search_path = pg_catalog as $$
@@ -80,8 +91,64 @@ language sql stable security definer set search_path = cfp_office, pg_temp as $$
   select count(*) from tasks where status = 'IN_PROGRESS'
 $$;
 
+-- SEC-195-03c (C1/C1b): quyền tạo liên kết từ mục nguồn — giống can_link_from() của office.py.
+-- Nhiệm vụ: người thực thi / người giao việc / maintainer; thảo luận và bài học: mọi người xem được nhiệm vụ
+-- (open_discussion, lesson trong office.py). Mục khác: chủ sở hữu hoặc maintainer của Văn Phòng.
+create or replace function cfp_office.can_link_from(p_ref varchar, p_relation varchar) returns boolean
+language sql stable security definer set search_path = cfp_office, pg_temp as $$
+  select cfp_office.actor() is not null and (
+    cfp_office.is_governance()
+    or case
+      when p_ref ~ '^task:[0-9]+$' then coalesce((
+        select cfp_office.actor() in (t.assignee_id, t.created_by)
+            or cfp_office.is_maintainer((select canonical_id from super_pairs where id = t.pair_id))
+            or (p_relation in ('discussion', 'lesson') and cfp_office.can_see_task(t.id))
+        from tasks t where t.id = substr(p_ref, 6)::integer), false)
+      when p_ref ~ '^office:' then cfp_office.is_maintainer(substr(p_ref, 8))
+      when p_ref ~ '^brand:[0-9]+$' then coalesce((select cfp_office.is_maintainer(canonical_id) from brand_items
+                                                    where id = substr(p_ref, 7)::integer), false)
+      when p_ref ~ '^pair:[0-9]+$' then coalesce((select cfp_office.is_maintainer(canonical_id) from super_pairs
+                                                   where id = substr(p_ref, 6)::integer), false)
+      when p_ref ~ '^enterprise:[0-9]+$' then coalesce((select created_by = cfp_office.actor() from enterprises
+                                                         where id = substr(p_ref, 12)::integer), false)
+      when p_ref ~ '^topic:[0-9]+$' then coalesce((select created_by = cfp_office.actor() from research_topics
+                                                    where id = substr(p_ref, 7)::integer), false)
+      when p_ref ~ '^dataset:[0-9]+$' then coalesce((select created_by = cfp_office.actor() from datasets
+                                                      where id = substr(p_ref, 9)::integer), false)
+      else false end)
+$$;
+
+-- SEC-195-03c (G3): người thực thi phải là lead của Siêu Bộ Đôi; reviewer có vai trò reviewer/governance.
+create or replace function cfp_office.pair_lead(p_pair integer) returns integer
+language sql stable security definer set search_path = cfp_office, pg_temp as $$
+  select lead_user_id from super_pairs where id = p_pair
+$$;
+create or replace function cfp_office.can_review(p_user integer) returns boolean
+language sql stable security definer set search_path = cfp_office, pg_temp as $$
+  select exists (select 1 from office_roles where user_id = p_user and role in ('reviewer', 'governance'))
+$$;
+
+-- SEC-195-03c (G4): sự kiện chuyển trạng thái chỉ ghi được ngay sau đúng bước chuyển thật trong CÙNG giao dịch.
+-- tasks.last_from_status / updated_at do trigger đặt (office_app không có quyền ghi last_from_status).
+create or replace function cfp_office.event_matches_task(p_task integer, p_from varchar, p_to varchar)
+returns boolean
+language sql stable security definer set search_path = cfp_office, pg_temp as $$
+  select coalesce((
+    select case
+      when p_to = 'COMMENT' then p_from is not distinct from t.status
+      when p_from is null then p_to = 'QUEUED' and t.status = 'QUEUED' and t.created_at = now()
+                               and not exists (select 1 from task_events e where e.task_id = t.id)
+      else p_to = t.status and p_from is not distinct from t.last_from_status and t.updated_at = now()
+           and not exists (select 1 from task_events e where e.task_id = t.id and e.to_status <> 'COMMENT'
+                           and e.at >= t.updated_at)
+    end
+    from tasks t where t.id = p_task), false)
+$$;
+
 do $$ declare f text; begin
   foreach f in array array['actor()', 'is_governance()', 'is_maintainer(varchar)',
+                           'can_link_from(varchar,varchar)', 'pair_lead(integer)', 'can_review(integer)',
+                           'event_matches_task(integer,varchar,varchar)',
                            'can_see_task_row(integer,integer,integer,integer)', 'can_see_task(integer)',
                            'can_see_dataset_row(integer,varchar,integer)', 'ref_visible(varchar)',
                            'in_progress_count()'] loop
@@ -139,10 +206,18 @@ create policy rls_insert on cfp_office.datasets for insert to office_app
 -- Nhiệm vụ: chỉ người tham gia / maintainer của đúng Văn Phòng / governance.
 create policy rls_select on cfp_office.tasks for select to office_app
   using (cfp_office.can_see_task_row(pair_id, assignee_id, reviewer_id, created_by));
+-- SEC-195-03c: giống create_task() của office.py — luôn QUEUED (C2), người thực thi = lead (G3),
+-- reviewer độc lập có vai trò reviewer/governance, không tự khai vòng duyệt (G5).
 create policy rls_insert on cfp_office.tasks for insert to office_app
   with check (created_by = cfp_office.actor()
               and (cfp_office.is_governance()
-                   or cfp_office.is_maintainer((select canonical_id from cfp_office.super_pairs where id = pair_id))));
+                   or cfp_office.is_maintainer((select canonical_id from cfp_office.super_pairs where id = pair_id)))
+              and status = 'QUEUED'
+              and assignee_id = cfp_office.pair_lead(pair_id)
+              and reviewer_id <> assignee_id
+              and cfp_office.can_review(reviewer_id)
+              and review_round = 0
+              and last_from_status is null);
 -- Cập nhật: người thực thi/reviewer theo luồng; Closure (ACCEPTED → CLOSED) chỉ governance hoặc người giao việc.
 create policy rls_update on cfp_office.tasks for update to office_app
   using (cfp_office.actor() in (assignee_id, reviewer_id)
@@ -153,7 +228,8 @@ create policy rls_update on cfp_office.tasks for update to office_app
 
 create policy rls_select on cfp_office.task_events for select to office_app using (cfp_office.can_see_task(task_id));
 create policy rls_insert on cfp_office.task_events for insert to office_app
-  with check (actor_id = cfp_office.actor() and cfp_office.can_see_task(task_id));
+  with check (actor_id = cfp_office.actor() and cfp_office.can_see_task(task_id)
+              and cfp_office.event_matches_task(task_id, from_status, to_status));
 
 create policy rls_select on cfp_office.evidence for select to office_app using (cfp_office.can_see_task(task_id));
 create policy rls_insert on cfp_office.evidence for insert to office_app
@@ -171,8 +247,11 @@ create policy rls_insert on cfp_office.reviews for insert to office_app
 
 create policy rls_select on cfp_office.links for select to office_app
   using (cfp_office.ref_visible(from_ref) and cfp_office.ref_visible(to_ref));
+-- SEC-195-03c (C1/C1b): giống add_link() — hai đầu đều xem được + có quyền trên mục nguồn.
 create policy rls_insert on cfp_office.links for insert to office_app
-  with check (created_by = cfp_office.actor());
+  with check (created_by = cfp_office.actor()
+              and cfp_office.ref_visible(from_ref) and cfp_office.ref_visible(to_ref)
+              and cfp_office.can_link_from(from_ref, relation));
 
 create policy rls_select on cfp_office.audit_log for select to office_app
   using (cfp_office.is_governance() or (ref ~ '^task:[0-9]+$' and cfp_office.ref_visible(ref)));
@@ -227,11 +306,14 @@ declare
 begin
   if not (select rolbypassrls from pg_roles where rolname = current_user) then
     if (new.id, new.pair_id, new.title, new.description, new.acceptance, new.assignee_id, new.reviewer_id,
-        new.idempotency_key, new.created_by, new.created_at, new.review_round)
+        new.idempotency_key, new.created_by, new.created_at, new.review_round, new.last_from_status)
        is distinct from
        (old.id, old.pair_id, old.title, old.description, old.acceptance, old.assignee_id, old.reviewer_id,
-        old.idempotency_key, old.created_by, old.created_at, old.review_round) then
+        old.idempotency_key, old.created_by, old.created_at, old.review_round, old.last_from_status) then
       raise exception 'SEC-195-03b: chỉ được đổi trạng thái nhiệm vụ' using errcode = '42501';
+    end if;
+    if new.status is not distinct from old.status and new.updated_at is distinct from old.updated_at then
+      raise exception 'SEC-195-03c: updated_at chỉ đổi cùng bước chuyển trạng thái' using errcode = '42501';
     end if;
     if new.status is distinct from old.status then
       if a is null then
@@ -263,6 +345,14 @@ begin
         if a = old.assignee_id or not (a = old.created_by or cfp_office.is_governance()) then
           raise exception 'SEC-195-03b: Closure chỉ governance hoặc người giao việc' using errcode = '42501';
         end if;
+        -- SEC-195-03c (C2): Closure cần Review ACCEPT của reviewer được chỉ định (khác người thực thi), đúng vòng.
+        select decision into round_decision from reviews
+          where task_id = old.id and reviewer_id = old.reviewer_id and review_round = old.review_round
+          order by id desc limit 1;
+        if old.reviewer_id = old.assignee_id or round_decision is distinct from 'ACCEPT' then
+          raise exception 'SEC-195-03c: Closure cần Review ACCEPT độc lập của vòng %', old.review_round
+            using errcode = '23514';
+        end if;
       else
         raise exception 'SEC-195-03b: không cho phép % → %', old.status, new.status using errcode = '23514';
       end if;
@@ -270,6 +360,10 @@ begin
   end if;
   if new.status = 'IN_REVIEW' and old.status is distinct from 'IN_REVIEW' then
     new.review_round := old.review_round + 1;  -- mở vòng duyệt mới
+  end if;
+  if new.status is distinct from old.status then  -- SEC-195-03c: dấu vết cho policy task_events (G4)
+    new.last_from_status := old.status;
+    new.updated_at := now();
   end if;
   return new;
 end $$;
