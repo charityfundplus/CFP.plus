@@ -14,6 +14,7 @@
   function list(items, fmt, empty) { return items.length ? el('ul', {}, items.map(function (x) { return el('li', { text: fmt(x) }); })) : el('p', { text: empty }); }
   fetch('/api/office/linkmau/' + cid, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('Lỗi ' + r.status); return r.json(); }).then(function (d) {
     document.querySelector('[data-testid=lm-title]').textContent = 'Link Mẫu ' + d.id + ' • ' + d.profile.title;
+    document.querySelector('[data-testid=lm-heading]').textContent = d.id + ' • ' + d.profile.title + ' • Siêu Bộ Tam 3️⃣ • Văn Phòng Làm Việc';
     root.appendChild(sec('Trạng thái', 'lm-status', [
       el('p', { 'data-testid': 'lm-status-label', 'data-hold': String(d.status.hold), text: (d.status.hold ? '⛔ ' : '') + d.status.label }),
       el('p', {}, [el('a', { href: d.canonical_url, rel: 'noopener', text: d.canonical_url }), el('small', { text: '  ' + d.version + ' • ' + d.classification })]),

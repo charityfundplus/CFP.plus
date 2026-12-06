@@ -245,6 +245,14 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
     await mp.getByTestId('lm-status-label').waitFor();
     assert((await mp.getByTestId('lm-status-label').getAttribute('data-hold')) === 'true', 'HOLD không hiển thị');
     await mp.getByTestId('lm-tasks').getByText('#').first().waitFor();  // người thực thi (đã đăng nhập) thấy nhiệm vụ
+    // Chuẩn giao diện Link Riêng (Mẫu Chung Siêu Bộ Tam, Notion 3f2caac9…): thứ tự + cửa ngõ tổng duy nhất + 10 Link Con + chân trang
+    const trio = await mp.getByTestId('lm-trio').locator('li').allTextContents();
+    assert(trio.length === 3 && trio[0].startsWith('Siêu Lượng Tử') && trio[1].startsWith('Siêu Trí Tuệ') && trio[2].startsWith('Siêu Phần Mềm'), 'sai thứ tự Siêu Bộ Tam: ' + trio);
+    assert((await mp.getByTestId('lm-heading').textContent()).startsWith('691121 • '), 'thiếu dòng ID • Tên');
+    assert((await mp.getByTestId('lm-gateway').getAttribute('href')) === 'https://canva.link/3vziu16fkw4m4m6', 'sai cửa ngõ tổng');
+    assert((await mp.getByTestId('lm-linkcon').locator('li').count()) === 10, 'không đủ 10 Link Con 0–9');
+    assert((await mp.getByTestId('lm-footer').textContent()).includes('Phục Vụ Vô Vụ Lợi'), 'thiếu chân trang');
+    assert((await mp.locator('body').textContent()).indexOf('IN GOD WE TRUST') < (await mp.locator('body').textContent()).indexOf('CFP+ • Charity • Fund • Plus'), 'sai thứ tự đầu trang');
     sw = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(sw <= 1, 'linkmau cuộn ngang ' + sw + 'px');
     await mp.close();
