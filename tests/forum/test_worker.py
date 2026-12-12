@@ -227,3 +227,20 @@ def test_same_worker_old_attempt_is_fenced(env):
     assert w.execute(old, T0 + timedelta(seconds=62)) == "stale"
     assert w.execute(new, T0 + timedelta(seconds=63)) == "done"
     assert json.loads(jobs(env["eng"], id=jid)[0]["result"]) == {"a": 2}
+
+
+def test_repeated_crashes_exhaust_attempts(env):
+    w = W.Worker(env["eng"], "crash", lease_seconds=60, schedule={})
+    w.enqueue("registry_integrity", "crash-test", T0, max_attempts=2)
+    for i in range(2):
+        now = T0 + timedelta(seconds=61 * i)
+        job = w.claim(now)
+        assert job["attempts"] == i + 1
+        w.recover_expired(now + timedelta(seconds=61))
+    w.recover_expired(T0 + timedelta(minutes=5))
+    assert w.claim(T0 + timedelta(minutes=5)) is None
+    assert not w._finish(job, now, {"status": "done"})
+    row, = jobs(env["eng"])
+    assert row["status"] == "dead" and row["locked_by"] is None
+    assert row["finished_at"] is not None
+    assert list(events(env["eng"])).count(("alert", "dead_letter")) == 1
