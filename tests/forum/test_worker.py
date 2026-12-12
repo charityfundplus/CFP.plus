@@ -9,7 +9,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine, select, text, update
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from services.forum import worker as W
@@ -18,19 +18,8 @@ T0 = datetime(2026, 11, 4, 14, 0, tzinfo=timezone.utc)
 
 
 @pytest.fixture()
-def env(tmp_path):
-    url, admin = os.environ.get("CFP_WORKER_TEST_DB"), os.environ.get("CFP_FORUM_TEST_ADMIN_DB")
-    if url and admin:
-        eng = W.engine_for(url)
-        adm = create_engine(admin)
-        with adm.begin() as c:  # dọn dữ liệu test (người vận hành), giữ schema/quyền
-            c.exec_driver_sql("truncate cfp_worker.jobs, cfp_worker.logs, cfp_worker.heartbeats restart identity")
-            c.exec_driver_sql("update cfp_worker.control set value = 'false' where key = 'paused'")
-        yield {"eng": eng, "admin": admin, "pg": True}
-        eng.dispose(); adm.dispose()
-    else:
-        u = f"sqlite:///{tmp_path / 'w.db'}"
-        yield {"eng": W.engine_for(u), "admin": u, "pg": False}
+def env(worker_env):
+    return worker_env
 
 
 def jobs(eng, **where):
@@ -227,3 +216,20 @@ def test_same_worker_old_attempt_is_fenced(env):
     assert w.execute(old, T0 + timedelta(seconds=62)) == "stale"
     assert w.execute(new, T0 + timedelta(seconds=63)) == "done"
     assert json.loads(jobs(env["eng"], id=jid)[0]["result"]) == {"a": 2}
+
+
+def test_repeated_crashes_exhaust_attempts(env):
+    w = W.Worker(env["eng"], "crash", lease_seconds=60, schedule={})
+    w.enqueue("registry_integrity", "crash-test", T0, max_attempts=2)
+    for i in range(2):
+        now = T0 + timedelta(seconds=61 * i)
+        job = w.claim(now)
+        assert job["attempts"] == i + 1
+        w.recover_expired(now + timedelta(seconds=61))
+    w.recover_expired(T0 + timedelta(minutes=5))
+    assert w.claim(T0 + timedelta(minutes=5)) is None
+    assert not w._finish(job, now, {"status": "done"})
+    row, = jobs(env["eng"])
+    assert row["status"] == "dead" and row["locked_by"] is None
+    assert row["finished_at"] is not None
+    assert list(events(env["eng"])).count(("alert", "dead_letter")) == 1

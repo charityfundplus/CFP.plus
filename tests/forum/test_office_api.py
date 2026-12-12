@@ -782,3 +782,45 @@ def test_van_phong_sieu_bo_doi_buttons_real(world):
     assert len(d["nav"]) == 13  # + Chương 0–9 (trang đã xuất bản)
     page = guest.get("/_internal/van-phong-sieu-bo-doi/")
     assert page.status_code == 200 and "noindex" in page.headers["x-robots-tag"]
+
+
+def test_registry_worker_evidence_roundtrip(world, urls, worker_env):
+    """Test harness coordinates two existing roles. Worker has no office credentials."""
+    import json
+    from sqlalchemy import select
+    from services.forum import worker as W
+
+    lead, reviewer = world["lead"], world["rev"]
+    key = f"registry-{uuid.uuid4().hex}"
+    task = {"pair_id": world["out"]["pair"], "title": "Kiểm tra Registry",
+            "acceptance": "Chuỗi 691121 hợp lệ, không có thay đổi",
+            "reviewer_id": world["ids"]["rev"], "idempotency_key": key}
+    tid = ok(lead.post("/api/office/tasks", json=task, headers=H), 201)["id"]
+    path = f"/api/office/tasks/{tid}"
+    for action in ("ack", "start"):
+        ok(lead.post(f"{path}/{action}", json={}, headers=H), 200)
+
+    eng = worker_env["eng"]
+    worker = W.Worker(eng, "office-test", schedule={})
+    now = W.now_utc()
+    jid = worker.enqueue("registry_integrity", key, now)
+    assert jid and worker.enqueue("registry_integrity", key, now) is None
+    job = worker.claim(now)
+    assert job["id"] == jid and worker.execute(job, now) == "done"
+    with eng.connect() as conn:
+        result = json.loads(conn.scalar(select(W.jobs_t.c.result).where(W.jobs_t.c.id == jid)))
+    assert not result["drift"] and not result["problems"]
+    assert result["chain_691121"] == ["911", "6911", "69112", "691121"]
+    description = f"{key} job={jid} digest={result['digest']}"
+    evidence = {"kind": "test_report", "description": description,
+                "url": "https://github.com/charityfundplus/CFP.plus/issues/154"}
+    ok(lead.post(f"{path}/evidence", json=evidence, headers=H), 201)
+    ok(lead.post(f"{path}/submit", json={}, headers=H), 200)
+    decision = {"decision": "ACCEPT", "notes": description}
+    ok(reviewer.post(f"{path}/review", json=decision, headers=H), 201)
+    fresh = client(stores(urls))
+    fresh.cookies = lead.cookies
+    tasks = ok(fresh.get(f"/api/office/offices/{CID}"), 200)["tasks"]
+    saved = next(t for t in tasks if t["id"] == tid)
+    assert saved["status"] == "ACCEPTED" and saved["evidence"][0]["description"] == description
+    print(f"task={tid} {description}")

@@ -182,13 +182,25 @@ class Worker:
 
     def recover_expired(self, now: datetime) -> None:
         cutoff = now - timedelta(seconds=self.lease)
+        alerts = []
         with self.eng.begin() as c:
-            ids = c.execute(select(jobs_t.c.id).where(jobs_t.c.status == "running", jobs_t.c.started_at < cutoff)).scalars().all()
-            for jid in ids:
-                c.execute(update(jobs_t).where(jobs_t.c.id == jid, jobs_t.c.status == "running")
-                          .values(status="queued", locked_by=None, next_run_at=now, last_error="lease hết hạn"))
-        for jid in ids:
-            self.log("warn", "lease_expired", "việc running quá hạn → trả về hàng đợi", jid)
+            expired = (jobs_t.c.status == "running", jobs_t.c.started_at < cutoff)
+            for dead in (False, True):
+                exhausted = jobs_t.c.attempts >= jobs_t.c.max_attempts
+                values = dict(status="dead", finished_at=now) if dead else dict(status="queued", next_run_at=now)
+                ids = c.execute(update(jobs_t).where(*expired, exhausted if dead else ~exhausted)
+                                .values(**values, locked_by=None, last_error="lease hết hạn")
+                                .returning(jobs_t.c.id)).scalars().all()
+                for jid in ids:
+                    level, event, message = (
+                        ("alert", "dead_letter", "lease hết hạn, đã hết số lần thử") if dead else
+                        ("warn", "lease_expired", "việc running quá hạn → trả về hàng đợi"))
+                    c.execute(insert(logs_t).values(worker_id=self.id, job_id=jid, level=level,
+                                                    event=event, message=message))
+                    if dead:
+                        alerts.append((jid, message))
+        for jid, message in alerts:
+            print(f"ALERT cfp-worker dead_letter job={jid}: {message}", file=sys.stderr, flush=True)
 
     def claim(self, now: datetime) -> dict | None:
         with self.eng.begin() as c:
