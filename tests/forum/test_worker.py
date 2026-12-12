@@ -9,7 +9,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine, select, text, update
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from services.forum import worker as W
@@ -18,19 +18,8 @@ T0 = datetime(2026, 11, 4, 14, 0, tzinfo=timezone.utc)
 
 
 @pytest.fixture()
-def env(tmp_path):
-    url, admin = os.environ.get("CFP_WORKER_TEST_DB"), os.environ.get("CFP_FORUM_TEST_ADMIN_DB")
-    if url and admin:
-        eng = W.engine_for(url)
-        adm = create_engine(admin)
-        with adm.begin() as c:  # dọn dữ liệu test (người vận hành), giữ schema/quyền
-            c.exec_driver_sql("truncate cfp_worker.jobs, cfp_worker.logs, cfp_worker.heartbeats restart identity")
-            c.exec_driver_sql("update cfp_worker.control set value = 'false' where key = 'paused'")
-        yield {"eng": eng, "admin": admin, "pg": True}
-        eng.dispose(); adm.dispose()
-    else:
-        u = f"sqlite:///{tmp_path / 'w.db'}"
-        yield {"eng": W.engine_for(u), "admin": u, "pg": False}
+def env(worker_env):
+    return worker_env
 
 
 def jobs(eng, **where):
