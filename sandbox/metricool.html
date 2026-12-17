@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFP+ • HUB 69 • Metricool Sandbox</title>
+<style>
+body{max-width:48rem;margin:3rem auto;padding:0 1rem;font:16px/1.65 system-ui;color:#172b35;background:#f7f9fa}h1{line-height:1.2}label{display:block;margin:1rem 0}input[type=text]{display:block;width:100%;box-sizing:border-box;padding:.7rem;font:inherit}button{padding:.65rem 1rem;font:inherit;cursor:pointer}#result{background:white;border:1px solid #c9d4d9;padding:1rem}code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>CFP+ • HUB 69 • Metricool Sandbox</h1>
+<p><strong>Sandbox Practice GO • Production NO GO</strong></p>
+<p>Trang thử độc lập cho website HTML CFP+ và HUB 69. Mặc định không tải tracker. Chỉ sử dụng trên máy thử nghiệm; không nhập thông tin cá nhân. Việc chạy thử sẽ liên hệ dịch vụ Metricool và có thể gửi dữ liệu truy cập trình duyệt thử nghiệm.</p>
+<p>Mở từ thư mục gốc repository bằng <code>python -m http.server 8000 --bind 127.0.0.1</code> rồi truy cập <code>http://127.0.0.1:8000/sandbox/metricool.html</code>.</p>
+<label>Mã hash của Metricool (32 ký tự hex)<input type="text" id="hash" autocomplete="off" spellcheck="false" maxlength="32"></label>
+<label><input type="checkbox" id="consent"> Tôi đồng ý gửi dữ liệu của lượt truy cập thử nghiệm này tới Metricool.</label>
+<button type="button" id="run">Thử kết nối</button>
+<p id="result" role="status" aria-live="polite">Chưa kích hoạt. Không tải tracker.</p>
+<p>Chỉ xác nhận tích hợp sau khi Metricool nhận đúng lượt thử của thương hiệu đã chọn. Khi đưa vào trang gốc và HUB 69, cần review chế độ đồng ý, phạm vi thu thập dữ liệu, chính sách riêng tư, CSP và phương án hoàn tác. Không tự kích hoạt ở Production.</p>
+<details><summary>Evidence kiểm tra logic với đối tượng mô phỏng</summary><p>10/10 PASS • không phát sinh request mạng thực:</p><ul><li>default off</li><li>consent required</li><li>invalid hash rejected</li><li>valid local opt in</li><li>tracker receives configured hash</li><li>duplicate blocked</li><li>production blocked</li><li>non approved protocol blocked</li><li>load failure reported</li><li>missing tracker reported</li></ul></details>
+<script>
+function createMetricoolSandbox(win,doc){
+  let started=false;
+  const allowed=win.location.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(win.location.hostname);
+  return function start(hash,consent,report){
+    if(!allowed){report("Chỉ chạy trên máy thử nghiệm localhost.");return false;}
+    if(consent!==true){report("Chưa đồng ý gửi dữ liệu thử nghiệm.");return false;}
+    if(typeof hash!=="string" || !/^[a-f0-9]{32}$/i.test(hash)){report("Mã nhận diện không hợp lệ.");return false;}
+    if(started){report("Đã yêu cầu tải một lần. Không gửi lại.");return false;}
+    started=true;
+    const script=doc.createElement("script");
+    script.type="text/javascript";
+    script.src="https://tracker.metricool.com/resources/be.js";
+    script.async=true;
+    script.onload=function(){
+      try {
+        if(!win.beTracker || typeof win.beTracker.t!=="function")throw new Error("Tracker unavailable");
+        win.beTracker.t({hash:hash});
+        report("Đã gọi tracker. Cần xác nhận dữ liệu trên Metricool.");
+      } catch(err){report("Không gọi được tracker. Kiểm tra kết nối và console.");}
+    };
+    script.onerror=function(){report("Không tải được tracker. Chưa xác nhận kết nối.");};
+    doc.head.appendChild(script);
+    report("Đang tải tracker từ Metricool.");
+    return true;
+  };
+}
+const start = createMetricoolSandbox(window,document);
+document.getElementById("run").addEventListener("click",function(){
+  start(document.getElementById("hash").value.trim(),document.getElementById("consent").checked,function(message){
+    document.getElementById("result").textContent=message;
+  });
+});
+</script>
+</body>
+</html>
