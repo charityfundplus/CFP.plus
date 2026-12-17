@@ -24,7 +24,7 @@ from cfpq.sbt import catalog
 
 HOST = "368"
 BR = ("6789", "6788", "6776")
-LABEL = {"6789": "SLT", "6788": "STT", "6776": "SPM"}
+UNASSIGNED = "Chưa chỉ định"                             # vị trí trống, không dùng nhãn vai giả
 NOTE = "SANDBOX PRACTICE GO • PRODUCTION NO GO"
 
 
@@ -47,9 +47,12 @@ def main(out: pathlib.Path) -> dict:
     h = {"Authorization": f"Bearer {op}", "X-CFP-Branch": "6789"}
     site = out / "site"
     for i in ids:
-        _ok(c.post("/sbt", json={"id": i, "leads": {b: f"{i}-{LABEL[b]}" for b in BR}}, headers=h), 201)
+        _ok(c.post("/sbt", json={"id": i, "leads": {b: f"{UNASSIGNED} • trưởng nhánh {b}" for b in BR}}, headers=h), 201)
         (site / i).mkdir(parents=True)
         (site / i / "index.html").write_text(_ok(c.get(f"/sbt/{i}/page", headers=h)), encoding="utf-8")
+    (site / HOST / "board.html").write_text(_ok(c.get(f"/sbt/{HOST}/board", headers=h)), encoding="utf-8")
+    (out / f"report_{HOST}.json").write_text(json.dumps(_ok(c.get(f"/sbt/{HOST}/report", headers=h)),
+                                                        ensure_ascii=False, indent=1), encoding="utf-8")
     shutil.copyfile(repo / "styles.css", site / "styles.css")
     rows = "".join(f'<li><a href="{html.escape(i)}/">{html.escape(i)}</a></li>' for i in ids)
     (site / "index.html").write_text(f"""<!doctype html>
@@ -63,7 +66,8 @@ def main(out: pathlib.Path) -> dict:
     manifest = {"note": NOTE + " • không chứa token", "count": len(ids), "ids": ids,
                 "host": HOST, "host_has_page_in_repo": cat[HOST]["has_page"],
                 "source": "Backend SBT /sbt/{ID}/page; catalog ID có trang trong kho CFP.plus",
-                "invariants_ok": inv["ok"], "google_cloud": "không phụ thuộc"}
+                "invariants_ok": inv["ok"], "google_cloud": "không phụ thuộc",
+                "leads": f"{UNASSIGNED} (chờ Human Governance chỉ định tác nhân thật)", "acceptance": "chưa nghiệm thu"}
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     sums = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(out).as_posix()}"
             for p in sorted(out.rglob("*")) if p.is_file()]

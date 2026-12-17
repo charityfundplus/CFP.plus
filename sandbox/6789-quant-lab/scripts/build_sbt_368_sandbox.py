@@ -1,8 +1,11 @@
 """Dựng thực tế trong Sandbox: 1 Siêu Bộ Tam 368, 1 Team Siêu Bộ Tam, 1 Tổng Team 111 Siêu Bộ Tam (DRY-RUN).
 
 Đi đúng đường của người dùng thật: qua API FastAPI (TestClient, chạy cục bộ, không mạng, không chi phí),
-operator chỉ tạo Siêu Bộ Tam và cấp token; mọi đề xuất, bỏ phiếu, đội hình và giao việc dùng token riêng
-từng tác nhân (read + propose). Không cấp ID mới: chỉ dùng ID có trong danh mục hiện hữu.
+operator chỉ tạo Siêu Bộ Tam và cấp token; đề xuất, đội hình và giao việc dùng token riêng (read + propose).
+Không dùng nhãn vai giả: trưởng nhánh và thành viên Team là "vị trí trống, chờ chỉ định" cho tới khi Human
+Governance chỉ định tác nhân thật. Script dựng giữ tạm token của vị trí trống (chỉ read + propose, trong bộ nhớ)
+để dựng cấu trúc, không bỏ phiếu thay ai, nên đề xuất Tổng Team 111 để ngỏ (OPEN) và manifest ghi "chưa nghiệm
+thu". Không cấp ID mới.
 Không cấp execute_approved (cổng Human Governance tắt khi dựng), nên việc dừng ở "Đã giao, chờ nhận".
 Token operator sinh ngẫu nhiên mỗi lần chạy và không ghi ra đĩa; manifest không chứa token.
 
@@ -24,12 +27,15 @@ from cfpq.sbt import catalog
 
 HOST = "368"
 BR = ("6789", "6788", "6776")
-LABEL = {"6789": "SLT", "6788": "STT", "6776": "SPM"}
 SCALE = ("TEAM_NGAY_366", "DU_AN_GOC_200", "LUOI_249x10x10")
 
 
+UNASSIGNED = "Chưa chỉ định"                         # vị trí trống, không phải danh tính
+TEST_ACTOR = "Script dựng Sandbox"                   # giữ tạm vị trí trống để dựng cấu trúc; không bỏ phiếu
+
+
 def leads(i: str) -> dict:
-    return {b: f"{i}-{LABEL[b]}" for b in BR}          # nhãn vai mẫu, không phải danh tính thật
+    return {b: f"{UNASSIGNED} • trưởng nhánh {b}" for b in BR}
 
 
 def ok(r, code: int = 200) -> dict:
@@ -56,7 +62,8 @@ def main(out: pathlib.Path) -> dict:
 
     # 1. Siêu Bộ Tam 368 + Team Siêu Bộ Tam (Team trong Team)
     ok(c.post("/sbt", json={"id": HOST, "leads": leads(HOST)}, headers=opw()), 201)
-    sup = {b: [{"agent": f"{HOST}-{LABEL[b]}-HT{k}", "role": "hỗ trợ chuyên sâu (mẫu)"} for k in (1, 2)] for b in BR}
+    sup = {b: [{"agent": f"{UNASSIGNED} • {b} • vị trí {k}", "role": "vị trí trống, chờ chỉ định"} for k in (1, 2)]
+           for b in BR}
     ok(c.put(f"/sbt/{HOST}/team", json={"support": sup}, headers=opw()))
 
     tok = {}
@@ -69,9 +76,7 @@ def main(out: pathlib.Path) -> dict:
                         headers=tok["6789"]), 201)
     dec = ok(c.post(f"/sbt/{HOST}/decisions", json={"subject": "Lập Tổng Team 111 Siêu Bộ Tam trong Sandbox (DRY-RUN)"},
                     headers=tok["6789"]), 201)
-    for b in BR:
-        vote = ok(c.post(f"/sbt/decisions/{dec['decision_key']}/votes", json={"voter": leads(HOST)[b], "approve": True},
-                         headers=tok[b]))
+    # Không bỏ phiếu: chỉ trưởng nhánh thật do Human Governance chỉ định mới bỏ phiếu.
 
     # 2. Tổng Team 111: chủ nhà 368 + 110 Siêu Bộ Tam từ ID hiện hữu có trang
     for i in members:
@@ -100,11 +105,15 @@ def main(out: pathlib.Path) -> dict:
     handoff = ok(c.get(f"/sbt/{HOST}/handoff", headers=OP))      # chưa có việc kiểm chứng thì gói bàn giao trống
     (out / "handoff_368.json").write_text(json.dumps(handoff, ensure_ascii=False, indent=1), encoding="utf-8")
     sbt = ok(c.get(f"/sbt/{HOST}", headers=OP))
+    dec_now = ok(c.get(f"/sbt/decisions/{dec['decision_key']}", headers=tok["6789"]))
     manifest = {
         "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO • không chứa token",
         "host": HOST, "host_source": cat[HOST]["sources"], "host_in_registry_page": cat[HOST]["has_page"],
         "sbt": {k: sbt[k] for k in ("id", "host_team", "link_mau", "website", "branches", "team")},
-        "mission": mission["mission_key"], "decision": {"key": dec["decision_key"], "after_3_votes": vote.get("outcome") or vote},
+        "mission": mission["mission_key"], "decision": {"key": dec["decision_key"], "outcome": dec_now["outcome"],
+                                                     "votes": len(dec_now["votes"])},
+        "acceptance": "chưa nghiệm thu • chờ Human Governance chỉ định tác nhân thật",
+        "actors": f"{TEST_ACTOR} giữ tạm vị trí trống (read + propose); trưởng nhánh và Team: {UNASSIGNED}",
         "tong_team_111": {k: t111[k] for k in ("count", "capacity", "status", "dry_run", "coverage_by_first_digit")},
         "scale_frames": [{k: f[k] for k in ("kind", "capacity", "count", "status", "dry_run", "grid")} for f in scale],
         "gw3_task": {"task_id": task["task_id"], "status": task["status"], "kind": kind},

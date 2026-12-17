@@ -120,7 +120,11 @@ def test_builder_makes_368_team_and_tong_team_111_without_tokens_on_disk(tmp_pat
     m = _builder().main(out)
     assert m["sbt"]["id"] == "368" and m["sbt"]["host_team"] == "368" and m["sbt"]["link_mau"] == "https://cfp.plus/368"
     assert set(m["sbt"]["branches"]) == {"6789", "6788", "6776"} and all(len(v) == 2 for v in m["sbt"]["team"].values())
-    assert m["decision"]["after_3_votes"] == "PASSED_3_3_CHO_HUMAN_GOVERNANCE"
+    # Không nhãn vai giả: trưởng nhánh, Team là vị trí trống; không ai bỏ phiếu thay, đề xuất để ngỏ, chưa nghiệm thu.
+    assert m["decision"] == {"key": m["decision"]["key"], "outcome": "OPEN", "votes": 0}
+    assert m["acceptance"].startswith("chưa nghiệm thu")
+    assert all(v.startswith("Chưa chỉ định") for v in m["sbt"]["branches"].values())
+    assert all(x["agent"].startswith("Chưa chỉ định") for ms in m["sbt"]["team"].values() for x in ms)
     t = m["tong_team_111"]
     assert (t["count"], t["capacity"], t["dry_run"]) == (111, 111, True) and t["status"] == "DU_SUC_CHUA_CHO_HUMAN_GOVERNANCE"
     assert sum(t["coverage_by_first_digit"]["by_chapter"].values()) == 111
@@ -131,7 +135,8 @@ def test_builder_makes_368_team_and_tong_team_111_without_tokens_on_disk(tmp_pat
     assert m["host_in_registry_page"] is False and any("PR #261" in s for s in m["host_source"])
     for p in out.rglob("*"):
         if p.is_file() and p.suffix in (".json", ".html"):
-            assert "cfpa_" not in p.read_text(encoding="utf-8")
+            txt = p.read_text(encoding="utf-8")
+            assert "cfpa_" not in txt and "-SLT" not in txt and "-STT" not in txt and "-SPM" not in txt
     with pytest.raises(SystemExit, match="không ghi đè"):
         _builder().main(out)
     json.loads((out / "report_368.json").read_text(encoding="utf-8"))
@@ -151,9 +156,15 @@ def test_export_link_mau_for_existing_ids_only_without_tokens(tmp_path):
     for i in m["ids"]:
         page = (out / "site" / i / "index.html").read_text(encoding="utf-8")
         assert f"https://cfp.plus/{i}" in page and "noindex" in page and "<form" not in page
+        assert "Chưa chỉ định" in page and f"{i}-SLT" not in page                # không nhãn vai giả
+    board = (out / "site" / "368" / "board.html").read_text(encoding="utf-8")
+    assert "noindex" in board and "<form" not in board
+    assert json.loads((out / "report_368.json").read_text(encoding="utf-8"))
+    assert m["acceptance"] == "chưa nghiệm thu"
     for p in out.rglob("*"):
         if p.is_file() and p.suffix in (".json", ".html"):
-            assert "cfpa_" not in p.read_text(encoding="utf-8")
+            txt = p.read_text(encoding="utf-8")
+            assert "cfpa_" not in txt and "-SLT" not in txt and "-STT" not in txt and "-SPM" not in txt
     lines = (out / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
     assert len(lines) == sum(1 for p in out.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
     with pytest.raises(SystemExit, match="không ghi đè"):
