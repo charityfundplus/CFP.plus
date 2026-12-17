@@ -1,0 +1,44 @@
+"""Backend SBT + Gateway 3.0 gắn chung ASGI với Diễn đàn dưới /sbt-api, mặc định tắt (Sandbox)."""
+import importlib
+import os
+import sys
+
+from fastapi.testclient import TestClient
+
+
+def _load(monkeypatch, tmp_path, mount):
+    for k in ("CFPQ_MOUNT", "CFPQ_API_TOKEN", "CFPQ_SBT_DB", "CFPQ_GW3_DB", "CFPQ_HG_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    for k in [k for k in os.environ if k.startswith("CFP_FORUM_") or k in ("CFP_OFFICE_DB", "CFP_WORKER_DB")]:
+        monkeypatch.delenv(k)                              # phép thử khác có thể để lại biến kho Diễn đàn
+    monkeypatch.setenv("CFP_SANDBOX_EPHEMERAL", "1")      # Diễn đàn dùng SQLite tạm trong phép thử
+    monkeypatch.chdir(tmp_path)
+    if mount:
+        monkeypatch.setenv("CFPQ_MOUNT", "1")
+        monkeypatch.setenv("CFPQ_API_TOKEN", "op-t0k")
+        monkeypatch.setenv("CFPQ_SBT_DB", f"sqlite:///{tmp_path / 'sbt.db'}")
+        monkeypatch.setenv("CFPQ_GW3_DB", str(tmp_path / "gw3.db"))
+    sys.modules.pop("services.forum.asgi", None)
+    return importlib.import_module("services.forum.asgi").app
+
+
+def test_default_off_forum_unchanged(monkeypatch, tmp_path):
+    c = TestClient(_load(monkeypatch, tmp_path, False))
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/sbt-api/health").status_code == 404
+
+
+def test_mounted_backend_runs_beside_forum_with_its_own_auth(monkeypatch, tmp_path):
+    c = TestClient(_load(monkeypatch, tmp_path, True))
+    assert c.get("/api/health").status_code == 200                    # Diễn đàn vẫn chạy
+    assert c.get("/sbt-api/health").status_code == 200
+    assert c.get("/sbt-api/gw3/status").status_code == 401             # cần token riêng của Backend
+    op = {"Authorization": "Bearer op-t0k", "X-CFP-Branch": "6789"}
+    assert c.get("/sbt-api/gw3/status", headers=op).json()["self_ack_possible"] is False
+    leads = {"6789": "a", "6788": "b", "6776": "c"}
+    assert c.post("/sbt-api/sbt", json={"id": "368", "leads": leads}, headers=op).status_code == 201
+    assert "noindex" in c.get("/sbt-api/sbt/368/page", headers=op).text
+    g = {"credential_id": "x", "scope": "execute_approved", "hg_ref": "x"}
+    assert c.post("/sbt-api/auth/hg-grants", json=g).status_code == 503   # cổng HG đóng khi không đặt CFPQ_HG_TOKEN
+    assert c.post("/api/auth/login", json={"email": "x@example.org", "password": "y"},
+                  headers=op).status_code != 200                         # token Backend không mở Diễn đàn

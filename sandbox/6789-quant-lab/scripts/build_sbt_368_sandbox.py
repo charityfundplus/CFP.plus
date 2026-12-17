@@ -1,0 +1,119 @@
+"""Dựng thực tế trong Sandbox: 1 Siêu Bộ Tam 368, 1 Team Siêu Bộ Tam, 1 Tổng Team 111 Siêu Bộ Tam (DRY-RUN).
+
+Đi đúng đường của người dùng thật: qua API FastAPI (TestClient, chạy cục bộ, không mạng, không chi phí),
+operator chỉ tạo Siêu Bộ Tam và cấp token; mọi đề xuất, bỏ phiếu, đội hình và giao việc dùng token riêng
+từng tác nhân (read + propose). Không cấp ID mới: chỉ dùng ID có trong danh mục hiện hữu.
+Không cấp execute_approved (cổng Human Governance tắt khi dựng), nên việc dừng ở "Đã giao, chờ nhận".
+Token operator sinh ngẫu nhiên mỗi lần chạy và không ghi ra đĩa; manifest không chứa token.
+
+Dùng:  python scripts/build_sbt_368_sandbox.py <thư_mục_ra_mới>
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import secrets
+import sys
+
+from fastapi.testclient import TestClient
+
+from cfpq.api import create_app
+from cfpq.gw3 import KINDS
+from cfpq.sbt import catalog
+
+HOST = "368"
+BR = ("6789", "6788", "6776")
+LABEL = {"6789": "SLT", "6788": "STT", "6776": "SPM"}
+SCALE = ("TEAM_NGAY_366", "DU_AN_GOC_200", "LUOI_249x10x10")
+
+
+def leads(i: str) -> dict:
+    return {b: f"{i}-{LABEL[b]}" for b in BR}          # nhãn vai mẫu, không phải danh tính thật
+
+
+def ok(r, code: int = 200) -> dict:
+    if r.status_code != code:
+        raise SystemExit(f"{r.request.method} {r.request.url.path} -> {r.status_code}: {r.text}")
+    return r.json()
+
+
+def main(out: pathlib.Path) -> dict:
+    if out.exists() and any(out.iterdir()):
+        raise SystemExit(f"{out} đã có dữ liệu, không ghi đè")
+    out.mkdir(parents=True, exist_ok=True)
+    repo = pathlib.Path(__file__).resolve().parents[3]
+    cat = catalog.build(repo)
+    if HOST not in cat or cat[HOST]["conflict_range"]:
+        raise SystemExit("368 không có trong danh mục hiện hữu")
+    members = sorted(i for i, v in cat.items() if v["has_page"] and not v["conflict_range"] and i != HOST)[:110]
+    op = secrets.token_urlsafe(24)
+    c = TestClient(create_app(op, str(out / "gw3.sqlite"), f"sqlite:///{out / 'sbt.sqlite'}", str(repo)))
+    OP = {"Authorization": f"Bearer {op}"}
+
+    def opw(b: str = "6789") -> dict:
+        return {**OP, "X-CFP-Branch": b}
+
+    # 1. Siêu Bộ Tam 368 + Team Siêu Bộ Tam (Team trong Team)
+    ok(c.post("/sbt", json={"id": HOST, "leads": leads(HOST)}, headers=opw()), 201)
+    sup = {b: [{"agent": f"{HOST}-{LABEL[b]}-HT{k}", "role": "hỗ trợ chuyên sâu (mẫu)"} for k in (1, 2)] for b in BR}
+    ok(c.put(f"/sbt/{HOST}/team", json={"support": sup}, headers=opw()))
+
+    tok = {}
+    for b in BR:
+        t = ok(c.post("/auth/agents", json={"agent": leads(HOST)[b], "sbt_id": HOST, "branch": b,
+                                            "scopes": ["read", "propose"]}, headers=OP), 201)
+        tok[b] = {"Authorization": f"Bearer {t['token']}"}
+
+    mission = ok(c.post(f"/sbt/{HOST}/missions", json={"title": "Website và Link Mẫu 368 (mẫu)"},
+                        headers=tok["6789"]), 201)
+    dec = ok(c.post(f"/sbt/{HOST}/decisions", json={"subject": "Lập Tổng Team 111 Siêu Bộ Tam trong Sandbox (DRY-RUN)"},
+                    headers=tok["6789"]), 201)
+    for b in BR:
+        vote = ok(c.post(f"/sbt/decisions/{dec['decision_key']}/votes", json={"voter": leads(HOST)[b], "approve": True},
+                         headers=tok[b]))
+
+    # 2. Tổng Team 111: chủ nhà 368 + 110 Siêu Bộ Tam từ ID hiện hữu có trang
+    for i in members:
+        ok(c.post("/sbt", json={"id": i, "leads": leads(i)}, headers=opw()), 201)
+    ok(c.post("/sbt/formations", json={"kind": "TONG_TEAM_111", "host_team": HOST,
+                                       "name": "Tổng Team 111 Siêu Bộ Tam (DRY-RUN)"}, headers=tok["6788"]), 201)
+    t111 = ok(c.post(f"/sbt/formations/TONG_TEAM_111/{HOST}/members", json={"sbt_ids": [HOST] + members},
+                     headers=tok["6776"]))
+    # 3. Khung nhân rộng (rỗng, DRY-RUN): 366 Team Ngày, 200 Dự án gốc, 249×10×10
+    scale = [ok(c.post("/sbt/formations", json={"kind": k, "host_team": HOST, "name": f"{k} (khung, DRY-RUN)"},
+                       headers=tok["6789"]), 201) for k in SCALE]
+
+    # 4. Giao việc qua Gateway 3.0 (chờ nhận: nhận việc cần execute_approved do Human Governance cấp)
+    kind = sorted(KINDS)[0]
+    task = ok(c.post(f"/sbt/{HOST}/gw3/tasks", json={"kind": kind, "seed": 368, "mission_key": mission["mission_key"],
+                                                     "idem_key": "sandbox-368-1"}, headers=tok["6789"]))
+    hg = c.post("/auth/hg-grants", json={"credential_id": "x", "scope": "execute_approved", "hg_ref": "x"})
+
+    # 5. Kiểm tra, báo cáo, Website
+    inv, audit = ok(c.get("/sbt/invariants", headers=OP)), ok(c.get("/sbt/audit/verify", headers=OP))
+    report = ok(c.get(f"/sbt/{HOST}/report", headers=OP))
+    (out / "site" / HOST).mkdir(parents=True)
+    (out / "site" / HOST / "index.html").write_text(c.get(f"/sbt/{HOST}/page", headers=OP).text, encoding="utf-8")
+    (out / "site" / HOST / "board.html").write_text(c.get(f"/sbt/{HOST}/board", headers=OP).text, encoding="utf-8")
+    (out / "report_368.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    handoff = ok(c.get(f"/sbt/{HOST}/handoff", headers=OP))      # chưa có việc kiểm chứng thì gói bàn giao trống
+    (out / "handoff_368.json").write_text(json.dumps(handoff, ensure_ascii=False, indent=1), encoding="utf-8")
+    sbt = ok(c.get(f"/sbt/{HOST}", headers=OP))
+    manifest = {
+        "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO • không chứa token",
+        "host": HOST, "host_source": cat[HOST]["sources"], "host_in_registry_page": cat[HOST]["has_page"],
+        "sbt": {k: sbt[k] for k in ("id", "host_team", "link_mau", "website", "branches", "team")},
+        "mission": mission["mission_key"], "decision": {"key": dec["decision_key"], "after_3_votes": vote.get("outcome") or vote},
+        "tong_team_111": {k: t111[k] for k in ("count", "capacity", "status", "dry_run", "coverage_by_first_digit")},
+        "scale_frames": [{k: f[k] for k in ("kind", "capacity", "count", "status", "dry_run", "grid")} for f in scale],
+        "gw3_task": {"task_id": task["task_id"], "status": task["status"], "kind": kind},
+        "hg_gate_when_closed": hg.status_code, "handoff_items": len(handoff["items"]),
+        "invariants_ok": inv["ok"], "audit_ok": audit["ok"], "sbt_total": 1 + len(members),
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    return manifest
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(pathlib.Path(sys.argv[1])), ensure_ascii=False, indent=1)[:4000])

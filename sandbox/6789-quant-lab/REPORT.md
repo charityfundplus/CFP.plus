@@ -1,0 +1,123 @@
+# 505 • D & V • P0 Quantitative Research Lab • Báo Cáo Kiểm Thử
+
+**Gửi:** 87783 • **Phối hợp:** 6789 ⚛️ • 6788 🤖 • 6776 ⚙️
+**Trạng thái:** SANDBOX PRACTICE GO • PRODUCTION NO GO • HUMAN GOVERNANCE REVIEW REQUIRED • NOT SELF-ACK
+**Người xây dựng:** Claude (một tác nhân, thực hiện cả 9 luồng việc dưới đây — không phải 9 tác nhân riêng).
+**Ngày:** 2026-12-17 (UTC−5) / 2026-12-18 (giờ Việt Nam)
+
+## 1. Kiểm kê kho GitHub trước khi lập trình
+
+| Mục | Kết quả | Evidence |
+| --- | --- | --- |
+| `charityfundplus/CFP.plus` `main` | 503 tệp, HEAD `835616308111f6851c0387fa9f5eda60c9ffa624`; không có mã định lượng | `git ls-files` |
+| Nhánh liên quan | `pplx/6789-v0.2.1-review-r1` (gói `sqz`, có `ops6776.py`, `si6788.py`, FastAPI + CMP Work Order) • `sandbox/super-quantum-z-6789` • `sandbox/sbt-sync-20261204` • `research/quantum-vault-v01` | `git ls-remote` |
+| Mô hình tài chính định lượng có sẵn | KHÔNG CÓ (không trùng lặp) | tìm kiếm tên tệp và nội dung |
+| `charityfundplus/cfp-gateway`, `charityfundplus/cfp-kho-nguon` | NOT VERIFIED — kho riêng tư, phiên này không có quyền đọc | lỗi xác thực khi clone |
+
+Quyết định: không tạo kho mới. Mã đặt tại `sandbox/6789-quant-lab/` trong nhánh `sandbox/6789-quant-lab-p0`
+tách từ `main`, theo quy ước của gói `sqz` (fail-closed token, Work Order, kiểm định dạng ID Số).
+
+## 2. Kết quả 9 luồng việc
+
+| # | Luồng | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 1 | Kiểm chứng phương trình, điều kiện | PASS — 15 trường hợp tham số sai bị từ chối; 12 công thức đóng và đối chiếu khớp | `tests/test_math_conditions.py` |
+| 2 | 10 module độc lập | PASS — 10/10, cùng giao diện `run(params, seed)` | `cfpq/models/` |
+| 3 | Mô phỏng dữ liệu, trạng thái thị trường | PASS — calm/volatile/crisis, sổ lệnh L1, HMM 3 trạng thái | `cfpq/sim.py`, `test_hmm_on_three_regime_market` |
+| 4 | Ngoài mẫu theo thời gian | PASS — walk-forward có embargo; GARCH thắng phương sai hằng (QLIKE); Kupiec VaR 99% p>0.01; HMM lọc tiến >85% | `tests/test_oos_shock_leakage.py` |
+| 5 | Cú sốc thanh khoản, chi phí | PASS — chi phí tăng khi sốc, lãi gộp không đổi; A–C và A–S chịu sốc | như trên |
+| 6 | Rò rỉ dữ liệu, sai lệch backtest | PASS — bắt được cửa sổ trung tâm, chuẩn hoá toàn mẫu, RTS smoother, tín hiệu nhìn trước; lọc Kalman và HMM tiến xác nhận nhân quả | như trên |
+| 7 | Tự kiểm thử, phát hiện lỗi, sửa | 3 phát hiện, xem mục 3 | lịch sử mã |
+| 8 | API chuẩn hoá | PASS — 7 kiểm thử: fail-closed 503, 401, 404, 422, Work Order NOT_SELF_ACK, khoá giao dịch thật, không thư viện mạng | `tests/test_api_safety.py` |
+| 9 | Bàn giao | Mã, báo cáo, `evidence/`, `SHA256SUMS`, commit cục bộ. Đẩy lên GitHub và Link Mẫu: CHƯA (chờ phê duyệt) | mục 5 |
+
+Tổng: **79 kiểm thử • 79 PASS • 0 FAIL • 0 SKIP** (`evidence/pytest_junit.xml`).
+Quét độ ổn định 20 seed (100–119) × 10 module: **200/200 PASS** (`evidence/model_runs.json`).
+
+## 3. Lỗi phát hiện và đã sửa (Luồng 7)
+
+| ID | Module | Phát hiện | Cách phát hiện | Sửa | Trạng thái |
+| --- | --- | --- | --- | --- | --- |
+| F-01 | `garch` | Bộ tối ưu kẹt ở điểm khởi tạo (β = 0.80 thay vì 0.90) do ω thô ~1e-6; kiểm tra nội bộ vẫn báo PASS | Kiểm chéo với thư viện `arch` | Chuẩn hoá thang đo, chỉ nhận lời giải hội tụ, thêm kiểm tra khôi phục tham số thật | ĐÃ SỬA • đã kiểm lại |
+| F-02 | `kalman` | Kiểm tra "smoother RMSE ≤ filter RMSE" sai 2/20 seed. Đã chứng minh RTS đúng tuyệt đối (khớp hậu nghiệm Gauss đồng thời, sai 8e-15); nguyên nhân là kiểm tra thống kê yếu | Quét 20 seed | Thay bằng kiểm tra xác định: phương sai làm trơn ≤ phương sai lọc; thêm kiểm thử hậu nghiệm đồng thời | ĐÃ SỬA |
+| F-03 | `ofi` | Hệ số ẩn của bộ mô phỏng không phải β hồi quy (OFI gồm cả sự kiện làm mới hàng đợi) | Chạy thử | Kiểm định dự đoán lý thuyết β ∝ 1/độ sâu (β·D = 0.00441 ổn định ở D = 25…200) | ĐÃ SỬA |
+
+## 4. Giới hạn, chưa kiểm chứng
+
+- Tương thích **HUB 69 / Gateway 3.0: NOT VERIFIED.** Chưa đọc được `cfp-gateway`; Work Order theo mẫu `sqz/api.py`.
+- Toàn bộ là dữ liệu mô phỏng. Chưa kiểm định trên dữ liệu thị trường thật. Kết quả không phải khuyến nghị đầu tư.
+- Kyle mới có bản một kỳ; Kyle nhiều kỳ (đệ quy ngược) để giai đoạn sau.
+- Hawkes một chiều; Hawkes đa biến (mua/bán chéo kích thích) để giai đoạn sau.
+- Chạy trên môi trường sandbox đám mây của Claude, KHÔNG phải máy SBT local. Cần chạy lại trên máy SBT để có Evidence máy chủ của CFP+.
+- Không dùng API trả phí. Không xoá dữ liệu. Không cấp ID mới (chỉ dùng 6789, 6788, 6776, 87783 hiện hữu).
+
+## 5. Bàn giao
+
+- Nhánh cục bộ `sandbox/6789-quant-lab-p0`, base `main` @ `835616308111f6851c0387fa9f5eda60c9ffa624`.
+- Commit SHA và SHA256 của gói: ghi trong tin nhắn bàn giao (một tệp không thể chứa SHA commit của chính nó).
+- `SHA256SUMS`: băm từng tệp trong gói.
+- Link Mẫu cho 87783: CHƯA TẠO. Cần Human Governance cho phép đẩy nhánh lên GitHub trước.
+
+---
+
+# P1 • Tiếp Tục Phát Triển và Nhân Rộng (2026-12-17, sau phê duyệt sandbox)
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 1 | Đọc `cfp-gateway` (chỉ đọc) | DONE. `main` @ `f530739cf7f53e8b6043d1633a95e27657b58481`, v0.5.7, 24 tệp, 48 nhánh. "Gateway 3.0": không tìm thấy (main + `p0/source-evidence-backend`, `p0/core-software-20261002` @ `bef368ed…`, `review/master32-shared-platform` @ `2992961…`) → NOT VERIFIED | `cfpq/gateway_adapter.py` |
+| 1a | Phát hiện hợp đồng | Gateway tự đặt `COMPLETED` khi executor trả PASS/COMPLETED/SUCCESS. Adapter luôn trả `REVIEW_REQUIRED` → Gateway ghi `RESULT_RECEIVED` | `test_gateway_work_order_never_completed` |
+| 2 | Work Order 9 tác nhân | DRAFT, chờ Human Governance phân công | `WORK_ORDER_9_AGENTS.md` |
+| 3–5 | Backend ngoài tài chính | 5 module mới: Y tế, Bảo vệ Sự Sống, Giáo dục • Đào tạo, Cộng Đồng Chi Hội, Không Gian | `cfpq/domains/` |
+| 6 | Gói triển khai SBT Windows | 9 script: cài, kiểm thử, giám sát theo giờ, sao lưu, khôi phục, nâng cấp theo SHA, quay lui. **NOT VERIFIED trên Windows** | `deploy/windows/` |
+| 7 | Team trong Team | Ánh xạ đề xuất SLT/STT/SPM → Team SBT | `ROADMAP.md` |
+| 8 | Kế thừa ID 6789, phối hợp 9397 | Không cấp ID mới. 9397 không có trong `CFP.plus` main → cần xác nhận trang đích | `ROADMAP.md` |
+| 9 | Phân loại tính toán | `compute_class` bắt buộc; QPU bị từ chối trong mã | `test_qpu_lane_disabled_and_classes_known` |
+| 10 | Bàn giao 87783 | Commit, SHA256SUMS, Evidence; không tự ACK | tin bàn giao |
+
+Tổng: **107 kiểm thử • 107 PASS • 0 FAIL • 0 SKIP**. Quét 20 seed × 15 module: **300/300 PASS**.
+
+## Lỗi phát hiện ở P1
+
+| ID | Module | Phát hiện | Sửa | Trạng thái |
+| --- | --- | --- | --- | --- |
+| F-04 | `life_cusum` | Hiệu chỉnh ngưỡng h bằng 400 lần mô phỏng quá nhiễu: ARL0 kiểm lại 334 < mục tiêu 365 | Mô phỏng vector hoá; 3000 lần hiệu chỉnh, 4000 lần kiểm lại, số ngẫu nhiên chung | ĐÃ SỬA (5 seed: ARL0 370–379) |
+| F-05 | `life_cusum` | Kiểm tra kịch bản "báo động sau ngày đổi" sai về thống kê (ARL0 = 365 ⇒ ~42% báo động giả trước ngày 200 là bình thường) | Thay bằng kiểm tra có báo động; báo cáo ngày báo động làm đầu ra | ĐÃ SỬA |
+
+## Giới hạn
+
+- Gói Windows chưa chạy trên Windows; công cụ phân tích cú pháp PowerShell trong sandbox bị chặn. Lần chạy đầu trên SBT (A3) là kiểm chứng.
+- Module ngoài tài chính là mô hình nghiên cứu, đào tạo — không dùng chẩn đoán y khoa, xếp hạng cá nhân hay điều khiển vệ tinh thật.
+- 366 Team Ngày, 249 × 10 × 10, 200 dự án gốc: chưa có đặc tả trong hai kho đã đọc → chưa gắn module.
+
+---
+
+# P2 • Tăng Tốc Hoàn Thiện Backend • Siêu Bộ Tam • Gateway 3.0 (2026-12-17)
+
+Kế thừa nguyên P0 + P1 (không viết lại). Nhánh trước khi làm: `ad920674cfbf3d5891d0a2baa237841b2deffea4`; `main` không đổi.
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 2–3 | 1 Siêu Bộ Tam • 1 Team • 1 Tổng Team 111 | DONE, kiểm thử trên **111 ID hiện hữu thật** đọc từ kho (DRY-RUN, không phải phân công) | `tests/test_sbt_gw3.py`, `evidence/sbt_gw3_evidence.json` |
+| 4 | Nhân rộng 366 • 249×10×10 • 200 | Bất biến 24.900 bản ghi < 5 s; Gateway 3.0 chạy 25.466 việc (366 + 200 + 24.900) với 9 tác nhân: nộp 1,0 s, thực thi 3,3 s, chia tải 2.829–2.830 việc mỗi tác nhân, 0 BLOCKED, chuỗi kiểm toán 76.407 mục hợp lệ | như trên |
+| 5 | Gateway 3.0 tự chủ | Sandbox candidate trong `cfpq/gw3/`; chỉ Python chuẩn + SQLite; không gọi cfp-gateway cũ hay nền tảng ngoài | `cfpq/gw3/core.py` |
+| 6 | 1 ID = 1 SBT = 1 Team chủ nhà = 1 Link Mẫu = 1 Website | Bắt buộc bằng `check_registry`; giữ số 0 đầu (`069` ≠ `69`) | `test_leading_zero_kept_and_link_unique` |
+| 7 | Tự động giao việc, kiểm thử, giám sát, sao lưu, phục hồi, khắc phục, chống chồng chéo | Có đủ; kiểm thử lease hết hạn → xếp lại → BLOCKED; sửa dữ liệu kiểm toán bị phát hiện; bản sao lưu hỏng bị từ chối | 14 kiểm thử `test_gw3_*` |
+| 8 | 9 tác nhân kiểm định độc lập | Work Order cập nhật phạm vi P2 (A2, A7); chờ phân công | `WORK_ORDER_9_AGENTS.md` |
+| 9 | Sản phẩm Y tế, Giáo dục, Cộng Đồng, Bảo vệ Sự Sống | 5 module chạy trọn vòng qua Gateway 3.0: giao việc → thực thi → kiểm duyệt bởi Siêu Bộ Tam khác → REVIEWED_PASS | `test_gw3_end_to_end_priority_domains_with_independent_review` |
+| 10 | Báo cáo theo giờ | Trên máy SBT: `deploy/windows/register-tasks.ps1 -Apply`. Trên đám mây: chưa tạo (xem tin bàn giao) | — |
+
+Tổng: **131 kiểm thử • 131 PASS • 0 FAIL • 0 SKIP**.
+
+## Lỗi phát hiện ở P2
+
+| ID | Thành phần | Phát hiện | Sửa | Trạng thái |
+| --- | --- | --- | --- | --- |
+| F-06 | `gw3` | Chỉ mục `(status, not_before, created)` làm mỗi lần giao việc quét toàn hàng đợi (O(n²)): 24.900 việc mất 41 s | Chỉ mục `(status, created, task_id)` | ĐÃ SỬA • 6,2 s |
+
+## Giới hạn và quyết định cần Human Governance
+
+- **Gateway 3.0 là bản ứng viên do Claude thiết kế**, không có đặc tả chính thức để đối chiếu. Cần Human Governance chấp nhận hoặc cung cấp đặc tả.
+- API sandbox dùng một token chung; chưa có token riêng cho từng tác nhân (bên kiểm duyệt có thể khai tên tác nhân khác). Cần làm trước khi mở cho tác nhân bên ngoài.
+- Tổng Team 111 dùng 111 ID đầu tiên (theo thứ tự chuỗi) trong 145 ID có trang và ngoài vùng xung đột — chỉ để kiểm thử. Danh sách chính thức do Human Governance quyết định.
+- 249 × 10 × 10 dùng ID tổng hợp chỉ trong bộ nhớ để đo quy mô; không ghi vào registry.
+- Phân bổ Nhóm của 111 ID thử: 000 = 5, 135 = 15, 246 = 69, 789 = 22 — lệch về Chương 6 do kho hiện tập trung trang Chương 6.

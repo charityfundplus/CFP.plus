@@ -1,0 +1,120 @@
+"""Mô hình cấu trúc: 1 Siêu Bộ Tam • 1 Team Siêu Bộ Tam • 1 Tổng Team 111 Siêu Bộ Tam.
+
+Nguyên tắc: 1 ID Số = 1 Siêu Bộ Tam = 1 Team chủ nhà = 1 Link Mẫu = 1 Website.
+Ba nhánh NGANG QUYỀN: 6789 ⚛️ Siêu Lượng Tử • 6788 🤖 Siêu Trí Tuệ • 6776 ⚙️ Siêu Phần Mềm.
+Quyết định chung của Siêu Bộ Tam cần đủ 3/3 nhánh đồng ý; không nhánh nào có quyền phủ quyết riêng hay ưu tiên.
+Mô hình KHÔNG cấp ID: mọi ID phải có sẵn trong danh mục ID hiện hữu (xem existing_ids.py).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from ..core import ModelError
+
+BRANCHES = {"6789": "Siêu Lượng Tử ⚛️", "6788": "Siêu Trí Tuệ 🤖", "6776": "Siêu Phần Mềm ⚙️"}
+# 5 Nhóm theo cấu trúc HUB 69 (D • V là Nhóm điều phối tổng, không gắn Chương)
+CHAPTER_GROUP = {"0": "000", "1": "135", "3": "135", "5": "135", "2": "246", "4": "246", "6": "246",
+                 "7": "789", "8": "789", "9": "789"}
+CHAPTERS = {"0": "Không Gian", "1": "Sự Sống", "2": "Con Người", "3": "Ba Quỹ", "4": "Tôn Giáo",
+            "5": "Cộng Đồng Chi Hội", "6": "Siêu Bộ Tam", "7": "Doanh Nghiệp", "8": "Tổ Chức", "9": "Quốc Gia"}
+TONG_TEAM_SIZE = 111
+LINK_BASE = "https://cfp.plus/"
+_ID = re.compile(r"^[0-9]{1,256}$")
+
+
+def check_id(x: str, what: str = "ID") -> str:
+    if not isinstance(x, str) or not _ID.match(x):
+        raise ModelError(f"{what} không hợp lệ: {x!r} (chuỗi chữ số, giữ số 0 đầu)")
+    return x
+
+
+@dataclass(frozen=True)
+class Member:
+    agent: str           # nhãn tác nhân (vd "Codex 1", "466 • Gemini"); không phải ID mới
+    role: str            # vai trò trong nhánh
+
+
+@dataclass(frozen=True)
+class SieuBoTam:
+    id: str
+    branches: dict[str, str]             # mã nhánh → tác nhân dẫn dắt nhánh
+    host_team: str = ""                  # Team chủ nhà; mặc định chính ID này (1 ID = 1 Team chủ nhà)
+    link_mau: str = ""
+    website: str = ""
+
+    def __post_init__(self):
+        check_id(self.id, "ID Siêu Bộ Tam")
+        if not self.host_team:
+            object.__setattr__(self, "host_team", self.id)
+        check_id(self.host_team, "ID Team chủ nhà")
+        if set(self.branches) != set(BRANCHES):
+            raise ModelError(f"Siêu Bộ Tam {self.id} phải có đủ 3 nhánh {sorted(BRANCHES)}")
+        if any(not v for v in self.branches.values()):
+            raise ModelError(f"Siêu Bộ Tam {self.id}: mỗi nhánh phải có tác nhân dẫn dắt")
+        if not self.link_mau:
+            object.__setattr__(self, "link_mau", LINK_BASE + self.id)
+        if not self.website:
+            object.__setattr__(self, "website", LINK_BASE + self.id)
+
+    @property
+    def chapter(self) -> str:
+        return self.id[0]
+
+    @property
+    def group(self) -> str:
+        return CHAPTER_GROUP[self.id[0]]
+
+    def decide(self, votes: dict[str, bool]) -> bool:
+        """Quyết định ngang quyền: thông qua khi và chỉ khi cả 3 nhánh đồng ý. Thiếu phiếu = không thông qua."""
+        if set(votes) - set(BRANCHES):
+            raise ModelError("Phiếu từ nhánh không thuộc Siêu Bộ Tam")
+        return all(votes.get(b, False) for b in BRANCHES)
+
+
+@dataclass
+class TeamSieuBoTam:
+    """Team trong Team: một Siêu Bộ Tam + Team SBT hỗ trợ chuyên sâu cho từng nhánh."""
+    sbt: SieuBoTam
+    support: dict[str, list[Member]] = field(default_factory=dict)
+
+    def validate(self) -> None:
+        if set(self.support) != set(BRANCHES):
+            raise ModelError(f"Team {self.sbt.id}: mỗi nhánh 6789/6788/6776 phải có Team SBT hỗ trợ")
+        for b, ms in self.support.items():
+            if not ms:
+                raise ModelError(f"Team {self.sbt.id}: nhánh {b} chưa có thành viên hỗ trợ")
+            agents = [m.agent for m in ms]
+            if len(agents) != len(set(agents)):
+                raise ModelError(f"Team {self.sbt.id}: trùng tác nhân trong nhánh {b}")
+        # ngang quyền: không nhánh nào có số thành viên gấp quá 3 lần nhánh nhỏ nhất
+        sizes = [len(v) for v in self.support.values()]
+        if max(sizes) > 3 * min(sizes):
+            raise ModelError(f"Team {self.sbt.id}: mất cân bằng nhánh {sizes} (ngang quyền)")
+
+
+@dataclass
+class TongTeam:
+    name: str
+    host_team: str
+    teams: list[TeamSieuBoTam]
+
+    def validate(self, existing_ids: set[str] | None = None) -> None:
+        from .invariants import check_registry
+        check_id(self.host_team, "ID chủ nhà Tổng Team")
+        if len(self.teams) != TONG_TEAM_SIZE:
+            raise ModelError(f"Tổng Team phải có đúng {TONG_TEAM_SIZE} Siêu Bộ Tam, hiện có {len(self.teams)}")
+        for t in self.teams:
+            t.validate()
+        errs = check_registry([t.sbt for t in self.teams], existing_ids)
+        if errs:
+            raise ModelError(f"Tổng Team vi phạm {len(errs)} bất biến: {errs[:5]}")
+
+    def coverage(self) -> dict:
+        ch = {c: 0 for c in CHAPTERS}
+        gr = {g: 0 for g in sorted(set(CHAPTER_GROUP.values()))}
+        for t in self.teams:
+            ch[t.sbt.chapter] += 1
+            gr[t.sbt.group] += 1
+        return {"by_chapter": ch, "by_group": gr}

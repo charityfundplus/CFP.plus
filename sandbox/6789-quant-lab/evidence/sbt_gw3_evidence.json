@@ -1,0 +1,63 @@
+{
+  "existing_id_inventory": {
+    "ids_in_conflict_range_69110_69119": 10,
+    "ids_with_page": 155,
+    "note": "Có trong danh mục ≠ đã được phê duyệt. Không ID nào được tạo mới.",
+    "source_repo_head": "ref: refs/heads/sandbox/6789-quant-lab-p0",
+    "total_ids_found": 196,
+    "usable_for_dry_run": 145
+  },
+  "generated_utc": "2026-12-17T21:11:13+00:00",
+  "gw3_scale": {
+    "audit_entries": 76407,
+    "audit_head": "69ee7f9d60a7c77ddb2048a408b7dc12df2d30d8d2382d41154fe6b041b33bea",
+    "audit_ok": true,
+    "counts": {
+      "BLOCKED": 0,
+      "LEASED": 0,
+      "QUEUED": 0,
+      "REVIEWED_FAIL": 0,
+      "REVIEWED_PASS": 0,
+      "REVIEW_REQUIRED": 25466
+    },
+    "execute_s": 3.32,
+    "executed": 25466,
+    "per_worker_max": 2830,
+    "per_worker_min": 2829,
+    "self_ack_possible": false,
+    "submit_s": 1.03,
+    "submitted": 25466,
+    "tasks": {
+      "du_an_goc_200": 200,
+      "grid_249x10x10": 24900,
+      "team_ngay_366": 366
+    },
+    "workers": 9
+  },
+  "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO • DRY-RUN • NOT SELF-ACK • HUMAN GOVERNANCE REVIEW REQUIRED",
+  "title": "CFP+ P2 • Siêu Bộ Tam • Tổng Team 111 • Gateway 3.0 (sandbox candidate) • Evidence",
+  "tong_team_111_dry_run": {
+    "by_chapter": {
+      "0": 5,
+      "1": 1,
+      "2": 4,
+      "3": 13,
+      "4": 2,
+      "5": 1,
+      "6": 63,
+      "7": 1,
+      "8": 12,
+      "9": 9
+    },
+    "by_group": {
+      "000": 5,
+      "135": 15,
+      "246": 69,
+      "789": 22
+    },
+    "invariants": "PASS",
+    "note": "Danh sách chỉ để kiểm thử bất biến, KHÔNG phải phân công chính thức.",
+    "roster_sha256": "c4b54fc360d46fb3a05c9ac6d20b57760a863db559ad271d258ca60d851f1721",
+    "size": 111
+  }
+}

@@ -1,0 +1,355 @@
+"""API dùng chung cho các Team SBT • FastAPI • fail-closed khi thiếu token.
+
+Định dạng Work Order theo mẫu `sqz/api.py` (nhánh pplx/6789-v0.2.1-review-r1), ghi là tương thích cfp-gateway.
+Hợp đồng cfp-gateway 0.5.7 (main @ f530739): xem `gateway_adapter.py`. "Gateway 3.0": NOT VERIFIED (không tìm thấy).
+Không có endpoint giao dịch, không gọi API trả phí, không truy cập mạng.
+"""
+
+from __future__ import annotations
+
+import hmac
+import pathlib
+import os
+from typing import Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from . import __version__
+from .core import STATUS, ModelError, check_owner_id
+from .domains import PROPOSED_CHAPTER, TITLES as DOMAIN_TITLES
+from .gateway_adapter import ALL_MODELS as REGISTRY, GATEWAY_CONTRACT, handle_work_order
+from .models import TITLES as FINANCE_TITLES
+
+TITLES = {**FINANCE_TITLES, **DOMAIN_TITLES}
+
+MAX_PARAM_KEYS = 64
+
+
+class RunIn(BaseModel):
+    owner_id: str = Field(description="ID Số CFP+ hiện hữu của Team gửi (không cấp mới)")
+    seed: int = Field(ge=0, le=2**32 - 1)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class Gw3WorkerIn(BaseModel):
+    worker_id: str = Field(min_length=1, max_length=128)
+    sbt_id: str = Field(pattern=r"^[0-9]{1,256}$")
+    branch: str = Field(pattern="^(6789|6788|6776)$")
+    capabilities: list[str] = Field(max_length=64)
+    max_leases: int = Field(default=1, ge=1, le=16)
+
+
+class Gw3TaskIn(BaseModel):
+    kind: str
+    owner_sbt: str = Field(pattern=r"^[0-9]{1,256}$")
+    seed: int = Field(ge=0, le=2**32 - 1)
+    params: dict[str, Any] = Field(default_factory=dict)
+    idem_key: str | None = Field(default=None, max_length=128)
+    branch: str | None = Field(default=None, pattern="^(6789|6788|6776)$")
+    mission_key: str = Field(default="", max_length=36)
+
+
+class Gw3ResultIn(BaseModel):
+    worker_id: str
+    result: dict[str, Any] | None = None
+    error: str | None = Field(default=None, max_length=2000)
+
+
+class Gw3ReviewIn(BaseModel):
+    reviewer_worker: str
+    verdict: str = Field(pattern="^(PASS|FAIL)$")
+    note: str = Field(default="", max_length=2000)
+
+
+class WorkOrderIn(BaseModel):
+    work_order_id: str = Field(max_length=128)
+    source: str = "CMP"
+    target: str = "6789"
+    task: str  # tên module
+    requested_by: str
+    seed: int = Field(ge=0, le=2**32 - 1)
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None = None,
+               repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
+               legacy_shared_token: bool = False) -> FastAPI:
+    """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
+    tác nhân / việc của Siêu Bộ Tam đã có trong backend.
+
+    Mặc định (17/12/2026, Human Governance): token chung KHÔNG được ghi vào Backend SBT hay Gateway 3.0. Có backend thì
+    xác thực riêng từng tác nhân bật mặc định. `legacy_shared_token=True` chỉ để kiểm tương thích P2 trong test cô lập."""
+    if agent_auth is None:
+        agent_auth = sbt_db is not None
+    from .gw3 import Gateway3, GatewayError, KINDS, run_once
+
+    from .sbt import catalog
+
+    app = FastAPI(title="CFP+ 6789 Quant Lab (SANDBOX)", version=__version__)
+    if repo_root is None:                                   # gói nằm trong CFP.plus/sandbox/6789-quant-lab
+        guess = pathlib.Path(__file__).resolve().parents[3]
+        repo_root = str(guess) if (guess / "registry").is_dir() else None
+    id_catalog = catalog.build(repo_root)                   # chỉ ID hiện hữu + ID Human Governance đã nêu tên
+    gw = Gateway3(gw3_path, known_ids=lambda i: i in id_catalog and not id_catalog[i]["conflict_range"])
+
+    def auth(authorization: str = Header(default="")) -> None:
+        if not token:
+            raise HTTPException(503, "Chưa cấu hình CFPQ_API_TOKEN — từ chối (fail-closed)")
+        supplied = authorization.removeprefix("Bearer ").strip()
+        if not supplied or not hmac.compare_digest(supplied, token):
+            raise HTTPException(401, "Token không hợp lệ")
+
+    def _run(name: str, owner: str, seed: int, params: dict) -> dict:
+        if name not in REGISTRY:
+            raise HTTPException(404, f"Không có module {name!r}")
+        if len(params) > MAX_PARAM_KEYS:
+            raise HTTPException(422, "Quá nhiều tham số")
+        try:
+            check_owner_id(owner)
+            out = REGISTRY[name].run(params, seed)
+        except ModelError as e:
+            raise HTTPException(422, str(e)) from e
+        out["owner_id"] = owner
+        return out
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"ok": True, "status": STATUS, "version": __version__, "live_trading": False}
+
+    @app.get("/models", dependencies=[Depends(auth)])
+    def models() -> dict:
+        return {"models": [{"name": k, "title": TITLES[k], "version": REGISTRY[k].VERSION,
+                            "domain": getattr(REGISTRY[k], "DOMAIN", "finance"),
+                            "proposed_chapter": PROPOSED_CHAPTER.get(k, "3 Ba Quỹ / 7 Doanh Nghiệp (đề xuất)"),
+                            "compute_class": "CLASSICAL"} for k in REGISTRY]}
+
+    @app.post("/gateway/execute", dependencies=[Depends(auth)])
+    def gateway_execute(body: dict[str, Any]) -> dict:
+        """Nhận nguyên Work Order của cfp-gateway, trả ExecutorResult (status REVIEW_REQUIRED hoặc BLOCKED)."""
+        return handle_work_order(body)
+
+    @app.get("/gateway/contract", dependencies=[Depends(auth)])
+    def gateway_contract() -> dict:
+        return GATEWAY_CONTRACT
+
+    @app.post("/models/{name}/run", dependencies=[Depends(auth)])
+    def run(name: str, body: RunIn) -> dict:
+        return _run(name, body.owner_id, body.seed, body.params)
+
+    @app.post("/work-order", dependencies=[Depends(auth)])
+    def work_order(body: WorkOrderIn) -> dict:
+        if body.target != "6789":
+            raise HTTPException(422, "target phải là 6789")
+        res = _run(body.task, body.requested_by, body.seed, body.payload)
+        return {"work_order_id": body.work_order_id, "source": body.source, "target": body.target,
+                "ack": "NOT_SELF_ACK • HUMAN GOVERNANCE REVIEW REQUIRED", "result": res}
+
+    # ---------- Gateway 3.0 (sandbox candidate) ----------
+    def _g(fn, *a, **k):
+        try:
+            return fn(*a, **k)
+        except GatewayError as e:
+            raise HTTPException(409, str(e)) from e
+
+    sbt_store = None
+    authz = None
+    if sbt_db:
+        from .sbt.routes import build_router
+        from .sbt.store import SbtStore
+        sbt_store = SbtStore(sbt_db, id_catalog)
+        if agent_auth:
+            from .agent_auth import AgentAuth
+            authz = AgentAuth(sbt_store, hg_token)
+        app.include_router(build_router(sbt_store, auth, gw, KINDS, authz, legacy_shared_token))
+        app.state.sbt_store = sbt_store
+        app.state.agent_auth = authz
+    if authz is not None:
+        _mount_agent_auth(app, auth, authz)
+
+    def _require_sbt(sbt_id: str) -> None:
+        if sbt_store is not None:
+            try:
+                sbt_store.get_sbt(sbt_id)
+            except ModelError as e:
+                raise HTTPException(409, f"{sbt_id} chưa là Siêu Bộ Tam trong backend: {e}") from e
+
+    def who(scope: str, operator_ok: bool = False):
+        """P2: một token chung. P3 (authz bật): token riêng từng tác nhân + scope; operator chỉ đọc / bảo trì."""
+        def dep(authorization: str = Header(default="")):
+            tok = authorization.removeprefix("Bearer ").strip()
+            if authz is None or not tok.startswith("cfpa_"):
+                auth(authorization)
+                if authz is not None and not operator_ok:
+                    raise HTTPException(403, "Thao tác này cần token riêng của tác nhân (P3)")
+                if authz is None and not legacy_shared_token and not operator_ok:
+                    # 87783 (17/12): không có backend SBT thì token chung không được đăng ký tác nhân / kiểm duyệt
+                    raise HTTPException(503, "Gateway 3.0 ghi cần CFPQ_SBT_DB (xác thực riêng từng tác nhân) — "
+                                             "từ chối (fail-closed)")
+                return None
+            from .agent_auth import AuthError, require
+            try:
+                return require(authz.principal(tok), scope)
+            except AuthError as e:
+                raise HTTPException(401 if "hợp lệ" in str(e) else 403, str(e)) from e
+        return dep
+
+    def _same(p, worker_id: str) -> None:
+        if p is not None and worker_id != p.agent:
+            raise HTTPException(403, f"Token của {p.agent} không dùng được cho tác nhân {worker_id}")
+
+    def _exec_missions(p):
+        """Tác nhân P3 chỉ nhận việc thuộc nhiệm vụ được cấp vai trò executor; operator/P2 giữ nguyên."""
+        if p is None:
+            return None
+        m = p.missions("executor")
+        if not m:
+            raise HTTPException(403, "Chưa có quyền thực hiện (executor) cho nhiệm vụ nào — chờ Human Governance")
+        return m
+
+    def _role_on_task(p, role: str, task_id: str) -> None:
+        if p is None:
+            return
+        t = _g(gw.task, task_id)
+        mk = (t.get("payload") or {}).get("mission_key", "")
+        if not mk or mk not in p.missions(role):
+            raise HTTPException(403, f"{p.agent} không có vai trò {role} trên nhiệm vụ của việc này")
+
+    @app.post("/gw3/workers")
+    def gw3_worker(body: Gw3WorkerIn, p=Depends(who("execute_approved"))) -> dict:
+        _require_sbt(body.sbt_id)
+        _same(p, body.worker_id)
+        if p is not None and (body.sbt_id != p.sbt_id or body.branch != p.branch):
+            raise HTTPException(403, "Siêu Bộ Tam và nhánh phải đúng danh tính trong token")
+        if sbt_store is not None and not sbt_store.agent_in_branch(body.sbt_id, body.branch, body.worker_id):
+            raise HTTPException(403, f"{body.worker_id} không thuộc nhánh {body.branch} của {body.sbt_id}")
+        unknown = set(body.capabilities) - set(KINDS)
+        if unknown:
+            raise HTTPException(422, f"Năng lực không tồn tại: {sorted(unknown)}")
+        _g(gw.register_worker, body.worker_id, body.sbt_id, body.branch, body.capabilities, body.max_leases)
+        return {"ok": True}
+
+    @app.post("/gw3/tasks")
+    def gw3_submit(body: Gw3TaskIn, p=Depends(who("propose"))) -> dict:
+        _require_sbt(body.owner_sbt)
+        if p is not None and body.owner_sbt != p.sbt_id:
+            raise HTTPException(403, "Chỉ giao việc cho Siêu Bộ Tam của chính token")
+        if body.kind not in KINDS:
+            raise HTTPException(404, f"Không có module {body.kind!r}")
+        payload = {"seed": body.seed, "params": body.params}
+        if body.mission_key:
+            if sbt_store is None:
+                raise HTTPException(409, "mission_key cần backend Siêu Bộ Tam")
+            try:
+                mi = sbt_store.get_mission(body.mission_key)
+            except ModelError as e:
+                raise HTTPException(404, str(e)) from e
+            if mi["sbt_id"] != body.owner_sbt:
+                raise HTTPException(409, "Nhiệm vụ không thuộc Siêu Bộ Tam này")
+            payload["mission_key"] = body.mission_key
+        return _g(gw.submit, body.kind, body.owner_sbt, payload, body.idem_key, body.branch)
+
+    @app.post("/gw3/workers/{worker_id}/run-once")
+    def gw3_run_once(worker_id: str, p=Depends(who("execute_approved"))) -> dict:
+        _same(p, worker_id)
+        return _g(run_once, gw, worker_id, _exec_missions(p)) or {"idle": True}
+
+    @app.post("/gw3/workers/{worker_id}/claim")
+    def gw3_claim(worker_id: str, p=Depends(who("execute_approved"))) -> dict:
+        _same(p, worker_id)
+        m = _exec_missions(p)
+        return (_g(gw.claim, worker_id) if m is None else _g(gw.claim, worker_id, m)) or {"idle": True}
+
+    @app.post("/gw3/tasks/{task_id}/result")
+    def gw3_result(task_id: str, body: Gw3ResultIn, p=Depends(who("execute_approved"))) -> dict:
+        _same(p, body.worker_id)
+        _role_on_task(p, "executor", task_id)
+        if body.error is not None:
+            return {"status": _g(gw.fail, task_id, body.worker_id, body.error)}
+        _g(gw.complete, task_id, body.worker_id, body.result or {})
+        return {"status": "REVIEW_REQUIRED"}
+
+    @app.post("/gw3/tasks/{task_id}/review")
+    def gw3_review(task_id: str, body: Gw3ReviewIn, p=Depends(who("execute_approved"))) -> dict:
+        _same(p, body.reviewer_worker)                 # bên kiểm duyệt không khai tên tác nhân khác được nữa
+        _role_on_task(p, "reviewer", task_id)          # HG 22:30Z: người kiểm chứng tách riêng, theo nhiệm vụ
+        return {"status": _g(gw.review, task_id, body.reviewer_worker, body.verdict, body.note)}
+
+    @app.get("/gw3/tasks/{task_id}")
+    def gw3_task(task_id: str, p=Depends(who("read", operator_ok=True))) -> dict:
+        return _g(gw.task, task_id)
+
+    @app.post("/gw3/reap")
+    def gw3_reap(p=Depends(who("execute_approved", operator_ok=True))) -> dict:
+        return {"requeued_or_blocked": gw.reap_expired()}
+
+    @app.get("/gw3/status")
+    def gw3_status(p=Depends(who("read", operator_ok=True))) -> dict:
+        return gw.status()
+
+    return app
+
+
+def app_from_env() -> FastAPI:
+    sbt_db = os.getenv("CFPQ_SBT_DB") or None
+    # Khi bật Backend SBT qua biến môi trường, xác thực riêng từng tác nhân (P3) bật mặc định.
+    return create_app(os.getenv("CFPQ_API_TOKEN"), os.getenv("CFPQ_GW3_DB", ":memory:"), sbt_db,
+                      os.getenv("CFPQ_REPO_ROOT") or None,
+                      hg_token=os.getenv("CFPQ_HG_TOKEN") or None,
+                      legacy_shared_token=False)   # dịch vụ thật: không bao giờ dùng đường token chung cũ
+
+
+class IssueIn(BaseModel):
+    agent: str = Field(min_length=1, max_length=128)
+    sbt_id: str = Field(pattern=r"^[0-9]{1,256}$")
+    branch: str = Field(pattern="^(6789|6788|6776)$")
+    scopes: list[str] | None = None
+    offline_reason: str = Field(default="", max_length=500)
+    ttl_s: float | None = Field(default=None, gt=0)
+
+
+class HgGrantIn(BaseModel):
+    credential_id: str = Field(max_length=36)
+    scope: str
+    hg_ref: str = Field(max_length=256)
+    role: str = Field(default="", max_length=16)
+    mission_key: str = Field(default="", max_length=36)
+    ttl_s: float | None = None
+
+
+def _mount_agent_auth(app: FastAPI, auth, authz) -> None:
+    from .agent_auth import AuthError
+
+    def err(fn, *a, **k):
+        try:
+            return fn(*a, **k)
+        except AuthError as e:
+            raise HTTPException(403, str(e)) from e
+        except ModelError as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.post("/auth/agents", dependencies=[Depends(auth)], status_code=201)
+    def issue(body: IssueIn) -> dict:
+        return err(authz.issue, body.agent, body.sbt_id, body.branch, body.scopes, body.offline_reason, body.ttl_s)
+
+    @app.post("/auth/agents/{credential_id}/revoke", dependencies=[Depends(auth)])
+    def revoke(credential_id: str) -> dict:
+        return err(authz.revoke, credential_id)
+
+    @app.post("/auth/hg-grants")
+    def hg_grant(body: HgGrantIn, x_hg_token: str = Header(default="")) -> dict:
+        """Cổng Human Governance riêng: chỉ nơi này thêm execute_approved / write_noncanonical."""
+        if not authz.hg_token:
+            raise HTTPException(503, "Cổng Human Governance chưa cấu hình (CFPQ_HG_TOKEN) — đóng")
+        return err(authz.hg_grant, x_hg_token, body.credential_id, body.scope, body.hg_ref, body.role,
+                   body.mission_key, body.ttl_s)
+
+    @app.post("/auth/hg-grants/{grant_id}/revoke")
+    def hg_revoke(grant_id: str, x_hg_token: str = Header(default="")) -> dict:
+        """Thu hồi một lần cấp quyền HG (giữ lịch sử). Cùng cổng X-HG-Token."""
+        import hmac as _hmac
+        if not authz.hg_token:
+            raise HTTPException(503, "Cổng Human Governance chưa cấu hình (CFPQ_HG_TOKEN) — đóng")
+        if not x_hg_token or not _hmac.compare_digest(x_hg_token, authz.hg_token):
+            raise HTTPException(403, "X-HG-Token không hợp lệ")
+        return err(authz.revoke_grant, grant_id)
