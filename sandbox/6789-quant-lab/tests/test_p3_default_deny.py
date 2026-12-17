@@ -122,3 +122,12 @@ def test_token_for_non_member_refused(env):
     c, _ = env
     r = c.post("/auth/agents", json={"agent": "nguoi-la", "sbt_id": "368", "branch": "6789"}, headers=OP)
     assert r.status_code == 403, r.text
+
+
+# ---------------- 3. không lộ sơ đồ API (87783, 17/12/2026 23:31Z) ----------------
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"])
+def test_api_schema_and_docs_routes_are_off(path):
+    c = TestClient(create_app("op"))
+    assert c.get(path).status_code == 404, path                      # không token
+    assert c.get(path, headers=OP).status_code == 404, path          # kể cả có token
+    assert c.get("/health").status_code == 200                       # các đường khác vẫn chạy

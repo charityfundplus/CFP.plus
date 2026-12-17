@@ -42,3 +42,12 @@ def test_mounted_backend_runs_beside_forum_with_its_own_auth(monkeypatch, tmp_pa
     assert c.post("/sbt-api/auth/hg-grants", json=g).status_code == 503   # cổng HG đóng khi không đặt CFPQ_HG_TOKEN
     assert c.post("/api/auth/login", json={"email": "x@example.org", "password": "y"},
                   headers=op).status_code != 200                         # token Backend không mở Diễn đàn
+
+
+def test_mounted_backend_hides_api_schema_like_the_forum(monkeypatch, tmp_path):
+    c = TestClient(_load(monkeypatch, tmp_path, True))
+    op = {"Authorization": "Bearer op-t0k"}
+    for path in ("/sbt-api/docs", "/sbt-api/redoc", "/sbt-api/openapi.json"):
+        assert c.get(path).status_code == 404, path                     # 87783, 17/12/2026: trước đây trả 200
+        assert c.get(path, headers=op).status_code == 404, path
+    assert c.get("/sbt-api/health").status_code == 200

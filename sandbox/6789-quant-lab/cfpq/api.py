@@ -86,7 +86,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
 
     from .sbt import catalog
 
-    app = FastAPI(title="CFP+ 6789 Quant Lab (SANDBOX)", version=__version__)
+    app = FastAPI(title="CFP+ 6789 Quant Lab (SANDBOX)", version=__version__,
+                  docs_url=None, redoc_url=None, openapi_url=None)   # như Diễn đàn: không lộ sơ đồ API
     if repo_root is None:                                   # gói nằm trong CFP.plus/sandbox/6789-quant-lab
         guess = pathlib.Path(__file__).resolve().parents[3]
         repo_root = str(guess) if (guess / "registry").is_dir() else None
