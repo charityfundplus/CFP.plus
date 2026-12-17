@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from cfpq.core import canonical_json  # noqa: E402
-from cfpq.models import REGISTRY  # noqa: E402
+from cfpq.gateway_adapter import ALL_MODELS as REGISTRY  # noqa: E402
 
 FAST = {"mc_es": {"n_sims": 100_000}, "avellaneda_stoikov": {"paths": 200}}
 SWEEP = range(100, 120)

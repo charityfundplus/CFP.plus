@@ -1,7 +1,7 @@
 """API dùng chung cho các Team SBT • FastAPI • fail-closed khi thiếu token.
 
 Định dạng Work Order theo mẫu `sqz/api.py` (nhánh pplx/6789-v0.2.1-review-r1), ghi là tương thích cfp-gateway.
-Tương thích HUB 69 / Gateway 3.0: CHƯA KIỂM CHỨNG (chưa đọc được kho cfp-gateway).
+Hợp đồng cfp-gateway 0.5.7 (main @ f530739): xem `gateway_adapter.py`. "Gateway 3.0": NOT VERIFIED (không tìm thấy).
 Không có endpoint giao dịch, không gọi API trả phí, không truy cập mạng.
 """
 
@@ -16,7 +16,11 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .core import STATUS, ModelError, check_owner_id
-from .models import REGISTRY, TITLES
+from .domains import PROPOSED_CHAPTER, TITLES as DOMAIN_TITLES
+from .gateway_adapter import ALL_MODELS as REGISTRY, GATEWAY_CONTRACT, handle_work_order
+from .models import TITLES as FINANCE_TITLES
+
+TITLES = {**FINANCE_TITLES, **DOMAIN_TITLES}
 
 MAX_PARAM_KEYS = 64
 
@@ -66,7 +70,19 @@ def create_app(token: str | None) -> FastAPI:
 
     @app.get("/models", dependencies=[Depends(auth)])
     def models() -> dict:
-        return {"models": [{"name": k, "title": TITLES[k], "version": REGISTRY[k].VERSION} for k in REGISTRY]}
+        return {"models": [{"name": k, "title": TITLES[k], "version": REGISTRY[k].VERSION,
+                            "domain": getattr(REGISTRY[k], "DOMAIN", "finance"),
+                            "proposed_chapter": PROPOSED_CHAPTER.get(k, "3 Ba Quỹ / 7 Doanh Nghiệp (đề xuất)"),
+                            "compute_class": "CLASSICAL"} for k in REGISTRY]}
+
+    @app.post("/gateway/execute", dependencies=[Depends(auth)])
+    def gateway_execute(body: dict[str, Any]) -> dict:
+        """Nhận nguyên Work Order của cfp-gateway, trả ExecutorResult (status REVIEW_REQUIRED hoặc BLOCKED)."""
+        return handle_work_order(body)
+
+    @app.get("/gateway/contract", dependencies=[Depends(auth)])
+    def gateway_contract() -> dict:
+        return GATEWAY_CONTRACT
 
     @app.post("/models/{name}/run", dependencies=[Depends(auth)])
     def run(name: str, body: RunIn) -> dict:

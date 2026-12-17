@@ -57,3 +57,34 @@ Quét độ ổn định 20 seed (100–119) × 10 module: **200/200 PASS** (`ev
 - Commit SHA và SHA256 của gói: ghi trong tin nhắn bàn giao (một tệp không thể chứa SHA commit của chính nó).
 - `SHA256SUMS`: băm từng tệp trong gói.
 - Link Mẫu cho 87783: CHƯA TẠO. Cần Human Governance cho phép đẩy nhánh lên GitHub trước.
+
+---
+
+# P1 • Tiếp Tục Phát Triển và Nhân Rộng (2026-12-17, sau phê duyệt sandbox)
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 1 | Đọc `cfp-gateway` (chỉ đọc) | DONE. `main` @ `f530739cf7f53e8b6043d1633a95e27657b58481`, v0.5.7, 24 tệp, 48 nhánh. "Gateway 3.0": không tìm thấy (main + `p0/source-evidence-backend`, `p0/core-software-20261002` @ `bef368ed…`, `review/master32-shared-platform` @ `2992961…`) → NOT VERIFIED | `cfpq/gateway_adapter.py` |
+| 1a | Phát hiện hợp đồng | Gateway tự đặt `COMPLETED` khi executor trả PASS/COMPLETED/SUCCESS. Adapter luôn trả `REVIEW_REQUIRED` → Gateway ghi `RESULT_RECEIVED` | `test_gateway_work_order_never_completed` |
+| 2 | Work Order 9 tác nhân | DRAFT, chờ Human Governance phân công | `WORK_ORDER_9_AGENTS.md` |
+| 3–5 | Backend ngoài tài chính | 5 module mới: Y tế, Bảo vệ Sự Sống, Giáo dục • Đào tạo, Cộng Đồng Chi Hội, Không Gian | `cfpq/domains/` |
+| 6 | Gói triển khai SBT Windows | 9 script: cài, kiểm thử, giám sát theo giờ, sao lưu, khôi phục, nâng cấp theo SHA, quay lui. **NOT VERIFIED trên Windows** | `deploy/windows/` |
+| 7 | Team trong Team | Ánh xạ đề xuất SLT/STT/SPM → Team SBT | `ROADMAP.md` |
+| 8 | Kế thừa ID 6789, phối hợp 9397 | Không cấp ID mới. 9397 không có trong `CFP.plus` main → cần xác nhận trang đích | `ROADMAP.md` |
+| 9 | Phân loại tính toán | `compute_class` bắt buộc; QPU bị từ chối trong mã | `test_qpu_lane_disabled_and_classes_known` |
+| 10 | Bàn giao 87783 | Commit, SHA256SUMS, Evidence; không tự ACK | tin bàn giao |
+
+Tổng: **107 kiểm thử • 107 PASS • 0 FAIL • 0 SKIP**. Quét 20 seed × 15 module: **300/300 PASS**.
+
+## Lỗi phát hiện ở P1
+
+| ID | Module | Phát hiện | Sửa | Trạng thái |
+| --- | --- | --- | --- | --- |
+| F-04 | `life_cusum` | Hiệu chỉnh ngưỡng h bằng 400 lần mô phỏng quá nhiễu: ARL0 kiểm lại 334 < mục tiêu 365 | Mô phỏng vector hoá; 3000 lần hiệu chỉnh, 4000 lần kiểm lại, số ngẫu nhiên chung | ĐÃ SỬA (5 seed: ARL0 370–379) |
+| F-05 | `life_cusum` | Kiểm tra kịch bản "báo động sau ngày đổi" sai về thống kê (ARL0 = 365 ⇒ ~42% báo động giả trước ngày 200 là bình thường) | Thay bằng kiểm tra có báo động; báo cáo ngày báo động làm đầu ra | ĐÃ SỬA |
+
+## Giới hạn
+
+- Gói Windows chưa chạy trên Windows; công cụ phân tích cú pháp PowerShell trong sandbox bị chặn. Lần chạy đầu trên SBT (A3) là kiểm chứng.
+- Module ngoài tài chính là mô hình nghiên cứu, đào tạo — không dùng chẩn đoán y khoa, xếp hạng cá nhân hay điều khiển vệ tinh thật.
+- 366 Team Ngày, 249 × 10 × 10, 200 dự án gốc: chưa có đặc tả trong hai kho đã đọc → chưa gắn module.

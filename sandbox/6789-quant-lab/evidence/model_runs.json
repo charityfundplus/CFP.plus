@@ -12,7 +12,7 @@
     "scipy": "1.18.1",
     "statsmodels": "0.15.0"
   },
-  "generated_utc": "2026-12-17T18:06:50+00:00",
+  "generated_utc": "2026-12-17T18:30:01+00:00",
   "runs_seed_42": {
     "almgren_chriss": {
       "all_checks_pass": true,
@@ -24,8 +24,10 @@
         "sim_mean_matches_E_4se": true,
         "twap_lower_cost_higher_var": true
       },
-      "created_utc": "2026-12-17T18:06:49+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:30+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "almgren_chriss",
@@ -50,7 +52,7 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.053,
+      "runtime_s": 0.051,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -62,8 +64,10 @@
         "shock_increases_risk": true,
         "spread_formula_positive": true
       },
-      "created_utc": "2026-12-17T18:06:42+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:24+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "06b1350a0a6355e674c8b87cb2518b83e64e868365b3237f94f3738870239d7f",
       "live_trading": false,
       "model": "avellaneda_stoikov",
@@ -96,7 +100,7 @@
         "paths": 200,
         "seed": 42
       },
-      "runtime_s": 0.286,
+      "runtime_s": 0.295,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -107,8 +111,10 @@
         "sequential_equals_batch": true,
         "vague_prior_approx_ols": true
       },
-      "created_utc": "2026-12-17T18:06:24+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:06+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "bayes",
@@ -136,7 +142,67 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.55,
+      "runtime_s": 0.366,
+      "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+      "version": "1.0.0"
+    },
+    "community_queue": {
+      "all_checks_pass": true,
+      "checks": {
+        "c_minus_1_fails_target": true,
+        "stable_rho_lt_1": true,
+        "target_met_in_sim": true,
+        "wq_sim_matches_erlang_c_4se": true
+      },
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:45+00:00",
+      "data_class": "SIMULATED_DATA",
+      "domain": "community",
+      "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
+      "live_trading": false,
+      "model": "community_queue",
+      "output_sha256": "1e9ac77be0c6f46006bae802c6c284c1675688a75b0151b7363b7bfb99c42c36",
+      "outputs": {
+        "desks_needed": 10,
+        "p_wait": 0.306611200221,
+        "p_wait_gt_target_sim": 0.026225641026,
+        "utilisation": 0.75,
+        "wq_hours_sim": 0.030438324908,
+        "wq_hours_theory": 0.030661120022
+      },
+      "params": {
+        "seed": 42
+      },
+      "runtime_s": 0.095,
+      "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+      "version": "1.0.0"
+    },
+    "education_irt": {
+      "all_checks_pass": true,
+      "checks": {
+        "a_recovered_corr_gt_0_6": true,
+        "b_recovered_corr_gt_0_95": true,
+        "oos_theta_corr_gt_0_85": true,
+        "se_calibrated": true
+      },
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:31+00:00",
+      "data_class": "SIMULATED_DATA",
+      "domain": "education",
+      "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
+      "live_trading": false,
+      "model": "education_irt",
+      "output_sha256": "86f5e91e261a16a6dcf9dca9572e60ba130b6f98f5ea6b6d87e3e7f3cb800072",
+      "outputs": {
+        "mean_posterior_sd": 0.354013276198,
+        "test_info_at_0": 8.730914578313,
+        "theta_corr_oos": 0.935699895812,
+        "theta_rmse_oos": 0.35916616176
+      },
+      "params": {
+        "seed": 42
+      },
+      "runtime_s": 0.582,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -149,8 +215,10 @@
         "recovers_alpha_beta": true,
         "stationary": true
       },
-      "created_utc": "2026-12-17T18:05:57+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:27:36+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "garch",
@@ -180,7 +248,7 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.286,
+      "runtime_s": 0.295,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -192,8 +260,10 @@
         "stationary_branching_lt_1": true,
         "time_rescaling_ks_p_gt_0_01": true
       },
-      "created_utc": "2026-12-17T18:06:10+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:27:53+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "hawkes",
@@ -212,7 +282,37 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.813,
+      "runtime_s": 0.638,
+      "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+      "version": "1.0.0"
+    },
+    "health_seir": {
+      "all_checks_pass": true,
+      "checks": {
+        "final_size_matches_theory": true,
+        "non_negative": true,
+        "population_conserved": true
+      },
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:31+00:00",
+      "data_class": "SIMULATED_DATA",
+      "domain": "health",
+      "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
+      "live_trading": false,
+      "model": "health_seir",
+      "output_sha256": "0aa0488d75eb76e9e14b59060b868857372783ef032d0eea3617fd559fc2ffa9",
+      "outputs": {
+        "R0": 3.5,
+        "attack_rate": 0.965985147652,
+        "final_size_theory": 0.965984761564,
+        "herd_immunity_threshold": 0.714285714286,
+        "peak_day": 85,
+        "peak_infected": 198400.30446588015
+      },
+      "params": {
+        "seed": 42
+      },
+      "runtime_s": 0.005,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -224,8 +324,10 @@
         "sd_positive": true,
         "viterbi_accuracy_gt_0_85": true
       },
-      "created_utc": "2026-12-17T18:06:04+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:27:46+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "hmm",
@@ -256,7 +358,7 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.298,
+      "runtime_s": 0.304,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -267,8 +369,10 @@
         "smoother_var_le_filter_var": true,
         "std_innov_var_near_1": true
       },
-      "created_utc": "2026-12-17T18:06:32+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:14+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "kalman",
@@ -285,7 +389,7 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.039,
+      "runtime_s": 0.048,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -297,8 +401,10 @@
         "posterior_var_half": true,
         "price_efficient_lambda": true
       },
-      "created_utc": "2026-12-17T18:06:33+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:15+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "kyle",
@@ -316,7 +422,37 @@
       "params": {
         "seed": 42
       },
-      "runtime_s": 0.014,
+      "runtime_s": 0.013,
+      "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+      "version": "1.0.0"
+    },
+    "life_cusum": {
+      "all_checks_pass": true,
+      "checks": {
+        "arl0_meets_target": true,
+        "arl1_much_shorter": true,
+        "scenario_alarm_raised": true
+      },
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:50+00:00",
+      "data_class": "SIMULATED_DATA",
+      "domain": "life_protection",
+      "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
+      "live_trading": false,
+      "model": "life_cusum",
+      "output_sha256": "a0120c0dc207bae4d6b61053295475fea28a44652d1d79d71af186c81b654668",
+      "outputs": {
+        "arl0": 370.663,
+        "arl1": 9.38,
+        "h": 9.53955078125,
+        "k": 4.932606924753,
+        "scenario_alarm_day": 209,
+        "scenario_change_day": 200
+      },
+      "params": {
+        "seed": 42
+      },
+      "runtime_s": 3.456,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
     },
@@ -327,8 +463,10 @@
         "es_ge_var": true,
         "es_matches_analytic_4se": true
       },
-      "created_utc": "2026-12-17T18:05:57+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:27:36+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "ff49efc7efc37ec27458d832addd7e105fd5a3757044000840dbbd2b300ba1aa",
       "live_trading": false,
       "model": "mc_es",
@@ -357,8 +495,10 @@
         "beta_positive": true,
         "oos_r2_positive": true
       },
-      "created_utc": "2026-12-17T18:06:34+00:00",
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:28:16+00:00",
       "data_class": "SIMULATED_DATA",
+      "domain": "finance",
       "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
       "live_trading": false,
       "model": "ofi",
@@ -380,6 +520,36 @@
       "runtime_s": 0.355,
       "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
       "version": "1.0.0"
+    },
+    "space_orbit": {
+      "all_checks_pass": true,
+      "checks": {
+        "angular_momentum_conserved_1e-9": true,
+        "energy_conserved_1e-9": true,
+        "numeric_matches_kepler_1m": true,
+        "period_closes_orbit_1m": true
+      },
+      "compute_class": "CLASSICAL",
+      "created_utc": "2026-12-17T18:30:01+00:00",
+      "data_class": "SIMULATED_DATA",
+      "domain": "space",
+      "input_sha256": "2a6d2033c7eb061d437f93d7fabf0ec70b6fb4e2edba2e9878fbf59e80bc9862",
+      "live_trading": false,
+      "model": "space_orbit",
+      "output_sha256": "1b3c7344e3c5b40107778b40d9df561d4bd0a43d4a755a09376ecb45eec441ba",
+      "outputs": {
+        "conjunction_min_km": 2.411180537802,
+        "conjunction_t_s": 14163.834267456521,
+        "energy_rel_drift": 3e-12,
+        "max_pos_err_km": 3.748e-08,
+        "period_min": 95.649880250247
+      },
+      "params": {
+        "seed": 42
+      },
+      "runtime_s": 0.041,
+      "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+      "version": "1.0.0"
     }
   },
   "stability_sweep": {
@@ -398,12 +568,27 @@
       "seeds": "100..119",
       "total": 20
     },
+    "community_queue": {
+      "pass": 20,
+      "seeds": "100..119",
+      "total": 20
+    },
+    "education_irt": {
+      "pass": 20,
+      "seeds": "100..119",
+      "total": 20
+    },
     "garch": {
       "pass": 20,
       "seeds": "100..119",
       "total": 20
     },
     "hawkes": {
+      "pass": 20,
+      "seeds": "100..119",
+      "total": 20
+    },
+    "health_seir": {
       "pass": 20,
       "seeds": "100..119",
       "total": 20
@@ -423,12 +608,22 @@
       "seeds": "100..119",
       "total": 20
     },
+    "life_cusum": {
+      "pass": 20,
+      "seeds": "100..119",
+      "total": 20
+    },
     "mc_es": {
       "pass": 20,
       "seeds": "100..119",
       "total": 20
     },
     "ofi": {
+      "pass": 20,
+      "seeds": "100..119",
+      "total": 20
+    },
+    "space_orbit": {
       "pass": 20,
       "seeds": "100..119",
       "total": 20

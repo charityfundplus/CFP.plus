@@ -14,11 +14,18 @@ from typing import Any
 
 import numpy as np
 
-__all__ = ["ModelError", "envelope", "canonical_json", "sha256_of", "rng", "check_owner_id",
+__all__ = ["ModelError", "COMPUTE_CLASSES", "envelope", "canonical_json", "sha256_of", "rng", "check_owner_id",
            "LIVE_TRADING_ENABLED", "STATUS"]
 
 LIVE_TRADING_ENABLED = False  # Hằng số cứng. Không có đường nào bật trong mã nguồn này.
 STATUS = "SANDBOX PRACTICE GO • PRODUCTION NO GO"
+
+# Phân loại năng lực tính toán — bắt buộc trên mọi kết quả (mục 9 chỉ thị 505).
+#   CLASSICAL           : thuật toán cổ điển trên CPU/GPU thông thường
+#   QUANTUM_SIMULATION  : mô phỏng mạch lượng tử trên máy cổ điển (xem gói sqz của 6789)
+#   HYBRID_SIMULATION   : vòng lặp cổ điển + mô phỏng lượng tử
+#   QPU                 : chạy trên phần cứng lượng tử thực — TẮT trong gói này
+COMPUTE_CLASSES = ("CLASSICAL", "QUANTUM_SIMULATION", "HYBRID_SIMULATION", "QPU")
 
 _ID = re.compile(r"^[0-9]{1,12}$")
 
@@ -66,8 +73,13 @@ def rng(seed: int | None) -> np.random.Generator:
 
 
 def envelope(model: str, version: str, params: dict, outputs: dict, checks: dict[str, bool],
-             data_class: str = "SIMULATED_DATA") -> dict:
+             data_class: str = "SIMULATED_DATA", compute_class: str = "CLASSICAL",
+             domain: str = "finance") -> dict:
     """Phong bì chuẩn cho mọi module: tham số, kết quả, kiểm tra điều kiện, băm vào/ra."""
+    if compute_class not in COMPUTE_CLASSES:
+        raise ModelError(f"compute_class không hợp lệ: {compute_class!r}")
+    if compute_class == "QPU":
+        raise ModelError("QPU bị tắt trong SANDBOX: không có phần cứng lượng tử thực được phê duyệt")
     params_j = _to_jsonable(params)
     outputs_j = _to_jsonable(outputs)
     checks_j = {k: bool(v) for k, v in checks.items()}
@@ -76,6 +88,8 @@ def envelope(model: str, version: str, params: dict, outputs: dict, checks: dict
         "version": version,
         "status": STATUS,
         "data_class": data_class,
+        "compute_class": compute_class,
+        "domain": domain,
         "live_trading": LIVE_TRADING_ENABLED,
         "params": params_j,
         "outputs": outputs_j,

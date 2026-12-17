@@ -1,0 +1,11 @@
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.5
+statsmodels==0.15.0
+arch==9.0.0
+scikit-learn==1.9.1
+pytest==9.1.1
+fastapi==0.168.2
+httpx==0.29.0
+uvicorn==0.54.0
+pydantic==2.13.5

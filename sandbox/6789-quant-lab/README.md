@@ -6,7 +6,7 @@ Phối hợp: 6789 ⚛️ Siêu Lượng Tử • 6788 🤖 Siêu Trí Tuệ •
 Mọi kết quả chạy trên **dữ liệu mô phỏng**. Không kết nối sàn, không gửi lệnh, không giao dịch tiền thật
 (`cfpq.core.LIVE_TRADING_ENABLED = False`, có kiểm thử khoá cứng). Không gọi API trả phí, không truy cập mạng.
 
-## 10 module
+## 10 module tài chính (P0)
 
 | Module | Mô hình | Điều kiện toán học được kiểm | Kiểm chứng độc lập |
 | --- | --- | --- | --- |
@@ -21,6 +21,19 @@ Mọi kết quả chạy trên **dữ liệu mô phỏng**. Không kết nối s
 | `avellaneda_stoikov` | Tạo lập thị trường A–S | γ,σ,k,A>0, A·dt≤1 | Rủi ro tồn kho thấp hơn chiến lược đối xứng cùng spread |
 | `almgren_chriss` | Thực thi tối ưu A–C | η̃=η−γτ/2>0 | λ→0 là TWAP; tối ưu trước 50 nhiễu loạn; mô phỏng khớp E[chi phí] |
 
+## 5 module ngoài tài chính (P1) • ưu tiên Y tế, Giáo dục, Cộng Đồng, Bảo vệ Sự Sống, Không Gian
+
+| Module | Lĩnh vực • Chương (đề xuất) | Kiểm chứng |
+| --- | --- | --- |
+| `health_seir` | Y tế • 1 Sự Sống | Bảo toàn dân số; kích thước dịch cuối khớp phương trình s∞ = e^{−R0(1−s∞)} |
+| `life_cusum` | Bảo vệ Sự Sống • 1 Sự Sống | ARL0 đạt mục tiêu 365 ngày; ARL1 ngắn hơn 10 lần |
+| `education_irt` | Giáo dục • Đào tạo • 2 Con Người | Khôi phục tham số câu hỏi; chấm điểm ngoài mẫu r > 0.85; sai số chuẩn hiệu chỉnh đúng |
+| `community_queue` | Cộng Đồng Chi Hội • 5 | Erlang C khớp mô phỏng sự kiện rời rạc; số quầy tối thiểu |
+| `space_orbit` | Không Gian • 0 | Bảo toàn năng lượng, mô-men động lượng (1e-9); khớp nghiệm Kepler < 1 m |
+
+Mọi kết quả có `compute_class` (CLASSICAL / QUANTUM_SIMULATION / HYBRID_SIMULATION / QPU — QPU bị tắt) và `domain`.
+Lộ trình: `ROADMAP.md`. Kiểm chứng chéo: `WORK_ORDER_9_AGENTS.md`. Máy SBT Windows: `deploy/windows/README_WINDOWS.md`.
+
 Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, kiểm ID Số — không cấp ID mới),
 `cfpq/sim.py` (trạng thái thị trường calm/volatile/crisis, sổ lệnh L1), `cfpq/backtest.py`
 (walk-forward có embargo, dò nhìn trước, chi phí spread + tác động căn bậc hai, cú sốc thanh khoản).
@@ -30,7 +43,7 @@ Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, 
 ```bash
 pip install numpy scipy pandas statsmodels arch scikit-learn pytest fastapi httpx uvicorn
 cd sandbox/6789-quant-lab
-python -m pytest                       # 79 kiểm thử
+python -m pytest                       # 107 kiểm thử
 python scripts/make_evidence.py        # evidence/model_runs.json
 CFPQ_API_TOKEN=… uvicorn cfpq.api:app_from_env --factory --port 8000
 ```
@@ -40,9 +53,13 @@ CFPQ_API_TOKEN=… uvicorn cfpq.api:app_from_env --factory --port 8000
 | Phương thức | Đường dẫn | Ghi chú |
 | --- | --- | --- |
 | GET | `/health` | Không cần token |
-| GET | `/models` | Danh sách 10 module |
+| GET | `/models` | Danh sách 15 module (lĩnh vực, Chương đề xuất, compute_class) |
 | POST | `/models/{name}/run` | `{"owner_id": "<ID Số hiện hữu>", "seed": 42, "params": {...}}` |
 | POST | `/work-order` | Định dạng CMP Work Order (theo mẫu `sqz/api.py`); trả `NOT_SELF_ACK` |
+| POST | `/gateway/execute` | Nhận nguyên Work Order của cfp-gateway 0.5.7, trả ExecutorResult `REVIEW_REQUIRED` hoặc `BLOCKED` |
+| GET | `/gateway/contract` | Kho, tệp, SHA của hợp đồng Gateway đã đối chiếu |
 
 Thiếu `CFPQ_API_TOKEN` → 503 (fail-closed). Sai token → 401. Vi phạm điều kiện toán học → 422.
-Tương thích HUB 69 / Gateway 3.0: **NOT VERIFIED** (xem `REPORT.md`).
+Hợp đồng `cfp-gateway` 0.5.7 (main @ `f530739…`): **khớp trường, kiểm thử bằng mô hình sao chép**. Gateway ghi
+`COMPLETED` khi status là PASS/COMPLETED/SUCCESS, nên adapter luôn trả `REVIEW_REQUIRED` (không tự ACK).
+"Gateway 3.0": **NOT VERIFIED** — không tìm thấy trong `main` và 3 nhánh P0 của `cfp-gateway`.
