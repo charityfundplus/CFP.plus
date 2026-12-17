@@ -1,0 +1,328 @@
+"""Gateway 3.0 • lõi điều phối tự chủ (SANDBOX CANDIDATE — chưa phải đặc tả chính thức).
+
+Không phụ thuộc cfp-gateway cũ hay nền tảng riêng lẻ: chỉ dùng Python chuẩn + SQLite (một tệp, không phí).
+Chức năng: tự động giao việc theo năng lực và nhánh • chống chồng chéo (khoá idempotency + khoá nội dung đang chạy
++ giới hạn lease mỗi tác nhân) • lease có hạn và tự phục hồi khi tác nhân chết • thử lại có lùi luỹ thừa • nhật ký
+kiểm toán nối chuỗi băm • sao lưu/khôi phục có SHA256 • kiểm duyệt độc lập (người kiểm khác Siêu Bộ Tam thực thi).
+
+Không bao giờ tự ACK: trạng thái cao nhất máy đạt được là REVIEWED_PASS / REVIEWED_FAIL. Quyết định cuối thuộc
+Human Governance và nằm ngoài hệ thống này.
+
+Vòng đời: QUEUED → LEASED → REVIEW_REQUIRED → REVIEWED_PASS | REVIEWED_FAIL
+                    ↘ QUEUED (thử lại) ↘ BLOCKED (hết lượt / đầu vào sai)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import pathlib
+import shutil
+import sqlite3
+import time
+import uuid
+from typing import Any, Callable
+
+from ..core import ModelError, canonical_json, sha256_of
+
+STATUSES = ("QUEUED", "LEASED", "REVIEW_REQUIRED", "REVIEWED_PASS", "REVIEWED_FAIL", "BLOCKED")
+ACTIVE = ("QUEUED", "LEASED")
+BRANCHES = ("6789", "6788", "6776")
+GENESIS = "0" * 64
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tasks(
+  task_id TEXT PRIMARY KEY, idem_key TEXT NOT NULL UNIQUE, content_key TEXT NOT NULL,
+  kind TEXT NOT NULL, owner_sbt TEXT NOT NULL, branch TEXT, payload TEXT NOT NULL,
+  status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL,
+  not_before REAL NOT NULL, lease_owner TEXT, lease_until REAL, executor TEXT, executor_sbt TEXT,
+  result TEXT, last_error TEXT, created REAL NOT NULL, updated REAL NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_per_content ON tasks(content_key) WHERE status IN ('QUEUED','LEASED');
+CREATE INDEX IF NOT EXISTS by_status_created ON tasks(status, created, task_id);
+CREATE TABLE IF NOT EXISTS workers(
+  worker_id TEXT PRIMARY KEY, sbt_id TEXT NOT NULL, branch TEXT NOT NULL, capabilities TEXT NOT NULL,
+  max_leases INTEGER NOT NULL, last_seen REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS reviews(
+  task_id TEXT NOT NULL, reviewer TEXT NOT NULL, reviewer_sbt TEXT NOT NULL, verdict TEXT NOT NULL,
+  note TEXT, ts REAL NOT NULL, PRIMARY KEY(task_id, reviewer));
+CREATE TABLE IF NOT EXISTS audit(
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, event TEXT NOT NULL, task_id TEXT,
+  data TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+"""
+
+
+class GatewayError(ModelError):
+    pass
+
+
+class Gateway3:
+    def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
+                 lease_s: float = 300.0, backoff_s: float = 5.0):
+        self.path = str(path)
+        self.clock = clock
+        self.lease_s = lease_s
+        self.backoff_s = backoff_s
+        self.db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript(SCHEMA)
+
+    # ---------- kiểm toán ----------
+    def _audit(self, event: str, task_id: str | None, data: dict) -> None:
+        row = self.db.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+        prev = row["hash"] if row else GENESIS
+        ts = self.clock()
+        body = canonical_json({"ts": ts, "event": event, "task_id": task_id, "data": data})
+        h = hashlib.sha256((prev + body).encode()).hexdigest()
+        self.db.execute("INSERT INTO audit(ts,event,task_id,data,prev_hash,hash) VALUES(?,?,?,?,?,?)",
+                        (ts, event, task_id, canonical_json(data), prev, h))
+
+    def verify_audit(self) -> dict:
+        prev = GENESIS
+        n = 0
+        for r in self.db.execute("SELECT * FROM audit ORDER BY seq"):
+            body = canonical_json({"ts": r["ts"], "event": r["event"], "task_id": r["task_id"],
+                                   "data": json.loads(r["data"])})
+            if r["prev_hash"] != prev or hashlib.sha256((prev + body).encode()).hexdigest() != r["hash"]:
+                return {"ok": False, "broken_at_seq": r["seq"], "checked": n}
+            prev = r["hash"]
+            n += 1
+        return {"ok": True, "entries": n, "head": prev}
+
+    def _tx(self):
+        self.db.execute("BEGIN IMMEDIATE")
+
+    # ---------- tác nhân ----------
+    def register_worker(self, worker_id: str, sbt_id: str, branch: str, capabilities: list[str],
+                        max_leases: int = 1) -> None:
+        if branch not in BRANCHES:
+            raise GatewayError(f"Nhánh phải thuộc {BRANCHES}")
+        if not sbt_id.isdigit():
+            raise GatewayError("sbt_id phải là ID Số hiện hữu")
+        if not 1 <= max_leases <= 16:
+            raise GatewayError("max_leases trong 1..16")
+        self._tx()
+        try:
+            self.db.execute("INSERT INTO workers VALUES(?,?,?,?,?,?) ON CONFLICT(worker_id) DO UPDATE SET "
+                            "sbt_id=excluded.sbt_id, branch=excluded.branch, capabilities=excluded.capabilities, "
+                            "max_leases=excluded.max_leases, last_seen=excluded.last_seen",
+                            (worker_id, sbt_id, branch, json.dumps(sorted(capabilities)), max_leases, self.clock()))
+            self._audit("WORKER_REGISTERED", None, {"worker_id": worker_id, "sbt_id": sbt_id, "branch": branch,
+                                                     "capabilities": sorted(capabilities)})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+
+    # ---------- giao việc ----------
+    def submit(self, kind: str, owner_sbt: str, payload: dict, idem_key: str | None = None,
+               branch: str | None = None, max_attempts: int = 3) -> dict:
+        """Nhận việc. Cùng idem_key → trả việc cũ (không tạo trùng). Cùng nội dung đang chạy → từ chối OVERLAP."""
+        if not owner_sbt.isdigit():
+            raise GatewayError("owner_sbt phải là ID Số hiện hữu")
+        if branch is not None and branch not in BRANCHES:
+            raise GatewayError(f"branch phải thuộc {BRANCHES}")
+        content_key = sha256_of({"kind": kind, "owner": owner_sbt, "payload": payload})
+        idem_key = idem_key or content_key
+        old = self.db.execute("SELECT * FROM tasks WHERE idem_key=?", (idem_key,)).fetchone()
+        if old:
+            return {"task_id": old["task_id"], "status": old["status"], "duplicate": True}
+        now = self.clock()
+        tid = "T-" + uuid.UUID(int=int(hashlib.sha256((idem_key + str(now)).encode()).hexdigest()[:32], 16)).hex[:16]
+        self._tx()
+        try:
+            self.db.execute("INSERT INTO tasks(task_id,idem_key,content_key,kind,owner_sbt,branch,payload,status,"
+                            "max_attempts,not_before,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (tid, idem_key, content_key, kind, owner_sbt, branch, canonical_json(payload),
+                             "QUEUED", max_attempts, now, now, now))
+            self._audit("TASK_SUBMITTED", tid, {"kind": kind, "owner_sbt": owner_sbt, "branch": branch,
+                                                 "content_key": content_key})
+            self.db.execute("COMMIT")
+        except sqlite3.IntegrityError as e:
+            self.db.execute("ROLLBACK")
+            raise GatewayError("OVERLAP: việc cùng nội dung đang chạy — chống chồng chéo") from e
+        return {"task_id": tid, "status": "QUEUED", "duplicate": False}
+
+    def claim(self, worker_id: str) -> dict | None:
+        """Giao việc phù hợp nhất (cũ nhất, đúng năng lực, đúng nhánh) cho tác nhân; nguyên tử."""
+        self._tx()
+        try:
+            w = self.db.execute("SELECT * FROM workers WHERE worker_id=?", (worker_id,)).fetchone()
+            if not w:
+                raise GatewayError("Tác nhân chưa đăng ký")
+            now = self.clock()
+            self.db.execute("UPDATE workers SET last_seen=? WHERE worker_id=?", (now, worker_id))
+            held = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_owner=?",
+                                   (worker_id,)).fetchone()[0]
+            if held >= w["max_leases"]:
+                self.db.execute("COMMIT")
+                return None
+            caps = json.loads(w["capabilities"])
+            marks = ",".join("?" * len(caps)) or "''"
+            row = self.db.execute(
+                f"SELECT * FROM tasks WHERE status='QUEUED' AND not_before<=? AND kind IN ({marks}) "
+                f"AND (branch IS NULL OR branch=?) ORDER BY created, task_id LIMIT 1",
+                (now, *caps, w["branch"])).fetchone()
+            if not row:
+                self.db.execute("COMMIT")
+                return None
+            self.db.execute("UPDATE tasks SET status='LEASED', lease_owner=?, lease_until=?, executor=?, "
+                            "executor_sbt=?, updated=? WHERE task_id=? AND status='QUEUED'",
+                            (worker_id, now + self.lease_s, worker_id, w["sbt_id"], now, row["task_id"]))
+            self._audit("TASK_LEASED", row["task_id"], {"worker_id": worker_id, "sbt_id": w["sbt_id"],
+                                                        "lease_until": now + self.lease_s})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return {**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED"}
+
+    def _own_lease(self, task_id: str, worker_id: str) -> sqlite3.Row:
+        r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        if not r:
+            raise GatewayError("Không có việc")
+        if r["status"] != "LEASED" or r["lease_owner"] != worker_id or r["lease_until"] < self.clock():
+            raise GatewayError("Tác nhân không giữ lease hợp lệ (hết hạn hoặc không phải chủ)")
+        return r
+
+    def complete(self, task_id: str, worker_id: str, result: dict) -> None:
+        self._tx()
+        try:
+            self._own_lease(task_id, worker_id)
+            self.db.execute("UPDATE tasks SET status='REVIEW_REQUIRED', result=?, lease_owner=NULL, lease_until=NULL, "
+                            "updated=? WHERE task_id=?", (canonical_json(result), self.clock(), task_id))
+            self._audit("TASK_RESULT", task_id, {"worker_id": worker_id, "result_sha256": sha256_of(result)})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+
+    def fail(self, task_id: str, worker_id: str, error: str, retryable: bool = True) -> str:
+        self._tx()
+        try:
+            r = self._own_lease(task_id, worker_id)
+            st = self._retry_or_block(r, error[:500], retryable)
+            self._audit("TASK_FAILED", task_id, {"worker_id": worker_id, "error": error[:500], "next": st})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return st
+
+    def _retry_or_block(self, r: sqlite3.Row, error: str, retryable: bool) -> str:
+        attempts = r["attempts"] + 1
+        if retryable and attempts < r["max_attempts"]:
+            st, nb = "QUEUED", self.clock() + self.backoff_s * 2 ** (attempts - 1)
+        else:
+            st, nb = "BLOCKED", r["not_before"]
+        try:
+            self.db.execute("UPDATE tasks SET status=?, attempts=?, not_before=?, lease_owner=NULL, lease_until=NULL, "
+                            "last_error=?, updated=? WHERE task_id=?",
+                            (st, attempts, nb, error, self.clock(), r["task_id"]))
+        except sqlite3.IntegrityError:  # đã có bản cùng nội dung đang chạy → không xếp lại bản này
+            st = "BLOCKED"
+            self.db.execute("UPDATE tasks SET status='BLOCKED', attempts=?, lease_owner=NULL, lease_until=NULL, "
+                            "last_error=?, updated=? WHERE task_id=?",
+                            (attempts, error + " | OVERLAP khi xếp lại", self.clock(), r["task_id"]))
+        return st
+
+    def reap_expired(self) -> int:
+        """Tự phục hồi: lease quá hạn (tác nhân treo/mất kết nối) → xếp lại hoặc BLOCKED."""
+        self._tx()
+        try:
+            rows = self.db.execute("SELECT * FROM tasks WHERE status='LEASED' AND lease_until<?",
+                                   (self.clock(),)).fetchall()
+            for r in rows:
+                st = self._retry_or_block(r, f"LEASE_EXPIRED ({r['lease_owner']})", True)
+                self._audit("LEASE_EXPIRED", r["task_id"], {"worker_id": r["lease_owner"], "next": st})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return len(rows)
+
+    # ---------- kiểm duyệt độc lập ----------
+    def review(self, task_id: str, reviewer_worker: str, verdict: str, note: str = "") -> str:
+        if verdict not in ("PASS", "FAIL"):
+            raise GatewayError("verdict phải là PASS hoặc FAIL")
+        self._tx()
+        try:
+            r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            w = self.db.execute("SELECT * FROM workers WHERE worker_id=?", (reviewer_worker,)).fetchone()
+            if not r or not w:
+                raise GatewayError("Không có việc hoặc người kiểm chưa đăng ký")
+            if r["status"] not in ("REVIEW_REQUIRED", "REVIEWED_PASS", "REVIEWED_FAIL"):
+                raise GatewayError(f"Việc ở trạng thái {r['status']}, chưa thể kiểm duyệt")
+            if reviewer_worker == r["executor"] or w["sbt_id"] in (r["executor_sbt"], r["owner_sbt"]):
+                raise GatewayError("Không độc lập: người kiểm thuộc bên thực thi hoặc bên sở hữu")
+            self.db.execute("INSERT INTO reviews VALUES(?,?,?,?,?,?)",
+                            (task_id, reviewer_worker, w["sbt_id"], verdict, note[:2000], self.clock()))
+            verdicts = [x["verdict"] for x in self.db.execute("SELECT verdict FROM reviews WHERE task_id=?", (task_id,))]
+            st = "REVIEWED_FAIL" if "FAIL" in verdicts else "REVIEWED_PASS"
+            self.db.execute("UPDATE tasks SET status=?, updated=? WHERE task_id=?", (st, self.clock(), task_id))
+            self._audit("TASK_REVIEWED", task_id, {"reviewer": reviewer_worker, "reviewer_sbt": w["sbt_id"],
+                                                   "verdict": verdict, "status": st})
+            self.db.execute("COMMIT")
+        except sqlite3.IntegrityError as e:
+            self.db.execute("ROLLBACK")
+            raise GatewayError("Người kiểm này đã kiểm việc này") from e
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return st
+
+    # ---------- giám sát ----------
+    def task(self, task_id: str) -> dict:
+        r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        if not r:
+            raise GatewayError("Không có việc")
+        d = dict(r)
+        d["payload"] = json.loads(d["payload"])
+        d["result"] = json.loads(d["result"]) if d["result"] else None
+        d["reviews"] = [dict(x) for x in self.db.execute("SELECT * FROM reviews WHERE task_id=?", (task_id,))]
+        return d
+
+    def status(self) -> dict:
+        now = self.clock()
+        counts = {s: 0 for s in STATUSES}
+        for r in self.db.execute("SELECT status, COUNT(*) c FROM tasks GROUP BY status"):
+            counts[r["status"]] = r["c"]
+        oldest = self.db.execute("SELECT MIN(created) FROM tasks WHERE status='QUEUED'").fetchone()[0]
+        expired = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_until<?",
+                                  (now,)).fetchone()[0]
+        workers = self.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0]
+        return {"counts": counts, "oldest_queued_age_s": (now - oldest) if oldest else 0.0,
+                "expired_leases": expired, "workers": workers, "audit": self.verify_audit(),
+                "self_ack_possible": False}
+
+    # ---------- sao lưu / khôi phục ----------
+    def backup(self, dest: str | pathlib.Path) -> dict:
+        dest = pathlib.Path(dest)
+        if dest.exists():
+            raise GatewayError("Tệp sao lưu đã tồn tại — không ghi đè")
+        out = sqlite3.connect(str(dest))
+        try:
+            self.db.backup(out)
+        finally:
+            out.close()
+        digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+        pathlib.Path(str(dest) + ".sha256").write_text(f"{digest}  {dest.name}\n", encoding="utf-8")
+        self._audit("BACKUP", None, {"file": dest.name, "sha256": digest})
+        return {"file": str(dest), "sha256": digest}
+
+    @classmethod
+    def restore(cls, backup_file: str | pathlib.Path, new_path: str | pathlib.Path, **kw) -> "Gateway3":
+        src, dst = pathlib.Path(backup_file), pathlib.Path(new_path)
+        expected = pathlib.Path(str(src) + ".sha256").read_text(encoding="utf-8").split()[0]
+        if hashlib.sha256(src.read_bytes()).hexdigest() != expected:
+            raise GatewayError("SHA256 bản sao lưu không khớp — từ chối khôi phục")
+        if dst.exists():
+            raise GatewayError("Đích khôi phục đã tồn tại — không ghi đè")
+        shutil.copyfile(src, dst)
+        gw = cls(dst, **kw)
+        chk = gw.verify_audit()
+        if not chk["ok"]:
+            raise GatewayError(f"Chuỗi kiểm toán hỏng sau khôi phục: {chk}")
+        gw._audit("RESTORED", None, {"from": src.name, "sha256": expected})
+        return gw

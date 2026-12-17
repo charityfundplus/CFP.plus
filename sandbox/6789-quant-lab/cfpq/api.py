@@ -31,6 +31,35 @@ class RunIn(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+class Gw3WorkerIn(BaseModel):
+    worker_id: str = Field(min_length=1, max_length=128)
+    sbt_id: str = Field(pattern=r"^[0-9]{1,256}$")
+    branch: str = Field(pattern="^(6789|6788|6776)$")
+    capabilities: list[str] = Field(max_length=64)
+    max_leases: int = Field(default=1, ge=1, le=16)
+
+
+class Gw3TaskIn(BaseModel):
+    kind: str
+    owner_sbt: str = Field(pattern=r"^[0-9]{1,256}$")
+    seed: int = Field(ge=0, le=2**32 - 1)
+    params: dict[str, Any] = Field(default_factory=dict)
+    idem_key: str | None = Field(default=None, max_length=128)
+    branch: str | None = Field(default=None, pattern="^(6789|6788|6776)$")
+
+
+class Gw3ResultIn(BaseModel):
+    worker_id: str
+    result: dict[str, Any] | None = None
+    error: str | None = Field(default=None, max_length=2000)
+
+
+class Gw3ReviewIn(BaseModel):
+    reviewer_worker: str
+    verdict: str = Field(pattern="^(PASS|FAIL)$")
+    note: str = Field(default="", max_length=2000)
+
+
 class WorkOrderIn(BaseModel):
     work_order_id: str = Field(max_length=128)
     source: str = "CMP"
@@ -41,8 +70,11 @@ class WorkOrderIn(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-def create_app(token: str | None) -> FastAPI:
+def create_app(token: str | None, gw3_path: str = ":memory:") -> FastAPI:
+    from .gw3 import Gateway3, GatewayError, KINDS, run_once
+
     app = FastAPI(title="CFP+ 6789 Quant Lab (SANDBOX)", version=__version__)
+    gw = Gateway3(gw3_path)
 
     def auth(authorization: str = Header(default="")) -> None:
         if not token:
@@ -96,8 +128,61 @@ def create_app(token: str | None) -> FastAPI:
         return {"work_order_id": body.work_order_id, "source": body.source, "target": body.target,
                 "ack": "NOT_SELF_ACK • HUMAN GOVERNANCE REVIEW REQUIRED", "result": res}
 
+    # ---------- Gateway 3.0 (sandbox candidate) ----------
+    def _g(fn, *a, **k):
+        try:
+            return fn(*a, **k)
+        except GatewayError as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.post("/gw3/workers", dependencies=[Depends(auth)])
+    def gw3_worker(body: Gw3WorkerIn) -> dict:
+        unknown = set(body.capabilities) - set(KINDS)
+        if unknown:
+            raise HTTPException(422, f"Năng lực không tồn tại: {sorted(unknown)}")
+        _g(gw.register_worker, body.worker_id, body.sbt_id, body.branch, body.capabilities, body.max_leases)
+        return {"ok": True}
+
+    @app.post("/gw3/tasks", dependencies=[Depends(auth)])
+    def gw3_submit(body: Gw3TaskIn) -> dict:
+        if body.kind not in KINDS:
+            raise HTTPException(404, f"Không có module {body.kind!r}")
+        return _g(gw.submit, body.kind, body.owner_sbt, {"seed": body.seed, "params": body.params},
+                  body.idem_key, body.branch)
+
+    @app.post("/gw3/workers/{worker_id}/run-once", dependencies=[Depends(auth)])
+    def gw3_run_once(worker_id: str) -> dict:
+        return _g(run_once, gw, worker_id) or {"idle": True}
+
+    @app.post("/gw3/workers/{worker_id}/claim", dependencies=[Depends(auth)])
+    def gw3_claim(worker_id: str) -> dict:
+        return _g(gw.claim, worker_id) or {"idle": True}
+
+    @app.post("/gw3/tasks/{task_id}/result", dependencies=[Depends(auth)])
+    def gw3_result(task_id: str, body: Gw3ResultIn) -> dict:
+        if body.error is not None:
+            return {"status": _g(gw.fail, task_id, body.worker_id, body.error)}
+        _g(gw.complete, task_id, body.worker_id, body.result or {})
+        return {"status": "REVIEW_REQUIRED"}
+
+    @app.post("/gw3/tasks/{task_id}/review", dependencies=[Depends(auth)])
+    def gw3_review(task_id: str, body: Gw3ReviewIn) -> dict:
+        return {"status": _g(gw.review, task_id, body.reviewer_worker, body.verdict, body.note)}
+
+    @app.get("/gw3/tasks/{task_id}", dependencies=[Depends(auth)])
+    def gw3_task(task_id: str) -> dict:
+        return _g(gw.task, task_id)
+
+    @app.post("/gw3/reap", dependencies=[Depends(auth)])
+    def gw3_reap() -> dict:
+        return {"requeued_or_blocked": gw.reap_expired()}
+
+    @app.get("/gw3/status", dependencies=[Depends(auth)])
+    def gw3_status() -> dict:
+        return gw.status()
+
     return app
 
 
 def app_from_env() -> FastAPI:
-    return create_app(os.getenv("CFPQ_API_TOKEN"))
+    return create_app(os.getenv("CFPQ_API_TOKEN"), os.getenv("CFPQ_GW3_DB", ":memory:"))

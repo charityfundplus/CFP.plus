@@ -22,12 +22,12 @@ Tên tác nhân là **đề xuất**. Nêu tên ≠ đã kích hoạt. Mỗi tá
 | # | Tác nhân đề xuất | Nhiệm vụ | Đầu ra bắt buộc | Tiêu chí PASS |
 | --- | --- | --- | --- | --- |
 | A1 | 466 • Gemini | Kiểm chứng toán học: đối chiếu từng phương trình trong docstring 15 module với tài liệu gốc (Kyle 1985, Avellaneda–Stoikov 2008, Almgren–Chriss 2000, Cont–Kukanov–Stoikov 2014, Bollerslev 1986, Ogata 1981, Bock–Aitkin 1981…) | Bảng: module • phương trình • nguồn gốc (DOI/URL) • KHỚP / SAI / THIẾU | Không có phương trình SAI chưa giải thích |
-| A2 | Codex 1 | Rà soát mã 10 module tài chính: lỗi logic, số học, ngoại lệ, biên | Danh sách Finding (Severity) + kiểm thử tái hiện cho mỗi lỗi | Không còn Finding HIGH mở |
-| A3 | Codex 2 | Chạy lại trên **máy SBT Windows** bằng `deploy/windows/install.ps1` | Thư mục `evidence\<bản>-<thời điểm>\` + nhật ký `logs\` | 107/107 kiểm thử PASS trên Windows; ghi rõ lỗi của gói triển khai nếu có |
+| A2 | Codex 1 | Rà soát mã 10 module tài chính và `cfpq/sbt/` (Siêu Bộ Tam, Tổng Team 111, bất biến 1 ID): lỗi logic, số học, ngoại lệ, biên | Danh sách Finding (Severity) + kiểm thử tái hiện cho mỗi lỗi | Không còn Finding HIGH mở |
+| A3 | Codex 2 | Chạy lại trên **máy SBT Windows** bằng `deploy/windows/install.ps1` | Thư mục `evidence\<bản>-<thời điểm>\` + nhật ký `logs\` | 131/131 kiểm thử PASS trên Windows; ghi rõ lỗi của gói triển khai nếu có |
 | A4 | 759 • PLX Perplexity | Kiểm định ngoài mẫu: viết **kiểm thử mới** của riêng mình (seed, kịch bản khác) cho walk-forward, Kupiec, QLIKE | Tệp kiểm thử mới + kết quả | Kết luận độc lập khớp hoặc chỉ ra sai khác có bằng chứng |
 | A5 | 275 • CPL Copilot | Cú sốc thanh khoản và chi phí: kịch bản sốc cực đoan (spread ×20, độ sâu ÷10, sốc kéo dài) | Bảng kịch bản • kết quả • hành vi bất thường | Không có NaN, tràn số hay kết quả sai dấu không báo lỗi |
 | A6 | ReviewSI | Rò rỉ dữ liệu và sai lệch backtest: tìm mọi chỗ dùng dữ liệu tương lai, kiểm `lookahead_probe` bằng ca tự thiết kế | Danh sách vị trí nghi ngờ + kết quả dò | Không có rò rỉ chưa được đánh dấu |
-| A7 | 478 • GPT | API và hợp đồng Gateway: gửi Work Order thật dạng 0.5.7 vào `/gateway/execute`; xác nhận không bao giờ trả PASS/COMPLETED | Nhật ký yêu cầu/đáp ứng + đối chiếu `main.py` | Mọi kết quả là REVIEW_REQUIRED hoặc BLOCKED; 401/503 đúng |
+| A7 | 478 • GPT | API, hợp đồng Gateway 0.5.7 (`/gateway/execute`) và Gateway 3.0 (`/gw3/*`): chống chồng chéo, lease, tự phục hồi, kiểm duyệt độc lập, chuỗi kiểm toán; xác nhận không bao giờ tự ACK | Nhật ký yêu cầu/đáp ứng + đối chiếu `main.py` | Mọi kết quả là REVIEW_REQUIRED hoặc BLOCKED; 401/503 đúng |
 | A8 | GrokSI | 5 module ngoài tài chính (Y tế, Giáo dục, Cộng Đồng, Bảo vệ Sự Sống, Không Gian): tính hợp lý mô hình, giới hạn, cảnh báo sử dụng | Đánh giá từng module + đề xuất mô hình tiếp theo | Mỗi module có giới hạn sử dụng đúng và đủ |
 | A9 | SecuritySI | An ninh: phụ thuộc, token fail-closed, không gọi mạng trong `cfpq/`, script PowerShell không xoá dữ liệu, không leo quyền | Báo cáo bảo mật + danh sách phụ thuộc có CVE (nếu có) | Không có lỗ hổng HIGH/CRITICAL mở |
 

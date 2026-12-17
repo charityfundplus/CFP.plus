@@ -88,3 +88,36 @@ Tổng: **107 kiểm thử • 107 PASS • 0 FAIL • 0 SKIP**. Quét 20 seed �
 - Gói Windows chưa chạy trên Windows; công cụ phân tích cú pháp PowerShell trong sandbox bị chặn. Lần chạy đầu trên SBT (A3) là kiểm chứng.
 - Module ngoài tài chính là mô hình nghiên cứu, đào tạo — không dùng chẩn đoán y khoa, xếp hạng cá nhân hay điều khiển vệ tinh thật.
 - 366 Team Ngày, 249 × 10 × 10, 200 dự án gốc: chưa có đặc tả trong hai kho đã đọc → chưa gắn module.
+
+---
+
+# P2 • Tăng Tốc Hoàn Thiện Backend • Siêu Bộ Tam • Gateway 3.0 (2026-12-17)
+
+Kế thừa nguyên P0 + P1 (không viết lại). Nhánh trước khi làm: `ad920674cfbf3d5891d0a2baa237841b2deffea4`; `main` không đổi.
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 2–3 | 1 Siêu Bộ Tam • 1 Team • 1 Tổng Team 111 | DONE, kiểm thử trên **111 ID hiện hữu thật** đọc từ kho (DRY-RUN, không phải phân công) | `tests/test_sbt_gw3.py`, `evidence/sbt_gw3_evidence.json` |
+| 4 | Nhân rộng 366 • 249×10×10 • 200 | Bất biến 24.900 bản ghi < 5 s; Gateway 3.0 chạy 25.466 việc (366 + 200 + 24.900) với 9 tác nhân: nộp 1,0 s, thực thi 3,3 s, chia tải 2.829–2.830 việc mỗi tác nhân, 0 BLOCKED, chuỗi kiểm toán 76.407 mục hợp lệ | như trên |
+| 5 | Gateway 3.0 tự chủ | Sandbox candidate trong `cfpq/gw3/`; chỉ Python chuẩn + SQLite; không gọi cfp-gateway cũ hay nền tảng ngoài | `cfpq/gw3/core.py` |
+| 6 | 1 ID = 1 SBT = 1 Team chủ nhà = 1 Link Mẫu = 1 Website | Bắt buộc bằng `check_registry`; giữ số 0 đầu (`069` ≠ `69`) | `test_leading_zero_kept_and_link_unique` |
+| 7 | Tự động giao việc, kiểm thử, giám sát, sao lưu, phục hồi, khắc phục, chống chồng chéo | Có đủ; kiểm thử lease hết hạn → xếp lại → BLOCKED; sửa dữ liệu kiểm toán bị phát hiện; bản sao lưu hỏng bị từ chối | 14 kiểm thử `test_gw3_*` |
+| 8 | 9 tác nhân kiểm định độc lập | Work Order cập nhật phạm vi P2 (A2, A7); chờ phân công | `WORK_ORDER_9_AGENTS.md` |
+| 9 | Sản phẩm Y tế, Giáo dục, Cộng Đồng, Bảo vệ Sự Sống | 5 module chạy trọn vòng qua Gateway 3.0: giao việc → thực thi → kiểm duyệt bởi Siêu Bộ Tam khác → REVIEWED_PASS | `test_gw3_end_to_end_priority_domains_with_independent_review` |
+| 10 | Báo cáo theo giờ | Trên máy SBT: `deploy/windows/register-tasks.ps1 -Apply`. Trên đám mây: chưa tạo (xem tin bàn giao) | — |
+
+Tổng: **131 kiểm thử • 131 PASS • 0 FAIL • 0 SKIP**.
+
+## Lỗi phát hiện ở P2
+
+| ID | Thành phần | Phát hiện | Sửa | Trạng thái |
+| --- | --- | --- | --- | --- |
+| F-06 | `gw3` | Chỉ mục `(status, not_before, created)` làm mỗi lần giao việc quét toàn hàng đợi (O(n²)): 24.900 việc mất 41 s | Chỉ mục `(status, created, task_id)` | ĐÃ SỬA • 6,2 s |
+
+## Giới hạn và quyết định cần Human Governance
+
+- **Gateway 3.0 là bản ứng viên do Claude thiết kế**, không có đặc tả chính thức để đối chiếu. Cần Human Governance chấp nhận hoặc cung cấp đặc tả.
+- API sandbox dùng một token chung; chưa có token riêng cho từng tác nhân (bên kiểm duyệt có thể khai tên tác nhân khác). Cần làm trước khi mở cho tác nhân bên ngoài.
+- Tổng Team 111 dùng 111 ID đầu tiên (theo thứ tự chuỗi) trong 145 ID có trang và ngoài vùng xung đột — chỉ để kiểm thử. Danh sách chính thức do Human Governance quyết định.
+- 249 × 10 × 10 dùng ID tổng hợp chỉ trong bộ nhớ để đo quy mô; không ghi vào registry.
+- Phân bổ Nhóm của 111 ID thử: 000 = 5, 135 = 15, 246 = 69, 789 = 22 — lệch về Chương 6 do kho hiện tập trung trang Chương 6.

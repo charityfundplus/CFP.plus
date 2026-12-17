@@ -34,6 +34,21 @@ Mọi kết quả chạy trên **dữ liệu mô phỏng**. Không kết nối s
 Mọi kết quả có `compute_class` (CLASSICAL / QUANTUM_SIMULATION / HYBRID_SIMULATION / QPU — QPU bị tắt) và `domain`.
 Lộ trình: `ROADMAP.md`. Kiểm chứng chéo: `WORK_ORDER_9_AGENTS.md`. Máy SBT Windows: `deploy/windows/README_WINDOWS.md`.
 
+## P2 • Siêu Bộ Tam và Gateway 3.0 tự chủ (sandbox candidate)
+
+| Thành phần | Tệp | Nội dung |
+| --- | --- | --- |
+| 1 Siêu Bộ Tam | `cfpq/sbt/model.py` | Ba nhánh ngang quyền 6789 • 6788 • 6776; quyết định cần đủ 3/3; Link Mẫu = Website = `https://cfp.plus/<ID>`; Team chủ nhà mặc định là chính ID |
+| 1 Team Siêu Bộ Tam | `cfpq/sbt/model.py` | Team trong Team: mỗi nhánh có Team SBT hỗ trợ; chặn thiếu nhánh, trùng người, mất cân bằng |
+| 1 Tổng Team 111 | `cfpq/sbt/model.py` | Đúng 111 Siêu Bộ Tam; độ phủ theo Chương và 5 Nhóm |
+| Bất biến 1 ID | `cfpq/sbt/invariants.py` | 1 ID = 1 Siêu Bộ Tam = 1 Team chủ nhà = 1 Link Mẫu = 1 Website; chặn ID chưa có trong danh mục (không cấp mới) |
+| Danh mục ID hiện hữu | `cfpq/sbt/existing_ids.py` | Đọc từ kho: thư mục trang, `registry/ai-entity-registry.json`, `registry/<ID>.md`; đánh dấu vùng xung đột 69110–69119 |
+| Gateway 3.0 | `cfpq/gw3/` | Python chuẩn + SQLite; giao việc theo năng lực/nhánh; chống chồng chéo; lease tự phục hồi; thử lại có lùi; kiểm toán nối chuỗi băm; sao lưu/khôi phục SHA256; kiểm duyệt độc lập; không tự ACK |
+
+API Gateway 3.0: `POST /gw3/workers`, `POST /gw3/tasks`, `POST /gw3/workers/{id}/run-once`, `POST /gw3/workers/{id}/claim`,
+`POST /gw3/tasks/{id}/result`, `POST /gw3/tasks/{id}/review`, `GET /gw3/tasks/{id}`, `POST /gw3/reap`, `GET /gw3/status`.
+Lưu bền: `CFPQ_GW3_DB=<đường dẫn tệp .db>`.
+
 Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, kiểm ID Số — không cấp ID mới),
 `cfpq/sim.py` (trạng thái thị trường calm/volatile/crisis, sổ lệnh L1), `cfpq/backtest.py`
 (walk-forward có embargo, dò nhìn trước, chi phí spread + tác động căn bậc hai, cú sốc thanh khoản).
@@ -43,7 +58,7 @@ Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, 
 ```bash
 pip install numpy scipy pandas statsmodels arch scikit-learn pytest fastapi httpx uvicorn
 cd sandbox/6789-quant-lab
-python -m pytest                       # 107 kiểm thử
+python -m pytest                       # 131 kiểm thử
 python scripts/make_evidence.py        # evidence/model_runs.json
 CFPQ_API_TOKEN=… uvicorn cfpq.api:app_from_env --factory --port 8000
 ```
