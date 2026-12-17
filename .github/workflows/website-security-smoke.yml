@@ -1,0 +1,52 @@
+name: Website image security smoke
+
+# Builds the website image exactly as Cloud Build does (root Dockerfile)
+# and checks that repository internals are not served. No secrets used.
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/scripts/smoke_test_site.sh'
+      - '.github/workflows/website-security-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-security-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Add /.well-known/ probe files (CI only, never committed)
+        run: |
+          mkdir -p .well-known
+          echo ok > .well-known/cfp-ci-probe.txt
+          echo hidden > .well-known/.hidden
+      - name: Build image
+        run: docker build -t cfp-site .
+      - name: nginx config test
+        run: docker run --rm --entrypoint nginx cfp-site -t
+      - name: No repository internals in the image
+        run: |
+          docker run --rm --entrypoint sh cfp-site -c '
+            cd /usr/share/nginx/html
+            for f in .git .github .gitignore .dockerignore Dockerfile tests patches; do
+              if [ -e "$f" ]; then echo "FAIL $f is in the image"; exit 1; fi
+            done
+            echo "PASS no repository internals in the image"'
+      - name: Run site
+        run: docker run -d --name site -p 8080:8080 cfp-site && sleep 2
+      - name: Smoke test
+        run: WELLKNOWN_PROBE=1 bash .github/scripts/smoke_test_site.sh http://localhost:8080
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs site || true

@@ -13,7 +13,8 @@ RUN printf 'server {\n\
     charset utf-8;\n\
     add_header X-Content-Type-Options "nosniff" always;\n\
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;\n\
-    location ~ /\\. {\n\
+    # Block every dot path (.git, .env, .github...) except /.well-known/ (ACME, security.txt, domain verification).\n\
+    location ~ /\\.(?!well-known(?:/|$)) {\n\
         return 404;\n\
     }\n\
     location ~ ^/[0-9]+(?:/[0-9]+)*/?$ {\n\
