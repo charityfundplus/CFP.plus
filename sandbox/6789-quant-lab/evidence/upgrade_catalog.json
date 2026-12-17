@@ -1,0 +1,165 @@
+{
+  "generated_utc": "2026-12-17T23:40:48+00:00",
+  "items": [
+    {
+      "artifacts": [
+        {
+          "path": "cfpq/models",
+          "sha256": "046fc225791edc0caa8dd364e86dec3d01e7a9a599d53eeafa80f5dae389159e"
+        },
+        {
+          "path": "cfpq/domains",
+          "sha256": "369172964d3cf6217f74373b05f4829861b8399b567f8b2db0a6401357320642"
+        }
+      ],
+      "branch": "6789",
+      "claim": "15 module mô hình có điều kiện toán học và đối chiếu công thức đóng",
+      "dimension": "thuat_toan",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "cfpq/models",
+          "sha256": "046fc225791edc0caa8dd364e86dec3d01e7a9a599d53eeafa80f5dae389159e"
+        },
+        {
+          "path": "cfpq/domains",
+          "sha256": "369172964d3cf6217f74373b05f4829861b8399b567f8b2db0a6401357320642"
+        }
+      ],
+      "branch": "6789",
+      "claim": "Phương trình và giới hạn ghi trong docstring từng module",
+      "dimension": "tri_thuc",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "ROADMAP.md",
+          "sha256": "6d2e707557610a1ecd93c1a5163b076aa14f0c94b3e0e700e75c33632576c8f9"
+        },
+        {
+          "path": "cfpq/core.py",
+          "sha256": "9913b9a12e072344d722162313ce85915479cb5cbf1a6c6ce2a2aae072f7ed21"
+        }
+      ],
+      "branch": "6789",
+      "claim": "Lộ trình mô hình tiếp theo và phân loại compute_class",
+      "dimension": "nghien_cuu",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "tests/test_oos_shock_leakage.py",
+          "sha256": "f2a2e9d0567a186c13d5349179012a4e437d4f1711d262088faa9d93dc21d138"
+        },
+        {
+          "path": "REPORT.md",
+          "sha256": "991c5db692a786928d503a62d33b8bcaafad4c1fc4f25df3b18a6337b0eb9f31"
+        }
+      ],
+      "branch": "6788",
+      "claim": "Kiểm định ngoài mẫu, dò nhìn trước, kiểm tra thống kê thay bằng kiểm tra xác định (F-02)",
+      "dimension": "tu_duy",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "tests/test_models_run.py",
+          "sha256": "197e2edd4a4afbe99a235743b37100e6c53151f3e3ab7a0e62ff1808595657b9"
+        },
+        {
+          "path": "evidence/model_runs.json",
+          "sha256": "53fba03b6251c2d3e745ea1e60d81b335e7fdec0e63bf2c2d3065e36ca6dd2d6"
+        }
+      ],
+      "branch": "6788",
+      "claim": "Kiểm chéo thư viện phát hiện lỗi GARCH (F-01); quét 20 seed",
+      "dimension": "tu_phat_hien",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "cfpq/upgrade",
+          "sha256": "5d68a912e9c1bc220eaeb074c253f91aca60dc76510ca851840a5825baac6e71"
+        },
+        {
+          "path": "tests/test_upgrade.py",
+          "sha256": "e200fcce2b01c74713985efefe8cd0007c050e7252855efb0a4311fba3ac6cec"
+        }
+      ],
+      "branch": "6788",
+      "claim": "Công thức nâng cấp và sổ tri thức 366 ngày",
+      "dimension": "nghien_cuu",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "cfpq/api.py",
+          "sha256": "d2406fa28106cdf210fbe5c2ff4244e3b64995802bec6b63146958e24e61fbb9"
+        },
+        {
+          "path": "cfpq/gateway_adapter.py",
+          "sha256": "5fe217f8e45c9acc67c56729767286ec8cdc27904704d3fbf0bcefaafcff8010"
+        },
+        {
+          "path": "deploy/windows",
+          "sha256": "57dc84bb8ff41d44a77a851d9e2993a54b0cee98a96c79026aee7d48a328a047"
+        }
+      ],
+      "branch": "6776",
+      "claim": "API, adapter cfp-gateway 0.5.7, gói triển khai Windows",
+      "dimension": "cong_cu",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "cfpq/gw3",
+          "sha256": "e1339a2a53796e77795d49ab07068309f4170a37316e3cb707805e66b2952264"
+        },
+        {
+          "path": "evidence/sbt_gw3_evidence.json",
+          "sha256": "74485549f83d7b61b5330adc24b820a0f5dc86e50c25140acf22421897e96829"
+        }
+      ],
+      "branch": "6776",
+      "claim": "Gateway 3.0: giao việc tự động, chống chồng chéo",
+      "dimension": "tu_van_hanh",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    },
+    {
+      "artifacts": [
+        {
+          "path": "cfpq/gw3/core.py",
+          "sha256": "7886355e4884451e652827899bced7c9500e07db57d25b0e61ff1fc7927c7320"
+        },
+        {
+          "path": "deploy/windows/rollback.ps1",
+          "sha256": "0aef538335a20a7551e8efe3d98c9686af71af6fe0c702e3d1c365d964153e13"
+        }
+      ],
+      "branch": "6776",
+      "claim": "Lease tự phục hồi, sao lưu/khôi phục SHA256, quay lui bản chạy",
+      "dimension": "tu_phuc_hoi",
+      "status": "PROPOSED • CHỜ 87783",
+      "verified_level_now": 0
+    }
+  ],
+  "status": "DRAFT • NOT SELF-ACK • HUMAN GOVERNANCE REVIEW REQUIRED",
+  "subject_id": "CHƯA XÁC ĐỊNH — 505/Human Governance chỉ định ID Siêu Bộ Tam chủ thể (không tự cấp)",
+  "title": "Danh mục bằng chứng đề xuất • Công thức nâng cấp 87788"
+}

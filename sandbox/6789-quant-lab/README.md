@@ -49,6 +49,13 @@ API Gateway 3.0: `POST /gw3/workers`, `POST /gw3/tasks`, `POST /gw3/workers/{id}
 `POST /gw3/tasks/{id}/result`, `POST /gw3/tasks/{id}/review`, `GET /gw3/tasks/{id}`, `POST /gw3/reap`, `GET /gw3/status`.
 Lưu bền: `CFPQ_GW3_DB=<đường dẫn tệp .db>`.
 
+## P3 • Công thức nâng cấp 87788
+
+`cfpq/upgrade/` + `UPGRADE_FORMULA_87788.md`: 8 chiều năng lực × 3 nhánh × cấp 0–9; lên cấp chỉ khi có bằng chứng được
+kiểm chứng độc lập nhiều vòng, nhiều lớp, nhiều hướng; cấp 7–9 cần Human Governance; sổ tri thức 366 ngày chỉ ghi thêm,
+nối chuỗi băm; ba nhánh tự sinh việc hỗ trợ lẫn nhau qua Gateway 3.0; hàng rào tự nâng cấp mặc định từ chối.
+API chỉ đọc: `GET /upgrade/formula`, `GET /upgrade/guard/{action}`.
+
 Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, kiểm ID Số — không cấp ID mới),
 `cfpq/sim.py` (trạng thái thị trường calm/volatile/crisis, sổ lệnh L1), `cfpq/backtest.py`
 (walk-forward có embargo, dò nhìn trước, chi phí spread + tác động căn bậc hai, cú sốc thanh khoản).
@@ -58,7 +65,7 @@ Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, 
 ```bash
 pip install numpy scipy pandas statsmodels arch scikit-learn pytest fastapi httpx uvicorn
 cd sandbox/6789-quant-lab
-python -m pytest                       # 131 kiểm thử
+python -m pytest                       # 148 kiểm thử
 python scripts/make_evidence.py        # evidence/model_runs.json
 CFPQ_API_TOKEN=… uvicorn cfpq.api:app_from_env --factory --port 8000
 ```

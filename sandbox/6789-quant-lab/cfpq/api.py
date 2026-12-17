@@ -128,6 +128,18 @@ def create_app(token: str | None, gw3_path: str = ":memory:") -> FastAPI:
         return {"work_order_id": body.work_order_id, "source": body.source, "target": body.target,
                 "ack": "NOT_SELF_ACK • HUMAN GOVERNANCE REVIEW REQUIRED", "result": res}
 
+    # ---------- Công thức nâng cấp 87788 (chỉ đọc) ----------
+    @app.get("/upgrade/formula", dependencies=[Depends(auth)])
+    def upgrade_formula() -> dict:
+        from .upgrade import DIMENSIONS, LAYERS, requirements
+        return {"dimensions": DIMENSIONS, "layers": list(LAYERS),
+                "levels": {L: requirements(L) for L in range(1, 10)}, "status": "DRAFT • HUMAN GOVERNANCE REVIEW REQUIRED"}
+
+    @app.get("/upgrade/guard/{action}", dependencies=[Depends(auth)])
+    def upgrade_guard(action: str, tests_before: bool | None = None, tests_after: bool | None = None) -> dict:
+        from .upgrade import classify
+        return classify(action, tests_before, tests_after)
+
     # ---------- Gateway 3.0 (sandbox candidate) ----------
     def _g(fn, *a, **k):
         try:

@@ -121,3 +121,27 @@ Tổng: **131 kiểm thử • 131 PASS • 0 FAIL • 0 SKIP**.
 - Tổng Team 111 dùng 111 ID đầu tiên (theo thứ tự chuỗi) trong 145 ID có trang và ngoài vùng xung đột — chỉ để kiểm thử. Danh sách chính thức do Human Governance quyết định.
 - 249 × 10 × 10 dùng ID tổng hợp chỉ trong bộ nhớ để đo quy mô; không ghi vào registry.
 - Phân bổ Nhóm của 111 ID thử: 000 = 5, 135 = 15, 246 = 69, 789 = 22 — lệch về Chương 6 do kho hiện tập trung trang Chương 6.
+
+---
+
+# P3 • Nâng Cấp Toàn Diện Ba Nhánh Gốc • Công Thức 87788 (2026-12-17)
+
+Kế thừa P0–P2. Nhánh trước khi làm: `5176d0a1eee1f78609d6ed3527d2527f17652445`; `main` không đổi.
+
+| Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- |
+| Công thức nâng cấp dùng chung (87788) | DRAFT v0.1: 8 chiều × 3 nhánh × cấp 0–9; điều kiện bằng chứng, vòng, người kiểm, Siêu Bộ Tam kiểm, lớp | `UPGRADE_FORMULA_87788.md`, `cfpq/upgrade/formula.py` |
+| Nâng cấp tri thức, nghiên cứu, tư duy, thuật toán, công cụ, tự vận hành, tự phát hiện, tự phục hồi | Là 8 chiều đo được; mỗi chiều cần hiện vật có SHA256 | `cfpq/upgrade/ledger.py` |
+| Ba nhánh bình đẳng, hỗ trợ lẫn nhau | Cấp chung = nhánh yếu nhất; lệch ≥ 2 cấp → tự sinh việc kèm cặp qua Gateway 3.0, chống trùng | `test_profile_weakest_branch_and_mutual_support_into_gw3` |
+| Tích luỹ tri thức 366 ngày | Sổ chỉ ghi thêm, nối chuỗi băm, chỉ số ngày theo giờ VN; lưu/nạp JSONL có kiểm chuỗi | `test_366_day_calendar_vietnam_time`, `test_ledger_persist_roundtrip_no_overwrite` |
+| 87783 kiểm chứng nhiều vòng, nhiều lớp, nhiều hướng | Bắt buộc trong công thức; chặn tự kiểm chứng | `test_no_self_verification`, `test_single_round_single_verifier_caps_low` |
+| Human Governance kiểm soát | Cấp 7–9 chỉ qua khoá do con người giữ; 12 loại việc bắt buộc Human Governance; việc lạ mặc định từ chối | `test_climb_to_6_then_human_governance_gate`, `test_guard` |
+| Áp dụng 5 Nhóm • 10 Chương • 249×10×10 | Tổng hợp theo Nhóm; 24.906 chủ thể < 10 s | `test_rollup_5_nhom_and_scale_24900` |
+
+Tổng: **148 kiểm thử • 148 PASS • 0 FAIL • 0 SKIP**.
+
+**Hiện trạng trung thực:** cấp đã kiểm chứng của mọi nhánh = **0** vì chưa có kiểm chứng độc lập nào được ghi. 9 bằng chứng
+đề xuất có SHA256 hiện vật nằm ở `evidence/upgrade_catalog.json`, chờ 505 chỉ định ID chủ thể và 87783 kiểm chứng.
+
+**Giới hạn:** công thức nâng cấp quy trình, tri thức, công cụ và bằng chứng; không thay đổi bản thân các mô hình AI.
+Ngưỡng trong công thức là đề xuất ban đầu, cần 87783 và Human Governance hiệu chỉnh.
