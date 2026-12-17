@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>505 • Bảng điều phối CFP+ (Sandbox)</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--line:#deddd8;--ok:#1f7a3d;--warn:#a15c00;--crit:#b3261e;--acc:#2f5bd3}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mut:#a3a29c;--card:#20201e;--line:#3a3a36;--ok:#5cc27e;--warn:#e3a33c;--crit:#f07067;--acc:#8aa8ff}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:17px;margin:0 12px 0 0}.badge{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut)}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 18px;border-bottom:1px solid var(--line)}
+nav button{background:none;border:1px solid transparent;color:var(--fg);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{border-color:var(--line);background:var(--card)}
+main{padding:16px 18px;max-width:1200px}section{display:none}section.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.card .n{font-size:24px;font-weight:600}.card .l{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mut);font-weight:500}
+tr.click{cursor:pointer}tr.click:hover{background:var(--bg)}
+.OK{color:var(--ok)}.INFO{color:var(--mut)}.WARN{color:var(--warn)}.CRITICAL{color:var(--crit);font-weight:600}
+label{display:block;margin:8px 0 3px;color:var(--mut);font-size:13px}
+input,select,textarea{width:100%;max-width:480px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font:inherit}
+.btn{margin-top:10px;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
+.btn.sec{background:none;color:var(--acc)}.btn:disabled{opacity:.5;cursor:not-allowed}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;max-height:420px;font-size:12.5px}
+.msg{margin:10px 0;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card)}
+.alert{border-color:var(--crit)}.note{color:var(--mut);font-size:13px}h2{font-size:16px;margin:18px 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>505 • Bảng điều phối CFP+</h1>
+  <span class="badge">SANDBOX PRACTICE GO • PRODUCTION NO GO</span>
+  <span class="badge" id="b-sandbox">…</span>
+  <span class="badge" id="b-hg">…</span>
+  <span class="badge">Không tự ACK</span>
+</header>
+<nav id="nav">
+  <button data-s="tong-quan" class="on">Tổng quan</button>
+  <button data-s="giao-viec">Giao việc</button>
+  <button data-s="theo-doi">Theo dõi việc</button>
+  <button data-s="canh-bao">Cảnh báo</button>
+  <button data-s="khoi-phuc">Khôi phục</button>
+  <button data-s="tri-thuc">Tri thức</button>
+  <button data-s="de-xuat">Đề xuất nâng cấp</button>
+  <button data-s="bao-cao">Báo cáo SBT</button>
+  <button data-s="ket-noi">Kết nối</button>
+</nav>
+<main>
+<div id="flash"></div>
+
+<section id="tong-quan" class="on">
+  <div class="grid" id="ov-cards"></div>
+  <h2>Lượt tự kiểm tra gần nhất</h2>
+  <table><thead><tr><th>Kiểm tra</th><th>Mức</th><th>Chi tiết</th></tr></thead><tbody id="ov-checks"></tbody></table>
+  <button class="btn" id="btn-run">Chạy tự kiểm tra ngay</button>
+  <label><input type="checkbox" id="auto" style="width:auto"> Tự làm mới mỗi 15 giây</label>
+</section>
+
+<section id="giao-viec">
+  <p class="note">Giao việc đi qua API Backend SBT bằng token riêng của tác nhân có quyền giao việc (propose). Bảng điều phối không tự cấp quyền.</p>
+  <label for="g-sbt">ID Số Siêu Bộ Tam (đã có trong Backend)</label><input id="g-sbt" inputmode="numeric" value="368">
+  <label for="g-kind">Loại việc (module)</label><select id="g-kind"></select>
+  <label for="g-seed">Seed (số nguyên, để tái lập)</label><input id="g-seed" type="number" min="0" value="1">
+  <label for="g-mission">Mã nhiệm vụ (mission_key, có thể trống)</label><input id="g-mission">
+  <label for="g-branch">Nhánh nhận việc (trống = bất kỳ)</label>
+  <select id="g-branch"><option value="">Bất kỳ</option><option>6789</option><option>6788</option><option>6776</option></select>
+  <label for="g-token">Token tác nhân giao việc (cfpa_…)</label><input id="g-token" type="password" autocomplete="off">
+  <button class="btn" id="btn-assign">Giao việc</button>
+  <pre id="g-out" hidden></pre>
+</section>
+
+<section id="theo-doi">
+  <label for="t-sbt">Lọc theo ID Siêu Bộ Tam (trống = tất cả)</label><input id="t-sbt" inputmode="numeric">
+  <button class="btn sec" id="btn-tasks">Tải danh sách</button>
+  <h2>Việc</h2>
+  <table><thead><tr><th>Mã việc</th><th>Loại</th><th>SBT</th><th>Nhánh</th><th>Trạng thái</th><th>Người thực hiện</th><th>Lượt kiểm</th></tr></thead><tbody id="t-rows"></tbody></table>
+  <pre id="t-detail" hidden></pre>
+</section>
+
+<section id="canh-bao">
+  <label for="i-status">Trạng thái</label>
+  <select id="i-status"><option value="OPEN">Đang mở</option><option value="AUTO_RECOVERED">Đã tự khôi phục</option><option value="CLEARED">Đã hết lỗi</option><option value="">Tất cả</option></select>
+  <button class="btn sec" id="btn-inc">Tải</button>
+  <table><thead><tr><th>Kiểm tra</th><th>Mức</th><th>Trạng thái</th><th>Số lần</th><th>Lần cuối (UTC)</th><th>Chi tiết</th></tr></thead><tbody id="i-rows"></tbody></table>
+</section>
+
+<section id="khoi-phuc">
+  <p class="note">Chỉ các hành động an toàn: không xoá, không ghi đè, không đổi quyền, không gọi mạng. Ngoài Sandbox các nút bị khoá; mọi thay đổi lớn là đề xuất chờ Human Governance.</p>
+  <div id="r-actions"></div>
+  <pre id="r-out" hidden></pre>
+</section>
+
+<section id="tri-thuc">
+  <button class="btn sec" id="btn-kn">Tải</button>
+  <table><thead><tr><th>Kiểm tra</th><th>Hành động</th><th>Thành công</th><th>Thất bại</th><th>Tỉ lệ</th><th>Kết quả gần nhất</th></tr></thead><tbody id="k-rows"></tbody></table>
+</section>
+
+<section id="de-xuat">
+  <p class="note">Máy chỉ đề xuất. Duyệt hoặc từ chối cần X-HG-Token của Human Governance và chỉ ghi quyết định; áp dụng thay đổi là bước riêng do con người thực hiện.</p>
+  <button class="btn sec" id="btn-pr">Tải</button>
+  <table><thead><tr><th>Mã</th><th>Đề xuất</th><th>Rủi ro</th><th>Trạng thái</th><th>Mã quyết định HG</th></tr></thead><tbody id="p-rows"></tbody></table>
+  <h2>Ghi quyết định Human Governance</h2>
+  <label for="p-id">Mã đề xuất</label><input id="p-id">
+  <label for="p-dec">Quyết định</label><select id="p-dec"><option value="APPROVED">Duyệt</option><option value="REJECTED">Từ chối</option></select>
+  <label for="p-ref">Mã quyết định HG</label><input id="p-ref">
+  <label for="p-note">Ghi chú</label><textarea id="p-note" rows="2"></textarea>
+  <label for="p-hg">X-HG-Token</label><input id="p-hg" type="password" autocomplete="off">
+  <button class="btn" id="btn-dec">Ghi quyết định</button>
+  <pre id="p-out" hidden></pre>
+</section>
+
+<section id="bao-cao">
+  <label for="rp-sbt">ID Siêu Bộ Tam</label><input id="rp-sbt" inputmode="numeric" value="368">
+  <button class="btn sec" id="btn-rep">Báo cáo tự động</button>
+  <button class="btn sec" id="btn-hand">Gói bàn giao</button>
+  <pre id="rp-out" hidden></pre>
+</section>
+
+<section id="ket-noi">
+  <p class="note">Dán token vận hành (CFPQ_API_TOKEN). Token chỉ lưu trong tab này (sessionStorage) và mất khi đóng tab. Không gửi token qua chat hay báo cáo.</p>
+  <label for="c-token">Token vận hành</label><input id="c-token" type="password" autocomplete="off">
+  <button class="btn" id="btn-save">Lưu cho tab này</button>
+  <button class="btn sec" id="btn-forget">Xoá khỏi tab</button>
+</section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var SS = window.sessionStorage;
+  function tok() { return SS.getItem("cfp_ops_token") || ""; }
+  function flash(text, bad) {
+    var f = $("flash"); f.textContent = ""; if (!text) return;
+    var d = document.createElement("div"); d.className = "msg" + (bad ? " alert" : ""); d.textContent = text; f.appendChild(d);
+  }
+  function api(path, opt) {
+    opt = opt || {}; var h = opt.headers || {};
+    if (!h.Authorization && tok()) h.Authorization = "Bearer " + tok();
+    if (opt.body) h["Content-Type"] = "application/json";
+    return fetch(path, { method: opt.method || "GET", headers: h, body: opt.body, credentials: "omit", cache: "no-store" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error((j && j.detail ? (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail)) : "Lỗi") + " (" + r.status + ")"); throw e; }
+        return j; }); });
+  }
+  function cell(tr, v, cls) { var td = document.createElement("td"); td.textContent = v == null ? "" : String(v); if (cls) td.className = cls; tr.appendChild(td); return td; }
+  function rows(tbody, list, fn) { var b = $(tbody); b.textContent = ""; list.forEach(function (x) { var tr = document.createElement("tr"); fn(tr, x); b.appendChild(tr); }); }
+  function show(id, obj) { var p = $(id); p.hidden = false; p.textContent = JSON.stringify(obj, null, 2); }
+  function utc(ts) { return ts ? new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 19) : ""; }
+  function card(n, l, cls) { var c = document.createElement("div"); c.className = "card";
+    var a = document.createElement("div"); a.className = "n" + (cls ? " " + cls : ""); a.textContent = n;
+    var b = document.createElement("div"); b.className = "l"; b.textContent = l; c.appendChild(a); c.appendChild(b); return c; }
+
+  function overview() {
+    if (!tok()) { flash("Chưa có token vận hành: mở mục Kết nối.", true); return; }
+    api("api/overview").then(function (o) {
+      flash("");
+      $("b-sandbox").textContent = o.sandbox ? "Sandbox: tự khôi phục an toàn BẬT" : "Ngoài Sandbox: chỉ cảnh báo và đề xuất";
+      $("b-hg").textContent = o.hg_gate_open ? "Cổng HG: mở" : "Cổng HG: đóng";
+      var g = o.gateway.counts, cs = $("ov-cards"); cs.textContent = "";
+      cs.appendChild(card(g.QUEUED, "Đã giao, chờ nhận"));
+      cs.appendChild(card(g.LEASED, "Đang thực hiện"));
+      cs.appendChild(card(g.REVIEW_REQUIRED, "Chờ kiểm chứng độc lập"));
+      cs.appendChild(card(g.REVIEWED_PASS, "Kiểm chứng đạt", "OK"));
+      cs.appendChild(card(g.REVIEWED_FAIL + g.BLOCKED, "Không đạt / bị chặn", (g.REVIEWED_FAIL + g.BLOCKED) ? "WARN" : ""));
+      cs.appendChild(card(o.gateway.workers, "Tác nhân đã đăng ký"));
+      cs.appendChild(card(o.ops.incidents.OPEN, "Cảnh báo đang mở", o.ops.incidents.OPEN ? "CRITICAL" : "OK"));
+      cs.appendChild(card(o.ops.proposals.PROPOSED, "Đề xuất chờ HG"));
+      cs.appendChild(card(o.gateway.audit.ok ? "Đạt" : "HỎNG", "Chuỗi kiểm toán", o.gateway.audit.ok ? "OK" : "CRITICAL"));
+      var k = $("g-kind"); if (!k.options.length) o.kinds.forEach(function (x) { var op = document.createElement("option"); op.textContent = x; k.appendChild(op); });
+      var ra = $("r-actions"); ra.textContent = "";
+      o.actions.forEach(function (a) { var b = document.createElement("button"); b.className = "btn sec"; b.textContent = a.title;
+        b.disabled = !o.sandbox; b.addEventListener("click", function () { recover(a.name, a.title); }); ra.appendChild(b); ra.appendChild(document.createTextNode(" ")); });
+      return api("api/checks/last");
+    }).then(function (l) {
+      if (!l) return; var res = l.last ? l.last.results : [];
+      rows("ov-checks", res, function (tr, r) { cell(tr, r.name); cell(tr, r.severity, r.severity); cell(tr, r.detail); });
+    }).catch(function (e) { flash(e.message, true); });
+  }
+  function runChecks() { api("api/checks/run", { method: "POST" }).then(function (r) {
+      flash("Tự kiểm tra xong: " + r.overall + (r.actions.length ? " • đã tự khôi phục " + r.actions.length + " mục" : "") + (r.new_proposals.length ? " • " + r.new_proposals.length + " đề xuất mới" : ""), r.overall === "CRITICAL");
+      overview(); }).catch(function (e) { flash(e.message, true); }); }
+  function recover(name, title) {
+    if (!window.confirm("Chạy hành động an toàn: " + title + "?")) return;
+    api("api/recover/" + encodeURIComponent(name), { method: "POST" }).then(function (r) { show("r-out", r); overview(); })
+      .catch(function (e) { flash(e.message, true); }); }
+  function assign() {
+    var sbt = $("g-sbt").value.trim(), t = $("g-token").value.trim();
+    if (!/^[0-9]{1,256}$/.test(sbt)) { flash("ID Số không hợp lệ", true); return; }
+    if (!t) { flash("Cần token tác nhân giao việc", true); return; }
+    var body = { kind: $("g-kind").value, seed: parseInt($("g-seed").value, 10) || 0 };
+    if ($("g-mission").value.trim()) body.mission_key = $("g-mission").value.trim();
+    if ($("g-branch").value) body.branch = $("g-branch").value;
+    api("../sbt/" + sbt + "/gw3/tasks", { method: "POST", headers: { Authorization: "Bearer " + t }, body: JSON.stringify(body) })
+      .then(function (r) { show("g-out", r); flash("Đã giao việc " + r.task_id + " (" + r.status + ")"); })
+      .catch(function (e) { flash(e.message, true); });
+  }
+  function tasks() {
+    var s = $("t-sbt").value.trim(), q = s ? "?owner_sbt=" + encodeURIComponent(s) : "";
+    api("api/tasks" + q).then(function (r) {
+      rows("t-rows", r.tasks, function (tr, t) { tr.className = "click"; cell(tr, t.task_id); cell(tr, t.kind); cell(tr, t.owner_sbt);
+        cell(tr, t.branch || "bất kỳ"); cell(tr, t.status); cell(tr, t.executor || ""); cell(tr, t.reviews);
+        tr.addEventListener("click", function () { api("api/tasks/" + encodeURIComponent(t.task_id)).then(function (d) { show("t-detail", d); }); }); });
+    }).catch(function (e) { flash(e.message, true); });
+  }
+  function incidents() { var s = $("i-status").value; api("api/incidents" + (s ? "?status=" + s : "")).then(function (r) {
+      rows("i-rows", r.incidents, function (tr, i) { cell(tr, i.check_name); cell(tr, i.severity, i.severity); cell(tr, i.status); cell(tr, i.occurrences); cell(tr, utc(i.last_seen)); cell(tr, i.detail); });
+    }).catch(function (e) { flash(e.message, true); }); }
+  function knowledge() { api("api/knowledge").then(function (r) {
+      rows("k-rows", r.knowledge, function (tr, k) { cell(tr, k.check_name); cell(tr, k.action); cell(tr, k.successes); cell(tr, k.failures);
+        cell(tr, k.success_rate == null ? "" : Math.round(k.success_rate * 100) + "%"); cell(tr, k.last_outcome); });
+    }).catch(function (e) { flash(e.message, true); }); }
+  function proposals() { api("api/proposals").then(function (r) {
+      rows("p-rows", r.proposals, function (tr, p) { tr.className = "click"; cell(tr, p.proposal_id); cell(tr, p.title + " — " + p.rationale); cell(tr, p.risk); cell(tr, p.status); cell(tr, p.hg_ref || "");
+        tr.addEventListener("click", function () { $("p-id").value = p.proposal_id; }); });
+    }).catch(function (e) { flash(e.message, true); }); }
+  function decide() {
+    var id = $("p-id").value.trim(), hg = $("p-hg").value.trim();
+    if (!id || !hg || !$("p-ref").value.trim()) { flash("Cần mã đề xuất, mã quyết định HG và X-HG-Token", true); return; }
+    api("api/proposals/" + encodeURIComponent(id) + "/decision", { method: "POST", headers: { "X-HG-Token": hg, Authorization: "" },
+      body: JSON.stringify({ decision: $("p-dec").value, hg_ref: $("p-ref").value.trim(), note: $("p-note").value }) })
+      .then(function (r) { show("p-out", r); $("p-hg").value = ""; proposals(); }).catch(function (e) { flash(e.message, true); });
+  }
+  function report(kind) { var s = $("rp-sbt").value.trim(); if (!/^[0-9]{1,256}$/.test(s)) { flash("ID Số không hợp lệ", true); return; }
+    api("../sbt/" + s + "/" + kind).then(function (r) { show("rp-out", r); }).catch(function (e) { flash(e.message, true); }); }
+
+  var timer = null;
+  $("auto").addEventListener("change", function () { if (timer) { clearInterval(timer); timer = null; } if (this.checked) timer = setInterval(overview, 15000); });
+  Array.prototype.forEach.call($("nav").querySelectorAll("button"), function (b) {
+    b.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("nav button, section"), function (x) { x.classList.remove("on"); });
+      b.classList.add("on"); $(b.getAttribute("data-s")).classList.add("on");
+      var s = b.getAttribute("data-s");
+      if (s === "theo-doi") tasks(); else if (s === "canh-bao") incidents(); else if (s === "tri-thuc") knowledge();
+      else if (s === "de-xuat") proposals(); else if (s === "tong-quan") overview();
+    });
+  });
+  $("btn-run").addEventListener("click", runChecks);
+  $("btn-assign").addEventListener("click", assign);
+  $("btn-tasks").addEventListener("click", tasks);
+  $("btn-inc").addEventListener("click", incidents);
+  $("btn-kn").addEventListener("click", knowledge);
+  $("btn-pr").addEventListener("click", proposals);
+  $("btn-dec").addEventListener("click", decide);
+  $("btn-rep").addEventListener("click", function () { report("report"); });
+  $("btn-hand").addEventListener("click", function () { report("handoff"); });
+  $("btn-save").addEventListener("click", function () { SS.setItem("cfp_ops_token", $("c-token").value.trim()); $("c-token").value = ""; flash("Đã lưu token cho tab này."); overview(); });
+  $("btn-forget").addEventListener("click", function () { SS.removeItem("cfp_ops_token"); flash("Đã xoá token khỏi tab."); });
+  overview();
+})();
+</script>
+</body>
+</html>

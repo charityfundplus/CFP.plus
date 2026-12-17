@@ -104,6 +104,7 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     gw = Gateway3(gw3_path, known_ids=lambda i: i in id_catalog and not id_catalog[i]["conflict_range"],
                   migrate=gw3_migrate,   # ADDENDUM 01: tài khoản vận hành quyền tối thiểu → gw3_migrate=False
                   han_muc=han_muc)       # hạn mức SBT/nhánh/Team (None = không giới hạn); báo qua /gw3/status
+    app.state.gw3 = gw                                      # cho lớp điều phối/tự giám sát (cfpq.ops), chỉ tham chiếu
 
     def auth(authorization: str = Header(default="")) -> None:
         if not token:
