@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS tasks(
   kind TEXT NOT NULL, owner_sbt TEXT NOT NULL, branch TEXT, payload TEXT NOT NULL,
   status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL,
   not_before REAL NOT NULL, lease_owner TEXT, lease_until REAL, executor TEXT, executor_sbt TEXT,
-  result TEXT, last_error TEXT, created REAL NOT NULL, updated REAL NOT NULL);
+  result TEXT, last_error TEXT, created REAL NOT NULL, updated REAL NOT NULL,
+  fence INTEGER NOT NULL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_per_content ON tasks(content_key) WHERE status IN ('QUEUED','LEASED');
 CREATE INDEX IF NOT EXISTS by_status_created ON tasks(status, created, task_id);
 CREATE TABLE IF NOT EXISTS workers(
@@ -55,6 +56,11 @@ class GatewayError(ModelError):
     pass
 
 
+class _StaleFence(Exception):
+    def __init__(self, current: int):
+        self.current = current
+
+
 class Gateway3:
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
@@ -70,6 +76,9 @@ class Gateway3:
         self.db.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(tasks)")}
+        if "fence" not in cols:      # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
+            self.db.execute("ALTER TABLE tasks ADD COLUMN fence INTEGER NOT NULL DEFAULT 0")
 
     # ---------- kiểm toán ----------
     def _audit(self, event: str, task_id: str | None, data: dict) -> None:
@@ -163,6 +172,7 @@ class Gateway3:
             w = self.db.execute("SELECT * FROM workers WHERE worker_id=?", (worker_id,)).fetchone()
             if not w:
                 raise GatewayError("Tác nhân chưa đăng ký")
+            self._reap_locked()          # P0 F2: tự thu hồi lease quá hạn ngay khi nhận việc, không chờ /gw3/reap
             now = self.clock()
             self.db.execute("UPDATE workers SET last_seen=? WHERE worker_id=?", (now, worker_id))
             held = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_owner=?",
@@ -184,44 +194,63 @@ class Gateway3:
             if not row:
                 self.db.execute("COMMIT")
                 return None
+            fence = row["fence"] + 1     # P0 F1: fencing token (như sqz/store.py), tăng mỗi lần giao
             self.db.execute("UPDATE tasks SET status='LEASED', lease_owner=?, lease_until=?, executor=?, "
-                            "executor_sbt=?, updated=? WHERE task_id=? AND status='QUEUED'",
-                            (worker_id, now + self.lease_s, worker_id, w["sbt_id"], now, row["task_id"]))
+                            "executor_sbt=?, updated=?, fence=? WHERE task_id=? AND status='QUEUED'",
+                            (worker_id, now + self.lease_s, worker_id, w["sbt_id"], now, fence, row["task_id"]))
             self._audit("TASK_LEASED", row["task_id"], {"worker_id": worker_id, "sbt_id": w["sbt_id"],
-                                                        "lease_until": now + self.lease_s})
+                                                        "lease_until": now + self.lease_s, "fence": fence})
             self.db.execute("COMMIT")
         except Exception:
             self.db.execute("ROLLBACK")
             raise
-        return {**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED"}
+        return {**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED", "fence": fence}
 
-    def _own_lease(self, task_id: str, worker_id: str) -> sqlite3.Row:
+    def _own_lease(self, task_id: str, worker_id: str, fence: int | None) -> sqlite3.Row:
         r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
         if not r:
             raise GatewayError("Không có việc")
         if r["status"] != "LEASED" or r["lease_owner"] != worker_id or r["lease_until"] < self.clock():
             raise GatewayError("Tác nhân không giữ lease hợp lệ (hết hạn hoặc không phải chủ)")
+        if fence is None or isinstance(fence, bool) or fence != r["fence"]:
+            raise _StaleFence(r["fence"])
         return r
 
-    def complete(self, task_id: str, worker_id: str, result: dict) -> None:
+    def _reject_stale(self, task_id: str, worker_id: str, fence, current: int) -> None:
+        """Ghi lại lần nộp bị từ chối (giao dịch riêng, sau ROLLBACK) để Evidence thấy được."""
+        self._tx()
+        self._audit("STALE_RESULT_REJECTED", task_id, {"worker_id": worker_id, "fence": fence, "current": current})
+        self.db.execute("COMMIT")
+        raise GatewayError(f"STALE_FENCE: fence {fence!r} không phải lần giao hiện tại — từ chối kết quả cũ")
+
+    def complete(self, task_id: str, worker_id: str, result: dict, fence: int | None = None) -> None:
+        """fence: số nhận từ claim(); bắt buộc. Kết quả của lần giao cũ (kể cả cùng worker_id) bị từ chối."""
         self._tx()
         try:
-            self._own_lease(task_id, worker_id)
+            self._own_lease(task_id, worker_id, fence)
             self.db.execute("UPDATE tasks SET status='REVIEW_REQUIRED', result=?, lease_owner=NULL, lease_until=NULL, "
                             "updated=? WHERE task_id=?", (canonical_json(result), self.clock(), task_id))
-            self._audit("TASK_RESULT", task_id, {"worker_id": worker_id, "result_sha256": sha256_of(result)})
+            self._audit("TASK_RESULT", task_id, {"worker_id": worker_id, "result_sha256": sha256_of(result),
+                                                 "fence": fence})
             self.db.execute("COMMIT")
+        except _StaleFence as e:
+            self.db.execute("ROLLBACK")
+            self._reject_stale(task_id, worker_id, fence, e.current)
         except Exception:
             self.db.execute("ROLLBACK")
             raise
 
-    def fail(self, task_id: str, worker_id: str, error: str, retryable: bool = True) -> str:
+    def fail(self, task_id: str, worker_id: str, error: str, retryable: bool = True, fence: int | None = None) -> str:
         self._tx()
         try:
-            r = self._own_lease(task_id, worker_id)
+            r = self._own_lease(task_id, worker_id, fence)
             st = self._retry_or_block(r, error[:500], retryable)
-            self._audit("TASK_FAILED", task_id, {"worker_id": worker_id, "error": error[:500], "next": st})
+            self._audit("TASK_FAILED", task_id, {"worker_id": worker_id, "error": error[:500], "next": st,
+                                                 "fence": fence})
             self.db.execute("COMMIT")
+        except _StaleFence as e:
+            self.db.execute("ROLLBACK")
+            self._reject_stale(task_id, worker_id, fence, e.current)
         except Exception:
             self.db.execute("ROLLBACK")
             raise
@@ -244,20 +273,26 @@ class Gateway3:
                             (attempts, error + " | OVERLAP khi xếp lại", self.clock(), r["task_id"]))
         return st
 
+    def _reap_locked(self) -> int:
+        rows = self.db.execute("SELECT * FROM tasks WHERE status='LEASED' AND lease_until<?",
+                               (self.clock(),)).fetchall()
+        for r in rows:
+            st = self._retry_or_block(r, f"LEASE_EXPIRED ({r['lease_owner']})", True)
+            self._audit("LEASE_EXPIRED", r["task_id"], {"worker_id": r["lease_owner"], "next": st,
+                                                        "fence": r["fence"]})
+        return len(rows)
+
     def reap_expired(self) -> int:
-        """Tự phục hồi: lease quá hạn (tác nhân treo/mất kết nối) → xếp lại hoặc BLOCKED."""
+        """Tự phục hồi: lease quá hạn (tác nhân treo/mất kết nối) → xếp lại hoặc BLOCKED.
+        claim() cũng tự gọi bước này; /gw3/reap giữ lại cho giám sát."""
         self._tx()
         try:
-            rows = self.db.execute("SELECT * FROM tasks WHERE status='LEASED' AND lease_until<?",
-                                   (self.clock(),)).fetchall()
-            for r in rows:
-                st = self._retry_or_block(r, f"LEASE_EXPIRED ({r['lease_owner']})", True)
-                self._audit("LEASE_EXPIRED", r["task_id"], {"worker_id": r["lease_owner"], "next": st})
+            n = self._reap_locked()
             self.db.execute("COMMIT")
         except Exception:
             self.db.execute("ROLLBACK")
             raise
-        return len(rows)
+        return n
 
     # ---------- kiểm duyệt độc lập ----------
     def review(self, task_id: str, reviewer_worker: str, verdict: str, note: str = "") -> str:

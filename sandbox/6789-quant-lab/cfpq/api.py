@@ -52,6 +52,7 @@ class Gw3TaskIn(BaseModel):
 
 class Gw3ResultIn(BaseModel):
     worker_id: str
+    fence: int = Field(ge=1)          # số nhận từ /claim; kết quả của lần giao cũ bị từ chối (P0 F1)
     result: dict[str, Any] | None = None
     error: str | None = Field(default=None, max_length=2000)
 
@@ -266,8 +267,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         _same(p, body.worker_id)
         _role_on_task(p, "executor", task_id)
         if body.error is not None:
-            return {"status": _g(gw.fail, task_id, body.worker_id, body.error)}
-        _g(gw.complete, task_id, body.worker_id, body.result or {})
+            return {"status": _g(gw.fail, task_id, body.worker_id, body.error, fence=body.fence)}
+        _g(gw.complete, task_id, body.worker_id, body.result or {}, fence=body.fence)
         return {"status": "REVIEW_REQUIRED"}
 
     @app.post("/gw3/tasks/{task_id}/review")

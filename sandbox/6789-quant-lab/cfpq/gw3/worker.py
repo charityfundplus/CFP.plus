@@ -34,12 +34,12 @@ def run_once(gw: Gateway3, worker_id: str, missions=None) -> dict | None:
         if not isinstance(seed, int):
             raise ModelError("payload.seed phải là số nguyên")
         res = fn(p.get("params") or {}, seed)
-        gw.complete(t["task_id"], worker_id, res)
+        gw.complete(t["task_id"], worker_id, res, fence=t["fence"])
         return {"task_id": t["task_id"], "status": "REVIEW_REQUIRED", "all_checks_pass": res["all_checks_pass"]}
     except ModelError as e:  # đầu vào sai → không thử lại
-        return {"task_id": t["task_id"], "status": gw.fail(t["task_id"], worker_id, str(e), retryable=False)}
+        return {"task_id": t["task_id"], "status": gw.fail(t["task_id"], worker_id, str(e), retryable=False, fence=t["fence"])}
     except Exception:  # lỗi bất ngờ → thử lại có lùi
-        return {"task_id": t["task_id"], "status": gw.fail(t["task_id"], worker_id, traceback.format_exc(limit=3))}
+        return {"task_id": t["task_id"], "status": gw.fail(t["task_id"], worker_id, traceback.format_exc(limit=3), fence=t["fence"])}
 
 
 def drain(gw: Gateway3, worker_ids: list[str], max_rounds: int = 1_000_000) -> int:
