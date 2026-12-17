@@ -43,3 +43,8 @@ Quyền `execute_approved` cấp theo vai trò (`executor`/`reviewer`), đúng m
 thu hồi `POST /auth/hg-grants/{grant_id}/revoke`. Gói bàn giao chỉ đọc: `GET /sbt/{ID}/handoff`.
 Xuất Website và Link Mẫu tĩnh cho mọi ID có sẵn: `python scripts\export_link_mau_sandbox.py <thư mục mới>` (không cần Google Cloud).
 Dựng mẫu 368 cục bộ: `python scripts\build_sbt_368_sandbox.py <thư mục mới>` (đặt `PYTHONPATH=.`).
+
+## P4 • Công cụ điều phối và tự giám sát 505 (NOT VERIFIED trên Windows)
+
+Bảng điều phối trực quan `/ops/` và bộ giám sát tiến trình `scripts\cfp_supervisor.py`, không cần n8n hay dịch vụ bên ngoài.
+Tự khôi phục chỉ khi `CFPQ_SANDBOX=1`; thay đổi quan trọng chỉ thành đề xuất chờ Human Governance. Hướng dẫn: `..\ORCHESTRATOR_505.md`.
