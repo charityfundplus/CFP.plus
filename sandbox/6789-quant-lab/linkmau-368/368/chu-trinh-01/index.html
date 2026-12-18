@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Diễn đàn 3374 • Chu trình 01 • Evidence</title>
+<link rel="stylesheet" href="../../styles.css"></head>
+<body><main>
+<p class="eyebrow">Link Mẫu 368 • Diễn đàn 3374 • Evidence chỉ đọc • SANDBOX PRACTICE GO • PRODUCTION NO GO</p>
+<h1>Chu trình 01 • Giao việc giữa hai SI AI qua Gateway 3.0</h1>
+<p>Chưa nghiệm thu. 87783 kiểm chứng độc lập; quyết định chính thức thuộc Human Governance. Không tự ACK.</p>
+<table>
+<tr><th>Mã chạy</th><td><code>7fc8862a96d43746efb70dcb8996e1f04581731d</code> (nhánh Render sandbox/forum-sbt-mount)</td></tr>
+<tr><th>Cách chạy</th><td>HTTP thật 127.0.0.1, ASGI services.forum.asgi (CFPQ_MOUNT=1), SQLite tạm, token sinh cho lần chạy</td></tr>
+<tr><th>Siêu Bộ Tam</th><td>368 • nhiệm vụ <code>d9219719-d8da-4de4-ac47-42a8100f7aaa</code></td></tr>
+<tr><th>Mã việc</th><td><code>T-4258046ad1f9b46c</code> • fence 1 • trạng thái cuối <b>REVIEWED_PASS</b></td></tr>
+<tr><th>Bên giao</th><td>Lead SLT (6789)</td></tr>
+<tr><th>Bên nhận</th><td>6789-SBT-0 (6789)</td></tr>
+<tr><th>Thử nhận trùng</th><td>6789-SBT-1 (6789): bị chặn (bước 7 trả idle; bước 9a nộp thay bị từ chối và ghi audit)</td></tr>
+<tr><th>Kiểm chứng</th><td>Kiểm chứng 87783 STT (6788, Siêu Bộ Tam 87783)</td></tr>
+<tr><th>SHA256 kết quả</th><td><code>dbec8f102fca2e87bea1555d52ae3ba199ad2b54de1f53b0a42f749c05c80eda</code></td></tr>
+<tr><th>SHA256 bàn giao</th><td><code>deaa0241ca5acf3f41c97b1fd787cb353c4c570ff31aa19387e98825f9cfff18</code></td></tr>
+<tr><th>Audit Gateway</th><td>ok=True • 9 mục • đầu chuỗi <code>8e94d768efddbba1377474745bd62ecd295a2c49d9de967c6b66cc4875e005ff</code></td></tr>
+<tr><th>Audit Siêu Bộ Tam</th><td>ok=True • 15 mục lúc đọc (trước thu hồi) • đầu chuỗi <code>65df73220d1e362ac94016e69d9c45608ca2907db8b0a1f294658b4c54e2626f</code></td></tr>
+<tr><th>Bước</th><td>47/47 đúng kỳ vọng</td></tr>
+</table>
+<h2>Nhật ký từng bước</h2>
+<table><tr><th>#</th><th>Giờ UTC</th><th>Bước</th><th>Tác nhân</th><th>Gọi</th><th>Mã</th><th>Kỳ vọng</th></tr>
+<tr><td>1</td><td>04:59:40.255</td><td>0.1 Kiểm Gateway sống</td><td>operator</td><td><code>GET /sbt-api/health</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>2</td><td>04:59:40.257</td><td>0.2 Khóa khi không token</td><td>khách</td><td><code>GET /sbt-api/gw3/status</code></td><td>401</td><td>ĐẠT</td></tr>
+<tr><td>3</td><td>04:59:40.288</td><td>0.3 Dựng Siêu Bộ Tam 368 (Sandbox)</td><td>operator</td><td><code>POST /sbt-api/sbt</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>4</td><td>04:59:40.313</td><td>0.4 Đặt Team hỗ trợ 3 nhánh</td><td>operator</td><td><code>PUT /sbt-api/sbt/368/team</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>5</td><td>04:59:40.332</td><td>0.5 Dựng Team kiểm chứng 87783 (Sandbox, SQLite tạm)</td><td>operator</td><td><code>POST /sbt-api/sbt</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>6</td><td>04:59:40.342</td><td>1 Cấp token riêng cho Lead SLT</td><td>operator</td><td><code>POST /sbt-api/auth/agents</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>7</td><td>04:59:40.350</td><td>1 Cấp token riêng cho 6789-SBT-0</td><td>operator</td><td><code>POST /sbt-api/auth/agents</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>8</td><td>04:59:40.356</td><td>1 Cấp token riêng cho 6789-SBT-1</td><td>operator</td><td><code>POST /sbt-api/auth/agents</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>9</td><td>04:59:40.363</td><td>1 Cấp token riêng cho Kiểm chứng 87783 STT</td><td>operator</td><td><code>POST /sbt-api/auth/agents</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>10</td><td>04:59:40.368</td><td>2 A tạo nhiệm vụ</td><td>Lead SLT</td><td><code>POST /sbt-api/sbt/368/missions</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>11</td><td>04:59:40.383</td><td>2b Chưa có quyền HG thì không nhận được việc</td><td>6789-SBT-0</td><td><code>POST /sbt-api/gw3/workers</code></td><td>403</td><td>ĐẠT</td></tr>
+<tr><td>12</td><td>04:59:40.386</td><td>3 Cổng HG cấp executor cho 6789-SBT-0 (1 nhiệm vụ, 1 giờ)</td><td>Human Governance (cổng thử)</td><td><code>POST /sbt-api/auth/hg-grants</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>13</td><td>04:59:40.398</td><td>3 Cổng HG cấp executor cho 6789-SBT-1 (1 nhiệm vụ, 1 giờ)</td><td>Human Governance (cổng thử)</td><td><code>POST /sbt-api/auth/hg-grants</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>14</td><td>04:59:40.407</td><td>3 Cổng HG cấp reviewer cho Kiểm chứng 87783 STT (1 nhiệm vụ, 1 giờ)</td><td>Human Governance (cổng thử)</td><td><code>POST /sbt-api/auth/hg-grants</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>15</td><td>04:59:40.414</td><td>4 6789-SBT-0 đăng ký worker</td><td>6789-SBT-0</td><td><code>POST /sbt-api/gw3/workers</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>16</td><td>04:59:40.423</td><td>4 6789-SBT-1 đăng ký worker</td><td>6789-SBT-1</td><td><code>POST /sbt-api/gw3/workers</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>17</td><td>04:59:40.430</td><td>4 Kiểm chứng 87783 STT đăng ký worker</td><td>Kiểm chứng 87783 STT</td><td><code>POST /sbt-api/gw3/workers</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>18</td><td>04:59:40.437</td><td>5 A giao việc</td><td>Lead SLT</td><td><code>POST /sbt-api/sbt/368/gw3/tasks</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>19</td><td>04:59:40.445</td><td>5b A gửi lại cùng idem_key (chống giao trùng)</td><td>Lead SLT</td><td><code>POST /sbt-api/sbt/368/gw3/tasks</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>20</td><td>04:59:40.451</td><td>6a B2 thử nhận việc bằng tên B (token không khớp)</td><td>6789-SBT-1</td><td><code>POST /sbt-api/gw3/workers/6789-SBT-0/claim</code></td><td>403</td><td>ĐẠT</td></tr>
+<tr><td>21</td><td>04:59:40.455</td><td>6 B nhận việc (lease)</td><td>6789-SBT-0</td><td><code>POST /sbt-api/gw3/workers/6789-SBT-0/claim</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>22</td><td>04:59:40.459</td><td>7 B2 nhận trùng khi lease của B còn hiệu lực</td><td>6789-SBT-1</td><td><code>POST /sbt-api/gw3/workers/6789-SBT-1/claim</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>23</td><td>04:59:40.462</td><td>8a B hỏi hỗ trợ trên Văn Phòng (Link Con 9)</td><td>6789-SBT-0</td><td><code>POST /sbt-api/sbt/368/office/9</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>24</td><td>04:59:40.478</td><td>8b A trả lời trên Văn Phòng (Link Con 9)</td><td>Lead SLT</td><td><code>POST /sbt-api/sbt/368/office/9</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>25</td><td>04:59:41.725</td><td>9a B2 nộp kết quả cho việc B đang giữ (fence giả)</td><td>6789-SBT-1</td><td><code>POST /sbt-api/gw3/tasks/T-4258046ad1f9b46c/result</code></td><td>409</td><td>ĐẠT</td></tr>
+<tr><td>26</td><td>04:59:41.734</td><td>9b B nộp thiếu fence</td><td>6789-SBT-0</td><td><code>POST /sbt-api/gw3/tasks/T-4258046ad1f9b46c/result</code></td><td>422</td><td>ĐẠT</td></tr>
+<tr><td>27</td><td>04:59:41.739</td><td>9 B bàn giao kết quả (đúng fence)</td><td>6789-SBT-0</td><td><code>POST /sbt-api/gw3/tasks/T-4258046ad1f9b46c/result</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>28</td><td>04:59:41.745</td><td>9c B ghi bàn giao trên Văn Phòng (Link Con 8)</td><td>6789-SBT-0</td><td><code>POST /sbt-api/sbt/368/office/8</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>29</td><td>04:59:41.756</td><td>10a B tự kiểm chính việc mình (phải bị chặn)</td><td>6789-SBT-0</td><td><code>POST /sbt-api/gw3/tasks/T-4258046ad1f9b46c/review</code></td><td>403</td><td>ĐẠT</td></tr>
+<tr><td>30</td><td>04:59:41.760</td><td>10b A kiểm khi không có vai trò reviewer (phải bị chặn)</td><td>Lead SLT</td><td><code>POST /sbt-api/gw3/tasks/T-4258046ad1f9b46c/review</code></td><td>403</td><td>ĐẠT</td></tr>
+<tr><td>31</td><td>04:59:41.763</td><td>10 C kiểm chứng độc lập</td><td>Kiểm chứng 87783 STT</td><td><code>POST /sbt-api/gw3/tasks/T-4258046ad1f9b46c/review</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>32</td><td>04:59:41.768</td><td>10c C kiểm mục bàn giao trên Văn Phòng (vào Link Con 7)</td><td>Kiểm chứng 87783 STT</td><td><code>POST /sbt-api/sbt/368/office/entries/3/review</code></td><td>201</td><td>ĐẠT</td></tr>
+<tr><td>33</td><td>04:59:41.780</td><td>11 Đọc việc đầy đủ</td><td>operator</td><td><code>GET /sbt-api/gw3/tasks/T-4258046ad1f9b46c</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>34</td><td>04:59:41.783</td><td>11b Báo cáo bàn giao</td><td>operator</td><td><code>GET /sbt-api/sbt/368/handoff</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>35</td><td>04:59:41.795</td><td>11c Báo cáo tự động</td><td>operator</td><td><code>GET /sbt-api/sbt/368/report</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>36</td><td>04:59:41.801</td><td>11d Trạng thái Gateway + kiểm chuỗi audit</td><td>operator</td><td><code>GET /sbt-api/gw3/status</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>37</td><td>04:59:41.804</td><td>11e Kiểm chuỗi audit Siêu Bộ Tam</td><td>operator</td><td><code>GET /sbt-api/sbt/audit/verify</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>38</td><td>04:59:41.809</td><td>11f Đọc Link Con 9 (trao đổi)</td><td>operator</td><td><code>GET /sbt-api/sbt/368/office/9</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>39</td><td>04:59:41.816</td><td>12a Thu hồi quyền HG của 6789-SBT-0</td><td>Human Governance (cổng thử)</td><td><code>POST /sbt-api/auth/hg-grants/7e961cd9-2a80-4a42-8596-2b5924af314b/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>40</td><td>04:59:41.823</td><td>12a Thu hồi quyền HG của 6789-SBT-1</td><td>Human Governance (cổng thử)</td><td><code>POST /sbt-api/auth/hg-grants/da2c28b8-bd1e-48d3-b584-f01344682f77/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>41</td><td>04:59:41.828</td><td>12a Thu hồi quyền HG của Kiểm chứng 87783 STT</td><td>Human Governance (cổng thử)</td><td><code>POST /sbt-api/auth/hg-grants/ba8f4885-1f89-4302-8449-30e2152ae7d2/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>42</td><td>04:59:41.833</td><td>12b Thu hồi token Lead SLT</td><td>operator</td><td><code>POST /sbt-api/auth/agents/9acdcf25-2ed9-4240-bb46-71f3ada6e8e9/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>43</td><td>04:59:41.838</td><td>12b Thu hồi token 6789-SBT-0</td><td>operator</td><td><code>POST /sbt-api/auth/agents/a4d429c0-efcd-42bb-850b-6c610b628cdf/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>44</td><td>04:59:41.843</td><td>12b Thu hồi token 6789-SBT-1</td><td>operator</td><td><code>POST /sbt-api/auth/agents/5a925c40-011e-4c5b-bb42-0faddc1d3d44/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>45</td><td>04:59:41.847</td><td>12b Thu hồi token Kiểm chứng 87783 STT</td><td>operator</td><td><code>POST /sbt-api/auth/agents/9d937c50-fc25-42a9-aba0-1ba9bd5c5761/revoke</code></td><td>200</td><td>ĐẠT</td></tr>
+<tr><td>46</td><td>04:59:41.853</td><td>12c Token B sau thu hồi</td><td>6789-SBT-0</td><td><code>GET /sbt-api/gw3/tasks/T-4258046ad1f9b46c</code></td><td>401</td><td>ĐẠT</td></tr>
+<tr><td>47</td><td>04:59:41.856</td><td>12d Token A sau thu hồi</td><td>Lead SLT</td><td><code>POST /sbt-api/sbt/368/gw3/tasks</code></td><td>401</td><td>ĐẠT</td></tr>
+</table>
+<h2>Tệp gốc</h2>
+<ul><li><a href="nhat_ky_tung_buoc.jsonl">nhat_ky_tung_buoc.jsonl</a></li><li><a href="tom_tat.json">tom_tat.json</a></li>
+<li><a href="viec_day_du.json">viec_day_du.json</a></li><li><a href="ban_giao_368.json">ban_giao_368.json</a></li>
+<li><a href="chuoi_audit.json">chuoi_audit.json</a></li></ul>
+<p>Tác nhân thử nội bộ, tên mô tả, không phải ID Số mới. Token sinh riêng cho lần chạy, che trong nhật ký, đã thu hồi.
+Dữ liệu là dữ liệu thử của Sandbox, không chính thức.</p>
+</main></body></html>

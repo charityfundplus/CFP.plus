@@ -1,0 +1,313 @@
+{
+  "gw3.db:audit": [
+    {
+      "seq": 1,
+      "ts": 1797569980.4222794,
+      "event": "WORKER_REGISTERED",
+      "task_id": null,
+      "data": "{\"branch\":\"6789\",\"capabilities\":[\"selftest\"],\"sbt_id\":\"368\",\"worker_id\":\"6789-SBT-0\"}",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "fd5ced16dc12edd34a549cd6a3ee3bca4a59f1713ffd5ffcf47f0dc251ca9346"
+    },
+    {
+      "seq": 2,
+      "ts": 1797569980.4290373,
+      "event": "WORKER_REGISTERED",
+      "task_id": null,
+      "data": "{\"branch\":\"6789\",\"capabilities\":[\"selftest\"],\"sbt_id\":\"368\",\"worker_id\":\"6789-SBT-1\"}",
+      "prev_hash": "fd5ced16dc12edd34a549cd6a3ee3bca4a59f1713ffd5ffcf47f0dc251ca9346",
+      "hash": "d1cc5c027763a12a7ac9d1ff96947d3a448d150d4ba2c30ac7dcc516d81ab984"
+    },
+    {
+      "seq": 3,
+      "ts": 1797569980.4353776,
+      "event": "WORKER_REGISTERED",
+      "task_id": null,
+      "data": "{\"branch\":\"6788\",\"capabilities\":[\"selftest\"],\"sbt_id\":\"87783\",\"worker_id\":\"Kiểm chứng 87783 STT\"}",
+      "prev_hash": "d1cc5c027763a12a7ac9d1ff96947d3a448d150d4ba2c30ac7dcc516d81ab984",
+      "hash": "a7c640781f84e2e9c360f643d3e51d38a60c812495259b0c9e360d7348319062"
+    },
+    {
+      "seq": 4,
+      "ts": 1797569980.444048,
+      "event": "TASK_SUBMITTED",
+      "task_id": "T-4258046ad1f9b46c",
+      "data": "{\"branch\":null,\"content_key\":\"6a554ffdcc08e06def73e4068babb7ee9890d43c0ab00e9836f0dcb2e73bd2c4\",\"kind\":\"selftest\",\"owner_sbt\":\"368\"}",
+      "prev_hash": "a7c640781f84e2e9c360f643d3e51d38a60c812495259b0c9e360d7348319062",
+      "hash": "66decff0a06c7d3effcab395c525f49a8ad82ecc36982885f73971243ba405a0"
+    },
+    {
+      "seq": 5,
+      "ts": 1797569980.4577293,
+      "event": "TASK_LEASED",
+      "task_id": "T-4258046ad1f9b46c",
+      "data": "{\"fence\":1,\"lease_until\":1797570280.4575412,\"sbt_id\":\"368\",\"worker_id\":\"6789-SBT-0\"}",
+      "prev_hash": "66decff0a06c7d3effcab395c525f49a8ad82ecc36982885f73971243ba405a0",
+      "hash": "28e7659acf82f6b8b6f9b23a7e0038ad98e8b467350f40b0d832ccc620f35b11"
+    },
+    {
+      "seq": 6,
+      "ts": 1797569981.7331975,
+      "event": "RESULT_REJECTED",
+      "task_id": "T-4258046ad1f9b46c",
+      "data": "{\"fence\":1,\"reason\":\"NOT_LEASE_OWNER\",\"worker_id\":\"6789-SBT-1\"}",
+      "prev_hash": "28e7659acf82f6b8b6f9b23a7e0038ad98e8b467350f40b0d832ccc620f35b11",
+      "hash": "af9eb6a83f9de275f8f5aacdd1dd134efb3911d31e52bcb48889eb5540fe2229"
+    },
+    {
+      "seq": 7,
+      "ts": 1797569981.738416,
+      "event": "RESULT_REJECTED",
+      "task_id": "T-4258046ad1f9b46c",
+      "data": "{\"fence\":null,\"reason\":\"MISSING_FENCE\",\"worker_id\":\"6789-SBT-0\"}",
+      "prev_hash": "af9eb6a83f9de275f8f5aacdd1dd134efb3911d31e52bcb48889eb5540fe2229",
+      "hash": "9cc1fb8343a42e6ca2726d05120508638fde5a9c7c2494cca5f09b67fd80c413"
+    },
+    {
+      "seq": 8,
+      "ts": 1797569981.7436793,
+      "event": "TASK_RESULT",
+      "task_id": "T-4258046ad1f9b46c",
+      "data": "{\"fence\":1,\"result_sha256\":\"dbec8f102fca2e87bea1555d52ae3ba199ad2b54de1f53b0a42f749c05c80eda\",\"worker_id\":\"6789-SBT-0\"}",
+      "prev_hash": "9cc1fb8343a42e6ca2726d05120508638fde5a9c7c2494cca5f09b67fd80c413",
+      "hash": "19ba9926798339a94644661f7d10e22d4759cd45b1d2b3495717f35352e073ea"
+    },
+    {
+      "seq": 9,
+      "ts": 1797569981.7667463,
+      "event": "TASK_REVIEWED",
+      "task_id": "T-4258046ad1f9b46c",
+      "data": "{\"reviewer\":\"Kiểm chứng 87783 STT\",\"reviewer_sbt\":\"87783\",\"status\":\"REVIEWED_PASS\",\"verdict\":\"PASS\"}",
+      "prev_hash": "19ba9926798339a94644661f7d10e22d4759cd45b1d2b3495717f35352e073ea",
+      "hash": "8e94d768efddbba1377474745bd62ecd295a2c49d9de967c6b66cc4875e005ff"
+    }
+  ],
+  "sbt.db:sbt_audit": [
+    {
+      "seq": 1,
+      "ts": 1797569980.300834,
+      "event": "SBT_CREATED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"chapter\":null,\"leads\":{\"6776\":\"Lead SPM\",\"6788\":\"Lead STT\",\"6789\":\"Lead SLT\"},\"link_mau\":\"https://cfp.plus/368\"}",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "802dcd1c7d13562055b490e5a78ce87b4511cb44c25d3f67ea9a8ef8fe9d141e"
+    },
+    {
+      "seq": 2,
+      "ts": 1797569980.3272114,
+      "event": "TEAM_SET",
+      "ref": "368",
+      "actor_branch": "6788",
+      "data": "{\"support\":{\"6776\":[\"6776-SBT-0\",\"6776-SBT-1\"],\"6788\":[\"6788-SBT-0\",\"6788-SBT-1\"],\"6789\":[\"6789-SBT-0\",\"6789-SBT-1\"]},\"version\":1}",
+      "prev_hash": "802dcd1c7d13562055b490e5a78ce87b4511cb44c25d3f67ea9a8ef8fe9d141e",
+      "hash": "093d1fe7dff3335aeda85fd292cc35e2367bb2dd49512841b18f8bc423158145"
+    },
+    {
+      "seq": 3,
+      "ts": 1797569980.3380487,
+      "event": "SBT_CREATED",
+      "ref": "87783",
+      "actor_branch": "6789",
+      "data": "{\"chapter\":null,\"leads\":{\"6776\":\"Kiểm chứng 87783 SPM\",\"6788\":\"Kiểm chứng 87783 STT\",\"6789\":\"Kiểm chứng 87783 SLT\"},\"link_mau\":\"https://cfp.plus/87783\"}",
+      "prev_hash": "093d1fe7dff3335aeda85fd292cc35e2367bb2dd49512841b18f8bc423158145",
+      "hash": "6b627281b0f17d6cf9dd94c4a2c0b70414dce1229e6430e7788a26799248adb9"
+    },
+    {
+      "seq": 4,
+      "ts": 1797569980.3478806,
+      "event": "AGENT_TOKEN_ISSUED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"agent\":\"Lead SLT\",\"credential_id\":\"9acdcf25-2ed9-4240-bb46-71f3ada6e8e9\",\"scopes\":[\"propose\",\"read\"],\"ttl_s\":3600.0}",
+      "prev_hash": "6b627281b0f17d6cf9dd94c4a2c0b70414dce1229e6430e7788a26799248adb9",
+      "hash": "026f3864efc2c76bd72289a0d205b80e65931b5e2bad7c476051eb99c5bf9ad0"
+    },
+    {
+      "seq": 5,
+      "ts": 1797569980.3546202,
+      "event": "AGENT_TOKEN_ISSUED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"agent\":\"6789-SBT-0\",\"credential_id\":\"a4d429c0-efcd-42bb-850b-6c610b628cdf\",\"scopes\":[\"propose\",\"read\"],\"ttl_s\":3600.0}",
+      "prev_hash": "026f3864efc2c76bd72289a0d205b80e65931b5e2bad7c476051eb99c5bf9ad0",
+      "hash": "6cfb0d440d4114977e9740d6d0b4dbfb82964a8cd4afd86974c385ee0defbb88"
+    },
+    {
+      "seq": 6,
+      "ts": 1797569980.3605917,
+      "event": "AGENT_TOKEN_ISSUED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"agent\":\"6789-SBT-1\",\"credential_id\":\"5a925c40-011e-4c5b-bb42-0faddc1d3d44\",\"scopes\":[\"propose\",\"read\"],\"ttl_s\":3600.0}",
+      "prev_hash": "6cfb0d440d4114977e9740d6d0b4dbfb82964a8cd4afd86974c385ee0defbb88",
+      "hash": "dcb6dbd18b7b3b6177734a64ed456103d6b2e61e9930631764d43474b462e7bc"
+    },
+    {
+      "seq": 7,
+      "ts": 1797569980.3664186,
+      "event": "AGENT_TOKEN_ISSUED",
+      "ref": "87783",
+      "actor_branch": "6788",
+      "data": "{\"agent\":\"Kiểm chứng 87783 STT\",\"credential_id\":\"9d937c50-fc25-42a9-aba0-1ba9bd5c5761\",\"scopes\":[\"propose\",\"read\"],\"ttl_s\":3600.0}",
+      "prev_hash": "dcb6dbd18b7b3b6177734a64ed456103d6b2e61e9930631764d43474b462e7bc",
+      "hash": "7f2339410b7fb2177ffa7c6dfea8b5061b7d4c957d3462a08d2f5b29368b0240"
+    },
+    {
+      "seq": 8,
+      "ts": 1797569980.3782523,
+      "event": "MISSION_CLONED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"cloned_from\":\"\",\"mission_key\":\"d9219719-d8da-4de4-ac47-42a8100f7aaa\",\"title\":\"Diễn đàn 3374 • Chu trình 01 • giao nhận thử\"}",
+      "prev_hash": "7f2339410b7fb2177ffa7c6dfea8b5061b7d4c957d3462a08d2f5b29368b0240",
+      "hash": "f14d87bde87ef23d2559f6f0232ee129264fd7e9b44a2610c15a05460eb61780"
+    },
+    {
+      "seq": 9,
+      "ts": 1797569980.3946998,
+      "event": "HG_SCOPE_GRANTED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"credential_id\":\"a4d429c0-efcd-42bb-850b-6c610b628cdf\",\"expires\":1797573580.353796,\"hg_ref\":\"HG-505-20261218T0455Z-3374-chu-trinh-01\",\"mission_key\":\"d9219719-d8da-4de4-ac47-42a8100f7aaa\",\"role\":\"executor\",\"scope\":\"execute_approved\"}",
+      "prev_hash": "f14d87bde87ef23d2559f6f0232ee129264fd7e9b44a2610c15a05460eb61780",
+      "hash": "0351b60b13c738218cd6a1842153f9b200343c834ed10c04698009c515a1f6b6"
+    },
+    {
+      "seq": 10,
+      "ts": 1797569980.4030712,
+      "event": "HG_SCOPE_GRANTED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"credential_id\":\"5a925c40-011e-4c5b-bb42-0faddc1d3d44\",\"expires\":1797573580.3597875,\"hg_ref\":\"HG-505-20261218T0455Z-3374-chu-trinh-01\",\"mission_key\":\"d9219719-d8da-4de4-ac47-42a8100f7aaa\",\"role\":\"executor\",\"scope\":\"execute_approved\"}",
+      "prev_hash": "0351b60b13c738218cd6a1842153f9b200343c834ed10c04698009c515a1f6b6",
+      "hash": "85e7fd26d62a2794eeab9b11c9cf360d2aff728214110bfa94e343f956942ce9"
+    },
+    {
+      "seq": 11,
+      "ts": 1797569980.411283,
+      "event": "HG_SCOPE_GRANTED",
+      "ref": "87783",
+      "actor_branch": "6788",
+      "data": "{\"credential_id\":\"9d937c50-fc25-42a9-aba0-1ba9bd5c5761\",\"expires\":1797573580.365639,\"hg_ref\":\"HG-505-20261218T0455Z-3374-chu-trinh-01\",\"mission_key\":\"d9219719-d8da-4de4-ac47-42a8100f7aaa\",\"role\":\"reviewer\",\"scope\":\"execute_approved\"}",
+      "prev_hash": "85e7fd26d62a2794eeab9b11c9cf360d2aff728214110bfa94e343f956942ce9",
+      "hash": "d07db8aea8db3ffa6a3cf2452f1911063c18dd8c3fa07a099ee097f7fa4d83c4"
+    },
+    {
+      "seq": 12,
+      "ts": 1797569980.4739196,
+      "event": "OFFICE_ENTRY_ADDED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"author\":\"6789-SBT-0\",\"content_sha256\":\"7f57dfe542a1fad1dab21b0b532025b2cab85e90a9b4fd1dbd5991f01b79a2f5\",\"pk\":1,\"slot\":9,\"supersedes\":null}",
+      "prev_hash": "d07db8aea8db3ffa6a3cf2452f1911063c18dd8c3fa07a099ee097f7fa4d83c4",
+      "hash": "ad914be4d7f56e9bed840034346701ea116ccdbb2427469f203f55cb904e16f0"
+    },
+    {
+      "seq": 13,
+      "ts": 1797569980.485357,
+      "event": "OFFICE_ENTRY_ADDED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"author\":\"Lead SLT\",\"content_sha256\":\"91bbdf01058b864ea6fd3e1f42fc04cdd64d9ae1f1501071205e9800d89ced1b\",\"pk\":2,\"slot\":9,\"supersedes\":null}",
+      "prev_hash": "ad914be4d7f56e9bed840034346701ea116ccdbb2427469f203f55cb904e16f0",
+      "hash": "8d04a48750ae7c976249cb31b0b4de0a1031f533228c7a1fbd331f946f2ff2ff"
+    },
+    {
+      "seq": 14,
+      "ts": 1797569981.7535024,
+      "event": "OFFICE_ENTRY_ADDED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"author\":\"6789-SBT-0\",\"content_sha256\":\"3ab7e64214b0427ba02e0a560c13c9ed5fdcc4811c7aa16056b9dd42ece8d7c8\",\"pk\":3,\"slot\":8,\"supersedes\":null}",
+      "prev_hash": "8d04a48750ae7c976249cb31b0b4de0a1031f533228c7a1fbd331f946f2ff2ff",
+      "hash": "394338184436ee45eabc988c3afbb876e59604e85095e3db0038ed97b9137d94"
+    },
+    {
+      "seq": 15,
+      "ts": 1797569981.7777634,
+      "event": "OFFICE_ENTRY_REVIEWED",
+      "ref": "368",
+      "actor_branch": "6788",
+      "data": "{\"pk\":4,\"review_of\":3,\"reviewed_sha256\":\"3ab7e64214b0427ba02e0a560c13c9ed5fdcc4811c7aa16056b9dd42ece8d7c8\",\"reviewer\":\"Kiểm chứng 87783 STT\",\"reviewer_sbt\":\"87783\",\"verdict\":\"PASS\"}",
+      "prev_hash": "394338184436ee45eabc988c3afbb876e59604e85095e3db0038ed97b9137d94",
+      "hash": "65df73220d1e362ac94016e69d9c45608ca2907db8b0a1f294658b4c54e2626f"
+    },
+    {
+      "seq": 16,
+      "ts": 1797569981.820151,
+      "event": "HG_GRANT_REVOKED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"grant_id\":\"7e961cd9-2a80-4a42-8596-2b5924af314b\"}",
+      "prev_hash": "65df73220d1e362ac94016e69d9c45608ca2907db8b0a1f294658b4c54e2626f",
+      "hash": "9d3bde58b3c55f328ef845737cebe43876de0b407cc951019204f671b15bd294"
+    },
+    {
+      "seq": 17,
+      "ts": 1797569981.8260727,
+      "event": "HG_GRANT_REVOKED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"grant_id\":\"da2c28b8-bd1e-48d3-b584-f01344682f77\"}",
+      "prev_hash": "9d3bde58b3c55f328ef845737cebe43876de0b407cc951019204f671b15bd294",
+      "hash": "b533ae064753f15541257fcbaf987debcd26c05cbed6ebad4ead9a89b58617fd"
+    },
+    {
+      "seq": 18,
+      "ts": 1797569981.8309164,
+      "event": "HG_GRANT_REVOKED",
+      "ref": "87783",
+      "actor_branch": "6788",
+      "data": "{\"grant_id\":\"ba8f4885-1f89-4302-8449-30e2152ae7d2\"}",
+      "prev_hash": "b533ae064753f15541257fcbaf987debcd26c05cbed6ebad4ead9a89b58617fd",
+      "hash": "e54efb16ad1b48bd9ab6e696865173681a90980110544c3bb39179dad37d4174"
+    },
+    {
+      "seq": 19,
+      "ts": 1797569981.8366616,
+      "event": "AGENT_TOKEN_REVOKED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"credential_id\":\"9acdcf25-2ed9-4240-bb46-71f3ada6e8e9\"}",
+      "prev_hash": "e54efb16ad1b48bd9ab6e696865173681a90980110544c3bb39179dad37d4174",
+      "hash": "b5313f4a8d52912e3ae972f927fa31b06613f819072b96a1a9cf432dbe732a13"
+    },
+    {
+      "seq": 20,
+      "ts": 1797569981.8412366,
+      "event": "AGENT_TOKEN_REVOKED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"credential_id\":\"a4d429c0-efcd-42bb-850b-6c610b628cdf\"}",
+      "prev_hash": "b5313f4a8d52912e3ae972f927fa31b06613f819072b96a1a9cf432dbe732a13",
+      "hash": "74e1c49888dbda9c3da3811d619411ddc0366b24cce25e274df32950272c2af4"
+    },
+    {
+      "seq": 21,
+      "ts": 1797569981.8457906,
+      "event": "AGENT_TOKEN_REVOKED",
+      "ref": "368",
+      "actor_branch": "6789",
+      "data": "{\"credential_id\":\"5a925c40-011e-4c5b-bb42-0faddc1d3d44\"}",
+      "prev_hash": "74e1c49888dbda9c3da3811d619411ddc0366b24cce25e274df32950272c2af4",
+      "hash": "297ae7c6bb9979bed15fd292e3fdf7c8e151fb639d389ebc00bb28e0cc883268"
+    },
+    {
+      "seq": 22,
+      "ts": 1797569981.8502426,
+      "event": "AGENT_TOKEN_REVOKED",
+      "ref": "87783",
+      "actor_branch": "6788",
+      "data": "{\"credential_id\":\"9d937c50-fc25-42a9-aba0-1ba9bd5c5761\"}",
+      "prev_hash": "297ae7c6bb9979bed15fd292e3fdf7c8e151fb639d389ebc00bb28e0cc883268",
+      "hash": "ee2f8de0c488b64b849b88ca9225daa0f305b333692925eb3083e58da1a53188"
+    }
+  ],
+  "sbt.db:sbt_audit_head": [
+    {
+      "one": 1,
+      "hash": "ee2f8de0c488b64b849b88ca9225daa0f305b333692925eb3083e58da1a53188"
+    }
+  ]
+}

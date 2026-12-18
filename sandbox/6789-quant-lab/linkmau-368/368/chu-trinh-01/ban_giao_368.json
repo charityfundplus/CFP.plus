@@ -1,0 +1,30 @@
+{
+  "sbt_id": "368",
+  "host_team": "368",
+  "link_mau": "https://cfp.plus/368",
+  "items": [
+    {
+      "task_id": "T-4258046ad1f9b46c",
+      "kind": "selftest",
+      "status": "REVIEWED_PASS",
+      "mission_key": "d9219719-d8da-4de4-ac47-42a8100f7aaa",
+      "executor": "6789-SBT-0",
+      "executor_sbt": "368",
+      "result_sha256": "dbec8f102fca2e87bea1555d52ae3ba199ad2b54de1f53b0a42f749c05c80eda",
+      "reviews": [
+        {
+          "reviewer": "Kiểm chứng 87783 STT",
+          "reviewer_sbt": "87783",
+          "verdict": "PASS"
+        }
+      ]
+    }
+  ],
+  "audit_ok": true,
+  "audit_head": "8e94d768efddbba1377474745bd62ecd295a2c49d9de967c6b66cc4875e005ff",
+  "handoff_sha256": "deaa0241ca5acf3f41c97b1fd787cb353c4c570ff31aa19387e98825f9cfff18",
+  "acknowledged": false,
+  "next": "87783 kiểm chứng độc lập; quyết định chính thức chuyển Human Governance.",
+  "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+  "generated_at": 1797569981.7946491
+}

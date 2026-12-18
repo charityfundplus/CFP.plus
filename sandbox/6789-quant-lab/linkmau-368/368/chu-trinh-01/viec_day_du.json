@@ -1,0 +1,57 @@
+{
+  "task_id": "T-4258046ad1f9b46c",
+  "idem_key": "3374-chu-trinh-01-viec-1",
+  "content_key": "6a554ffdcc08e06def73e4068babb7ee9890d43c0ab00e9836f0dcb2e73bd2c4",
+  "kind": "selftest",
+  "owner_sbt": "368",
+  "branch": null,
+  "payload": {
+    "mission_key": "d9219719-d8da-4de4-ac47-42a8100f7aaa",
+    "params": {},
+    "seed": 3374
+  },
+  "status": "REVIEWED_PASS",
+  "attempts": 0,
+  "max_attempts": 3,
+  "not_before": 1797569980.4439623,
+  "lease_owner": null,
+  "lease_until": null,
+  "executor": "6789-SBT-0",
+  "executor_sbt": "368",
+  "result": {
+    "all_checks_pass": true,
+    "checks": {
+      "ok": true
+    },
+    "compute_class": "CLASSICAL",
+    "created_utc": "2026-12-18T04:59:41+00:00",
+    "data_class": "SIMULATED_DATA",
+    "domain": "system",
+    "input_sha256": "c1536245d99b97699ca14cd7c483be2ae8209a95055a53fe7c9b2054750555d5",
+    "live_trading": false,
+    "model": "selftest",
+    "output_sha256": "517e38f9e75fbb5df0d27651ba2a0b10aaa9a712100a5334886de623b6eb63a1",
+    "outputs": {
+      "value": 2028212502050481253
+    },
+    "params": {
+      "seed": 3374
+    },
+    "status": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+    "version": "1.0.0"
+  },
+  "last_error": null,
+  "created": 1797569980.4439623,
+  "updated": 1797569981.7667007,
+  "fence": 1,
+  "reviews": [
+    {
+      "task_id": "T-4258046ad1f9b46c",
+      "reviewer": "Kiểm chứng 87783 STT",
+      "reviewer_sbt": "87783",
+      "verdict": "PASS",
+      "note": "Kết quả khớp module selftest",
+      "ts": 1797569981.766633
+    }
+  ]
+}

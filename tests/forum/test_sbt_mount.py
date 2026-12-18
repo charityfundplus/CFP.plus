@@ -73,3 +73,29 @@ def test_linkmau_368_snapshot_is_read_only_noindex_and_off_by_default(monkeypatc
     for line in (root / "SHA256SUMS").read_text().splitlines():          # ảnh chụp khớp SHA256SUMS của nó
         h, name = line.split("  ", 1)
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == h
+
+
+def test_forum_3374_chu_trinh_01_evidence_is_read_only_noindex_and_token_free(monkeypatch, tmp_path):
+    """Diễn đàn 3374 • Chu trình 01: trang Evidence chỉ đọc dưới /sbt-view/, không token, đủ bước chống trùng."""
+    import json
+    import pathlib
+    import re
+    c = TestClient(_load(monkeypatch, tmp_path, True))
+    base = "/sbt-view/368/chu-trinh-01/"
+    r = c.get(base + "index.html")
+    assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
+    assert "Chu trình 01" in r.text and "PRODUCTION NO GO" in r.text and "<form" not in r.text
+    assert c.post(base + "index.html").status_code in (404, 405)
+    root = pathlib.Path(__file__).resolve().parents[2] / "sandbox/6789-quant-lab/linkmau-368/368/chu-trinh-01"
+    secretish = re.compile(r"cfpa_[A-Za-z0-9_\-]{8,}|Bearer\s+\S{8,}|\b(?:op|hg)-[A-Za-z0-9_\-]{20,}")
+    for p in root.iterdir():
+        assert not secretish.search(p.read_text(encoding="utf-8")), p.name
+    log = [json.loads(x) for x in (root / "nhat_ky_tung_buoc.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert all(x["ok"] for x in log)
+    by = {x["step"]: x for x in log}
+    assert by["7 B2 nhận trùng khi lease của B còn hiệu lực"]["response"] == {"idle": True}
+    assert by["5b A gửi lại cùng idem_key (chống giao trùng)"]["response"]["duplicate"] is True
+    assert by["10a B tự kiểm chính việc mình (phải bị chặn)"]["status"] == 403
+    assert by["12c Token B sau thu hồi"]["status"] == 401
+    s = json.loads((root / "tom_tat.json").read_text(encoding="utf-8"))
+    assert s["trang_thai_cuoi"] == "REVIEWED_PASS" and s["gateway_audit"]["ok"] and s["sbt_audit"]["ok"]

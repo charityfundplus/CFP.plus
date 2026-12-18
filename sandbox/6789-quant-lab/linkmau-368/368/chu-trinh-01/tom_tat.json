@@ -1,0 +1,58 @@
+{
+  "chu_trinh": "Diễn đàn 3374 • Chu trình 01",
+  "commit_ma_chay": "7fc8862a96d43746efb70dcb8996e1f04581731d",
+  "che_do": "HTTP thật 127.0.0.1, ASGI services.forum.asgi (CFPQ_MOUNT=1), SQLite tạm, token sinh cho lần chạy",
+  "sbt": "368",
+  "mission_key": "d9219719-d8da-4de4-ac47-42a8100f7aaa",
+  "task_id": "T-4258046ad1f9b46c",
+  "fence": 1,
+  "tac_nhan": {
+    "giao_viec": "Lead SLT (6789)",
+    "nhan_viec": "6789-SBT-0 (6789)",
+    "thu_nhan_trung": "6789-SBT-1 (6789)",
+    "kiem_chung": "Kiểm chứng 87783 STT (6788, Siêu Bộ Tam 87783)"
+  },
+  "trang_thai_cuoi": "REVIEWED_PASS",
+  "review": {
+    "status": "REVIEWED_PASS"
+  },
+  "result_sha256": "dbec8f102fca2e87bea1555d52ae3ba199ad2b54de1f53b0a42f749c05c80eda",
+  "handoff_sha256": "deaa0241ca5acf3f41c97b1fd787cb353c4c570ff31aa19387e98825f9cfff18",
+  "gateway_audit": {
+    "ok": true,
+    "entries": 9,
+    "head": "8e94d768efddbba1377474745bd62ecd295a2c49d9de967c6b66cc4875e005ff"
+  },
+  "sbt_audit": {
+    "ok": true,
+    "entries": 15,
+    "head": "65df73220d1e362ac94016e69d9c45608ca2907db8b0a1f294658b4c54e2626f",
+    "head_matches": true
+  },
+  "report_by_stage": {
+    "QUEUED": 0,
+    "LEASED": 0,
+    "REVIEW_REQUIRED": 0,
+    "REVIEWED_PASS": 1,
+    "REVIEWED_FAIL": 0,
+    "BLOCKED": 0
+  },
+  "office_trao_doi": [
+    {
+      "author": "Lead SLT",
+      "title": "Trả lời: giữ tham số mặc định",
+      "ref": "T-4258046ad1f9b46c",
+      "ts": null
+    },
+    {
+      "author": "6789-SBT-0",
+      "title": "Hỏi: tham số chuẩn cho việc selftest",
+      "ref": "T-4258046ad1f9b46c",
+      "ts": null
+    }
+  ],
+  "so_buoc": 47,
+  "buoc_dat": 47,
+  "khong_tu_ack": true,
+  "ghi_chu": "Tác nhân thử nội bộ, tên mô tả, không phải ID Số mới. Token đã thu hồi."
+}
