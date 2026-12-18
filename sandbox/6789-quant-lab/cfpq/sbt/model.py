@@ -79,7 +79,8 @@ class TeamSieuBoTam:
     sbt: SieuBoTam
     support: dict[str, list[Member]] = field(default_factory=dict)
 
-    def validate(self) -> None:
+    def validate(self, balance: bool = True) -> None:
+        """balance=True cho Team gốc (ngang quyền); Team nhiệm vụ gọi balance=False: không giới hạn cứng số lượng."""
         if set(self.support) != set(BRANCHES):
             raise ModelError(f"Team {self.sbt.id}: mỗi nhánh 6789/6788/6776 phải có Team SBT hỗ trợ")
         for b, ms in self.support.items():
@@ -88,9 +89,9 @@ class TeamSieuBoTam:
             agents = [m.agent for m in ms]
             if len(agents) != len(set(agents)):
                 raise ModelError(f"Team {self.sbt.id}: trùng tác nhân trong nhánh {b}")
-        # ngang quyền: không nhánh nào có số thành viên gấp quá 3 lần nhánh nhỏ nhất
+        # ngang quyền: không nhánh nào có số thành viên gấp quá 3 lần nhánh nhỏ nhất (chỉ Team gốc)
         sizes = [len(v) for v in self.support.values()]
-        if max(sizes) > 3 * min(sizes):
+        if balance and max(sizes) > 3 * min(sizes):
             raise ModelError(f"Team {self.sbt.id}: mất cân bằng nhánh {sizes} (ngang quyền)")
 
 
@@ -118,3 +119,22 @@ class TongTeam:
             ch[t.sbt.chapter] += 1
             gr[t.sbt.group] += 1
         return {"by_chapter": ch, "by_group": gr}
+
+
+def spawn_mission_team(team: TeamSieuBoTam, mission: str, needs: dict[str, int]) -> TeamSieuBoTam:
+    """Nhân bản theo nhiệm vụ: thêm thành viên hỗ trợ gắn nhãn nhiệm vụ vào nhánh cần, KHÔNG cấp ID mới.
+
+    Ba nhánh ngang quyền: nhánh nào cũng nhân bản được, theo nhiệm vụ, chuyên môn và năng lực thực tế.
+    Chỉ thị P6 (18/12/2026): KHÔNG giới hạn cứng số lượng Team hỗ trợ → không trần, không tỷ lệ; vẫn đủ 3 nhánh.
+    Bản lưu bền có lịch sử: `SbtStore.clone_mission` / `set_mission_team`. Trả về Team mới; Team gốc giữ nguyên.
+    """
+    if not mission.strip() or set(needs) - set(BRANCHES) or any(n < 0 for n in needs.values()):
+        raise ModelError("Nhiệm vụ hoặc nhu cầu nhân bản không hợp lệ")
+    sup = {b: list(ms) for b, ms in team.support.items()}
+    for b, n in needs.items():
+        base = len(sup.get(b, []))
+        sup.setdefault(b, []).extend(Member(f"{b}-{mission}-{base + k + 1}", f"nhân bản cho nhiệm vụ {mission}")
+                                     for k in range(n))
+    out = TeamSieuBoTam(team.sbt, sup)
+    out.validate(balance=False)
+    return out

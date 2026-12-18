@@ -330,7 +330,9 @@ class SbtStore:
         return out
 
     def _write_team(self, s: Session, sbt_id: str, scope: str, support: dict[str, list[Member]]) -> int:
-        TeamSieuBoTam(self._model(s, sbt_id), support).validate()     # đủ 3 nhánh, không trùng, cân bằng ngang quyền
+        # Team gốc: đủ 3 nhánh, không trùng, cân bằng ngang quyền. Team nhiệm vụ (hợp nhất 18/12, chỉ thị P6):
+        # nhân bản theo nhiệm vụ và năng lực thực tế, KHÔNG giới hạn cứng số lượng → bỏ tỷ lệ cân bằng, vẫn đủ 3 nhánh.
+        TeamSieuBoTam(self._model(s, sbt_id), support).validate(balance=(scope == BASE_SCOPE))
         v = self._cur_version(s, sbt_id, scope)
         for old in s.scalars(select(TeamMember).where(TeamMember.sbt_id == sbt_id, TeamMember.scope == scope,
                                                        TeamMember.version == v)):

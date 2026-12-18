@@ -121,3 +121,169 @@ Tổng: **131 kiểm thử • 131 PASS • 0 FAIL • 0 SKIP**.
 - Tổng Team 111 dùng 111 ID đầu tiên (theo thứ tự chuỗi) trong 145 ID có trang và ngoài vùng xung đột — chỉ để kiểm thử. Danh sách chính thức do Human Governance quyết định.
 - 249 × 10 × 10 dùng ID tổng hợp chỉ trong bộ nhớ để đo quy mô; không ghi vào registry.
 - Phân bổ Nhóm của 111 ID thử: 000 = 5, 135 = 15, 246 = 69, 789 = 22 — lệch về Chương 6 do kho hiện tập trung trang Chương 6.
+
+---
+
+# P3 • Nâng Cấp Toàn Diện Ba Nhánh Gốc • Công Thức 87788 (2026-12-17)
+
+Kế thừa P0–P2. Nhánh trước khi làm: `5176d0a1eee1f78609d6ed3527d2527f17652445`; `main` không đổi.
+
+| Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- |
+| Công thức nâng cấp dùng chung (87788) | DRAFT v0.1: 8 chiều × 3 nhánh × cấp 0–9; điều kiện bằng chứng, vòng, người kiểm, Siêu Bộ Tam kiểm, lớp | `UPGRADE_FORMULA_87788.md`, `cfpq/upgrade/formula.py` |
+| Nâng cấp tri thức, nghiên cứu, tư duy, thuật toán, công cụ, tự vận hành, tự phát hiện, tự phục hồi | Là 8 chiều đo được; mỗi chiều cần hiện vật có SHA256 | `cfpq/upgrade/ledger.py` |
+| Ba nhánh bình đẳng, hỗ trợ lẫn nhau | Cấp chung = nhánh yếu nhất; lệch ≥ 2 cấp → tự sinh việc kèm cặp qua Gateway 3.0, chống trùng | `test_profile_weakest_branch_and_mutual_support_into_gw3` |
+| Tích luỹ tri thức 366 ngày | Sổ chỉ ghi thêm, nối chuỗi băm, chỉ số ngày theo giờ VN; lưu/nạp JSONL có kiểm chuỗi | `test_366_day_calendar_vietnam_time`, `test_ledger_persist_roundtrip_no_overwrite` |
+| 87783 kiểm chứng nhiều vòng, nhiều lớp, nhiều hướng | Bắt buộc trong công thức; chặn tự kiểm chứng | `test_no_self_verification`, `test_single_round_single_verifier_caps_low` |
+| Human Governance kiểm soát | Cấp 7–9 chỉ qua khoá do con người giữ; 12 loại việc bắt buộc Human Governance; việc lạ mặc định từ chối | `test_climb_to_6_then_human_governance_gate`, `test_guard` |
+| Áp dụng 5 Nhóm • 10 Chương • 249×10×10 | Tổng hợp theo Nhóm; 24.906 chủ thể < 10 s | `test_rollup_5_nhom_and_scale_24900` |
+
+Tổng: **148 kiểm thử • 148 PASS • 0 FAIL • 0 SKIP**.
+
+**Hiện trạng trung thực:** cấp đã kiểm chứng của mọi nhánh = **0** vì chưa có kiểm chứng độc lập nào được ghi. 9 bằng chứng
+đề xuất có SHA256 hiện vật nằm ở `evidence/upgrade_catalog.json`, chờ 505 chỉ định ID chủ thể và 87783 kiểm chứng.
+
+**Giới hạn:** công thức nâng cấp quy trình, tri thức, công cụ và bằng chứng; không thay đổi bản thân các mô hình AI.
+Ngưỡng trong công thức là đề xuất ban đầu, cần 87783 và Human Governance hiệu chỉnh.
+
+---
+
+# P4 • Phát Triển Công Thức Nâng Cấp Toàn Diện (2026-12-17)
+
+Kế thừa P0–P3. Nhánh trước khi làm: `0f3934443ba89a64c76010020c989093dd699732`; `main` không đổi.
+Ghi chú: chỉ thị P4 nhận được dừng ở mục 7; các nguyên tắc chung (không phí, không ID mới, không merge, không tự ACK) giữ nguyên.
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 1 | 87788 thành Backend dùng chung | `UpgradeService` + sổ bền SQLite; chủ thể là bất kỳ ID nào trong Registry, không riêng 6789 | `cfpq/upgrade/service.py`, `cfpq/upgrade/store.py` |
+| 2 | 6789 làm chủ thể thử nghiệm, phân loại 9 bằng chứng theo nhánh | 9 bằng chứng đã ghi: 6789 = thuật toán, tri thức, nghiên cứu • 6788 = tư duy, tự phát hiện lỗi, nghiên cứu phương pháp đánh giá • 6776 = công cụ, tự vận hành, tự phục hồi. Trạng thái CHỜ 87783, cấp = 0 | `evidence/upgrade_ledger_6789.jsonl`, `evidence/upgrade_anchor_6789.json` |
+| 3 | Ngưỡng v0.1 thử nghiệm | Gắn nhãn SANDBOX_TRIAL trên mọi hồ sơ trả về | `test_profile_pushes_support_tasks_idempotently` |
+| 4 | 9 tác nhân: phân quyền, chống trùng, chống tự kiểm, chống tự nâng cấp | Token riêng (chỉ lưu SHA256), quyền theo lớp kiểm chứng, đăng ký chỉ bằng khoá HG; 5 tác nhân cấp được ngay, 5 chờ gán mã | `config/agents_wo_6789_qlab.json`, `test_role_enforcement_and_independence` |
+| 5 | Tích hợp Gateway 3.0, Registry, Backend SBT, sổ 366 ngày; phục hồi, toàn vẹn, chống thay thế toàn bộ lịch sử | Trigger chặn sửa/xoá; neo đầu chuỗi phát hiện sổ bị viết lại toàn bộ (chuỗi giả vẫn hợp lệ nội bộ); khôi phục chỉ nhận khi khớp neo; mở tệp bị sửa lén → từ chối | `test_whole_history_replacement_detected_by_published_anchor`, `test_reopen_detects_tampered_file` |
+| 6 | 1 Siêu Bộ Tam • 1 Team • 1 Tổng Team 111 | Hồ sơ năng lực Team SBT và tổng hợp Tổng Team 111 (ID thật trong kho, DRY-RUN) chạy trên Backend 87788 | `test_team_and_tong_team_111_on_upgrade_backend` |
+| 7 | Nhân rộng 5 Nhóm • 10 Chương • 366 ngày • 249×10×10 | 366 ngày liên tiếp (năm nhuận) phủ đủ chỉ số 1..366; tổng hợp theo Nhóm; quy mô 24.906 chủ thể từ P3 | `test_366_day_accumulation` |
+
+Tổng: **163 kiểm thử • 163 PASS • 0 FAIL • 0 SKIP**.
+
+## Neo công bố của sổ 6789 (đối chiếu chống thay thế lịch sử)
+
+`seq = 9` • `head = 8d8574ed94b28987ac25507c712111f5eda16235d2a4dd0db4c190e9e358046f` (cũng ghi trong `evidence/upgrade_anchor_6789.json`). Bản sổ nào không khớp
+neo này là bản đã bị viết lại.
+
+## Cần Human Governance
+
+- Gán mã hiện hữu cho Codex 1, Codex 2, ReviewSI, GrokSI, SecuritySI (hoặc thay tác nhân) để cấp token.
+- Giữ khoá `CFPQ_HG_KEY` và (tuỳ chọn) `CFPQ_ANCHOR_KEY` trên máy SBT; không giao cho tác nhân.
+- Xác nhận 6789 và các mã trong `config/governance_codes.json` trước khi dùng ngoài Sandbox.
+
+---
+
+# P5 • Hoàn Thiện Công Thức Tự Vận Hành và Nhân Rộng Siêu Bộ Tam (2026-12-18 UTC+7)
+
+Kế thừa P0–P4. Nhánh trước khi làm: `1ffa64e1bd66657f42ff848e33236a46a1042e30`; `main` không đổi.
+Chỉ thị P5 nhận được dừng ở mục 9 ("UTC+"); hiểu là UTC+7 theo quyết định giờ trung tâm CFP+.
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 2 | Ba nhánh ngang nhau, nhân bản theo nhiệm vụ | `spawn_mission_team`: nhánh nào cũng nhân bản, giữ cân bằng, trần 12 thành viên/nhánh (vượt → HG) | `test_spawn_mission_team_equal_branches` |
+| 3 | Ba mô hình gốc vận hành thực tế | Siêu Bộ Tam, Team SBT, Tổng Team 111 chạy trên Backend chung + chu kỳ tự vận hành | `tests/test_p5.py`, `tests/test_upgrade_p4.py` |
+| 4 | Dữ liệu và quyền phân định theo ID | Phạm vi nộp từng tác nhân theo ID; vượt phạm vi bị từ chối | `test_data_partitioned_by_id` |
+| 5 | Công thức tự vận hành | Chu kỳ 8 bước; chống trùng khi chạy lặp; tự xử lý lease quá hạn; mất toàn vẹn → SAFE_MODE | `test_cycle_*` |
+| 6 | Nhân rộng | Chu kỳ chạy trên 25.466 việc (366 + 200 + 24.900); định vị đủ 10 Chương • 5 Nhóm | `test_cycle_at_scale`, `test_locate_all_10_chapters` |
+| 7 | Đối chiếu Registry cho tác nhân thiếu ID; tách ID Số / phiên / quyền | Codex → 691183 (hai phiên, một chủ thể); Gemini 691141, Copilot 691161, ChatGPT 691181, Grok 691191 là thực thể tham chiếu; ReviewSI, SecuritySI, Perplexity không có bản ghi thực thể. Không tạo ID | `config/agents_wo_6789_qlab.json`, `WORK_ORDER_9_AGENTS.md` §2c |
+| 8 | Tách 87783, bên xây dựng không tự nghiệm thu | 87783 tách khỏi 9 tác nhân; nghiệm thu cần PASS của 87783, tối đa READY_FOR_HUMAN_GOVERNANCE | `test_acceptance_requires_87783_and_never_self_accepts` |
+| 9 | Báo cáo tự động theo giờ UTC+7 | `scripts/hourly_report.py`; máy SBT: `health.ps1` mỗi giờ ghi `logs\hourly-*.txt`; tác vụ hẹn giờ trên đám mây (xem tin bàn giao) | `test_hourly_report_script_runs` |
+
+Tổng: **175 kiểm thử • 175 PASS • 0 FAIL • 0 SKIP**.
+
+## Phát hiện cần Human Governance
+
+- **Trùng danh tính tiềm ẩn:** Gemini có cả mã chỉ thị 466 và bản ghi thực thể 691141; GPT có 478 và 691181; Copilot có 275
+  và 691161. Backend tách hai lớp (ID Số chủ thể ≠ thực thể tham chiếu), nhưng cần HG chọn ID chủ thể chính thức để
+  không phát sinh hai chủ thể cho một thực thể.
+- **Codex 1 / Codex 2:** đề xuất dùng chung ID chủ thể 691183, phân biệt bằng phiên. Nếu HG muốn hai chủ thể riêng thì
+  cần hai ID hiện hữu — không tự tạo.
+- **ReviewSI, SecuritySI:** không có trong Registry; cần HG gán ID hiện hữu hoặc thay tác nhân.
+- **Vùng xung đột 69110–69119** bao trùm thực thể cha của mọi tác nhân AI Hoa Kỳ; Registry Reconciliation vẫn là điều kiện trước khi dùng các ID này ngoài Sandbox.
+
+Ghi chú toàn vẹn: `evidence/upgrade_catalog.json` và sổ `evidence/upgrade_ledger_6789.jsonl` giữ nguyên như bàn giao ở P4
+(commit `1ffa64e1bd66657f42ff848e33236a46a1042e30`). SHA256 hiện vật trong đó đối chiếu với mã tại commit P4; P5 có sửa
+`cfpq/upgrade/ledger.py` (thêm định danh phiên) nên 87783 kiểm 9 bằng chứng tại commit P4. Không viết lại sổ đã neo.
+
+---
+
+# HỢP NHẤT BACKEND • PHƯƠNG ÁN A • nhánh `sandbox/cfp-backend-integration` (2026-12-18 UTC+7)
+
+Chủ trì: Claude Code. Nền: `sandbox/forum-sbt-mount-p6` @ `5a220ba8eae3566d407accc7df0999b1e29001d4` (Duet, P6c gộp lô).
+Nhánh còn lại: `sandbox/6789-quant-lab-p0` @ `c2ab8d32caae8b43c2939548eff060dad45dd4a4` (P5). Gốc chung nội dung: P2 `5176d0a`.
+Không xoá nhánh cũ • không sửa lịch sử Evidence • không merge `main` (`835616…` không đổi) • không ID mới • không phí mới.
+Khoá phạm vi: `INTEGRATION_LOCK.md`. Gói bàn giao của Duet: HANDOFF.md (đã đối chiếu trực tiếp GitHub).
+
+## Một Backend • một Registry • một hệ xác thực • một Gateway 3.0
+
+| Thành phần | Quyết định hợp nhất |
+| --- | --- |
+| Gateway 3.0 | Giữ nguyên của Duet: SQLite mặc định + PostgreSQL tuỳ chọn, fencing, kiểm toán lần nộp bị từ chối, **đường gộp lô P6c** (`submit_many`, `claim_many`, `complete_many`, `drain_batch`). Chu kỳ tự vận hành của Claude Code chạy trên chính Gateway này |
+| Registry | Một danh mục `cfpq/sbt/catalog.py`: kho + ID HG đã nêu tên (Duet) + `config/governance_codes.json` (Claude Code). Vẫn không cấp ID mới |
+| Xác thực | **Một hệ duy nhất**: `cfpq/agent_auth.py` (Duet). Bảng tác nhân/phiên riêng của P4–P5 bị bỏ |
+| Backend SBT + Văn Phòng + Link Mẫu 368 | Giữ nguyên của Duet; 10 Link Con giữ nguyên; tệp tĩnh `linkmau-368/` không sửa |
+| Công thức 87788 + sổ 366 ngày + neo | Chuyển nguyên từ P3–P5; gắn vào Văn Phòng (Link Con 0 cấp năng lực, Link Con 7 toàn vẹn sổ + nghiệm thu) |
+| HUB 69 | Không xây mới: Văn Phòng liên kết tới `https://cfp.plus/69` (Link Con 9 + trang Văn Phòng) |
+
+## Đối chiếu cơ chế bảo vệ của hai hệ xác thực (không suy giảm)
+
+| Cơ chế | Duet (giữ) | Claude Code P4–P5 | Sau hợp nhất |
+| --- | --- | --- | --- |
+| Token riêng, chỉ lưu SHA256 | có | có | có (`cfpa_…`) |
+| Token có hạn | 1 giờ; offline ≤ 30 ngày có lý do | **không hạn** | có hạn → **chặt hơn** |
+| Cổng HG | `X-HG-Token` + `hg_ref` + thời hạn | khoá HG, không `hg_ref` | cổng Duet cho mọi quyền cao → **chặt hơn** |
+| Quyền kiểm chứng theo lớp | — | verify:<lớp> | `verify_evidence` HG cấp **theo lớp**, ≤ 7 ngày |
+| Thu hồi bằng chứng | — | revoke | `revoke_evidence` qua cổng HG |
+| Dữ liệu phân định theo ID | token gắn SBT + nhánh | phạm vi ID | token gắn SBT **và nhánh** → **chặt hơn** |
+| Chặn nhóm xây dựng 6789/6788/6776 kiểm chứng | — | có | có (kể cả khi HG lỡ cấp quyền) |
+| Chặn cùng chủ thể / cùng SBT bên nộp | người kiểm khác SBT (execute) | có | có |
+| Hai phiên cùng thực thể (Codex 1/2) = một hướng | — | entity_ref | cùng `sbt_id` 691183 → một hướng |
+| Định danh phiên ≠ ID Số | credential_id (UUID) | `S-…` | `credential_id` ghi vào sổ (`session`) |
+| Nghiệm thu cần 87783, tối đa READY_FOR_HUMAN_GOVERNANCE | — | có | có |
+| Token chung không ghi | có (default-deny) | — | có; sổ 87788 từ chối token chung (403) và từ chối mở khi không có xác thực riêng |
+| Khoá HG của sổ | — | `CFPQ_HG_KEY` | **một khoá** `CFPQ_HG_TOKEN` cho toàn Backend |
+
+Khác biệt cần Human Governance biết: trước đây chỉ khoá HG đăng ký được tác nhân nộp bằng chứng; nay operator cấp được
+token `read`/`propose` cho **thành viên thật** của nhánh SBT (theo quyết định HG 17/12 của Duet). Nộp bằng chứng không
+tự nâng cấp được: mọi cấp năng lực vẫn cần kiểm chứng do HG cấp quyền.
+
+## Thay đổi theo chỉ thị P6
+
+- **Không giới hạn cứng số lượng Team hỗ trợ:** bỏ trần 12 thành viên/nhánh (P5) và bỏ tỷ lệ cân bằng đối với Team
+  **nhiệm vụ** (cả bản trong bộ nhớ lẫn bản lưu bền `SbtStore.set_mission_team`). Team **gốc** vẫn giữ cân bằng ngang quyền.
+
+## Kiểm thử hồi quy (môi trường sandbox, SQLite)
+
+| Bộ | Kết quả |
+| --- | --- |
+| Gói `sandbox/6789-quant-lab` | **353 kiểm thử • 290 đạt • 0 lỗi • 63 bỏ qua** (63 = kiểm thử PostgreSQL, cần `CFPQ_TEST_PG_URL`) |
+| So với Duet `5a220ba` | đủ **305/305** kiểm thử của Duet, cùng kết quả |
+| So với Claude Code P5 | 170/175 giữ nguyên tên; 5 thay bằng bản tương đương trên xác thực hợp nhất (bảng dưới) |
+| Diễn Đàn `tests/forum` | **157 đạt • 38 bỏ qua** (bằng bản gốc Duet); `/sbt-api` mount 4/4 |
+
+| Kiểm thử P4–P5 cũ | Thay bằng | Lý do |
+| --- | --- | --- |
+| `test_agent_registration_requires_hg_and_valid_roles` | `test_verify_grants_only_through_hg_gate` | đăng ký tác nhân nay qua AgentAuth + cổng HG |
+| `test_db_level_append_only` | `test_db_level_append_only_and_hg_anchor` | neo chỉ bằng `CFPQ_HG_TOKEN` |
+| `test_scope_must_exist_and_agent_id_not_numeric` | `test_token_only_for_real_member_and_existing_id` | phạm vi = SBT + nhánh trong token |
+| `test_same_entity_cannot_verify_its_own_submission` | `test_same_sbt_cannot_verify_its_own_submission` | thực thể = `sbt_id` |
+| `test_spawn_mission_team_equal_branches` | `test_spawn_mission_team_equal_branches_no_hard_limit` | chỉ thị P6 bỏ giới hạn cứng |
+
+Kiểm thử đổi theo hợp nhất: `tests/test_upgrade.py` đổi tên biến môi trường `CFPQ_HG_KEY` → `CFPQ_HG_TOKEN`; mọi khẳng định giữ nguyên.
+
+**PostgreSQL: NOT VERIFIED trong phiên này** — cài Postgres cục bộ bị chặn ở môi trường sandbox. Mã Gateway 3.0 / PG không
+bị sửa so với `5a220ba` (Duet: PG 318/0 lỗi/1 skip). 87783 hoặc Duet chạy:
+`CFPQ_TEST_PG_URL=postgresql+psycopg://<user>@<host>:<port>/<db> python -m pytest -p no:cacheprovider tests`.
+
+## Bàn giao
+
+1. 87783 kiểm chứng bản hợp nhất (commit trong tin bàn giao) và vẫn kiểm 9 bằng chứng 6789 **tại commit P4 gốc** `1ffa64e…`;
+   sổ `evidence/upgrade_ledger_6789.jsonl` và neo được chép **đúng từng byte** (SHA256 không đổi).
+2. Sau khi 87783 đạt: Duet triển khai Sandbox từ nhánh tích hợp (Render/Supabase là bước của Duet và Human Governance).
+3. Việc tiếp theo (sau kiểm chứng): Link Mẫu 368 dữ liệu động trên cùng Backend; khung nhân rộng 5 Nhóm / 10 Chương / 366 /
+   249×10×10 / 200 (thiếu nguồn trục 249 và vai trò 200 Dự án gốc — cần Human Governance cung cấp).

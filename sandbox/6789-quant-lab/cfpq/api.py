@@ -77,7 +77,7 @@ class WorkOrderIn(BaseModel):
 
 def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None = None,
                repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
-               legacy_shared_token: bool = False) -> FastAPI:
+               legacy_shared_token: bool = False, upgrade_db: str | None = None) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -165,7 +165,11 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         if agent_auth:
             from .agent_auth import AgentAuth
             authz = AgentAuth(sbt_store, hg_token)
-        app.include_router(build_router(sbt_store, auth, gw, KINDS, authz, legacy_shared_token))
+        usvc = None
+        if upgrade_db is not None and authz is not None:
+            from .upgrade.service import UpgradeService
+            usvc = UpgradeService(upgrade_db, id_catalog, gw, hg_token)   # sổ 87788 dùng chung Registry + Gateway 3.0
+        app.include_router(build_router(sbt_store, auth, gw, KINDS, authz, legacy_shared_token, usvc))
         app.state.sbt_store = sbt_store
         app.state.agent_auth = authz
     if authz is not None:
@@ -309,6 +313,70 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     def gw3_status(p=Depends(who("read", operator_ok=True))) -> dict:
         return gw.status()
 
+    # ---------- Công thức nâng cấp 87788 (hợp nhất 18/12/2026) ----------
+    @app.get("/upgrade/formula", dependencies=[Depends(auth)])
+    def upgrade_formula() -> dict:
+        from .upgrade import DIMENSIONS, LAYERS, requirements
+        return {"dimensions": DIMENSIONS, "layers": list(LAYERS),
+                "levels": {L: requirements(L) for L in range(1, 10)}, "status": "DRAFT • SANDBOX_TRIAL v0.1"}
+
+    @app.get("/upgrade/guard/{action}", dependencies=[Depends(auth)])
+    def upgrade_guard(action: str, tests_before: bool | None = None, tests_after: bool | None = None) -> dict:
+        from .upgrade import classify
+        return classify(action, tests_before, tests_after)
+
+    if upgrade_db is not None:
+        from datetime import datetime, timezone
+
+        if authz is None:
+            raise ValueError("upgrade_db cần sbt_db (xác thực riêng từng tác nhân) — không mở sổ 87788 với token chung")
+        app.state.upgrade = usvc
+
+        def _agent(p):
+            if p is None:
+                raise HTTPException(403, "Thao tác sổ 87788 cần token riêng của tác nhân")
+            return p
+
+        def _u(fn, *a):
+            try:
+                return fn(*a)
+            except ModelError as e:
+                m = str(e)
+                raise HTTPException(403 if ("quyền" in m or "độc lập" in m or "phân định" in m or "khoá" in m)
+                                    else 422, m) from e
+
+        @app.post("/upgrade/evidence")
+        def up_evidence(body: dict[str, Any], p=Depends(who("propose"))) -> dict:
+            return _u(usvc.submit_evidence, _agent(p), str(body.get("subject", "")), str(body.get("branch", "")),
+                      str(body.get("dimension", "")), str(body.get("claim", "")),
+                      str(body.get("artifact_sha256", "")), datetime.now(timezone.utc))
+
+        @app.post("/upgrade/verify")
+        def up_verify(body: dict[str, Any], p=Depends(who("verify_evidence"))) -> dict:
+            return _u(usvc.verify, _agent(p), int(body.get("evidence_seq", 0)), str(body.get("layer", "")),
+                      str(body.get("verdict", "")), datetime.now(timezone.utc), str(body.get("note", "")))
+
+        @app.post("/upgrade/revoke")
+        def up_revoke(body: dict[str, Any], p=Depends(who("revoke_evidence"))) -> dict:
+            return _u(usvc.revoke, _agent(p), int(body.get("evidence_seq", 0)), str(body.get("reason", "")),
+                      datetime.now(timezone.utc))
+
+        @app.post("/upgrade/anchor")
+        def up_anchor(body: dict[str, Any], x_hg_token: str = Header(default="")) -> dict:
+            return _u(usvc.anchor, x_hg_token, str(body.get("witness", "")), datetime.now(timezone.utc))
+
+        @app.get("/upgrade/profile/{subject}")
+        def up_profile(subject: str, p=Depends(who("read", operator_ok=True))) -> dict:
+            return usvc.profile(subject)
+
+        @app.get("/upgrade/acceptance/{subject}")
+        def up_acceptance(subject: str, p=Depends(who("read", operator_ok=True))) -> dict:
+            return usvc.acceptance_status(subject)
+
+        @app.get("/upgrade/integrity")
+        def up_integrity(p=Depends(who("read", operator_ok=True))) -> dict:
+            return usvc.integrity()
+
     return app
 
 
@@ -318,7 +386,8 @@ def app_from_env() -> FastAPI:
     return create_app(os.getenv("CFPQ_API_TOKEN"), os.getenv("CFPQ_GW3_DB", ":memory:"), sbt_db,
                       os.getenv("CFPQ_REPO_ROOT") or None,
                       hg_token=os.getenv("CFPQ_HG_TOKEN") or None,
-                      legacy_shared_token=False)   # dịch vụ thật: không bao giờ dùng đường token chung cũ
+                      legacy_shared_token=False,   # dịch vụ thật: không bao giờ dùng đường token chung cũ
+                      upgrade_db=os.getenv("CFPQ_UPGRADE_DB") or None)
 
 
 class IssueIn(BaseModel):

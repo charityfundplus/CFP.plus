@@ -29,9 +29,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .core import ModelError
 from .sbt.store import Base, SbtStore, StoreError
 
-SCOPES = ("read", "propose", "offline_access", "execute_approved", "write_noncanonical")
+SCOPES = ("read", "propose", "offline_access", "execute_approved", "write_noncanonical",
+          "verify_evidence", "revoke_evidence")
 DEFAULT_SCOPES = ("read", "propose")
-HG_SCOPES = ("execute_approved", "write_noncanonical")
+# Hợp nhất 18/12/2026 (phương án A): quyền kiểm chứng/thu hồi bằng chứng của Công thức 87788 cũng chỉ cấp qua cổng HG.
+HG_SCOPES = ("execute_approved", "write_noncanonical", "verify_evidence", "revoke_evidence")
+EVIDENCE_LAYERS = ("code", "test", "data", "domain", "safety", "ethics")   # = cfpq.upgrade.ledger.LAYERS
 TTL_DEFAULT_S = 3600.0
 TTL_OFFLINE_MAX_S = 30 * 86400.0
 EXEC_ROLES = ("executor", "reviewer")          # tách người thực hiện và người kiểm chứng (HG 17/12/2026 22:30Z)
@@ -82,6 +85,10 @@ class Principal:
     def missions(self, role: str) -> frozenset[str]:
         """Nhiệm vụ mà tác nhân được execute_approved với vai trò `role` (executor | reviewer)."""
         return frozenset(m for sc, r, m, _ in self.grants if sc == "execute_approved" and r == role)
+
+    def evidence_layers(self) -> frozenset[str]:
+        """Các lớp bằng chứng mà tác nhân được Human Governance cho kiểm chứng (còn hiệu lực)."""
+        return frozenset(r for sc, r, _, _ in self.grants if sc == "verify_evidence")
 
 
 def _h(token: str) -> str:
@@ -147,8 +154,23 @@ class AgentAuth:
             ttl = TTL_EXEC_DEFAULT_S if ttl_s is None else float(ttl_s)
             if not 0 < ttl <= TTL_EXEC_MAX_S:
                 raise AuthError("Thời hạn execute_approved phải trong (0, 7 ngày]")
+        elif scope == "verify_evidence":
+            # role = lớp kiểm chứng được phép; mỗi lớp một lần cấp; có thời hạn như execute_approved
+            if role not in EVIDENCE_LAYERS:
+                raise AuthError(f"verify_evidence phải ghi lớp kiểm chứng {EVIDENCE_LAYERS}")
+            if mission_key:
+                raise AuthError("verify_evidence không gắn nhiệm vụ")
+            ttl = TTL_EXEC_DEFAULT_S if ttl_s is None else float(ttl_s)
+            if not 0 < ttl <= TTL_EXEC_MAX_S:
+                raise AuthError("Thời hạn verify_evidence phải trong (0, 7 ngày]")
+        elif scope == "revoke_evidence":
+            if role or mission_key:
+                raise AuthError("revoke_evidence không có vai trò hay nhiệm vụ")
+            ttl = TTL_EXEC_DEFAULT_S if ttl_s is None else float(ttl_s)
+            if not 0 < ttl <= TTL_EXEC_MAX_S:
+                raise AuthError("Thời hạn revoke_evidence phải trong (0, 7 ngày]")
         elif role or mission_key:
-            raise AuthError("Vai trò và nhiệm vụ chỉ dùng cho execute_approved")
+            raise AuthError("Vai trò và nhiệm vụ chỉ dùng cho execute_approved / verify_evidence")
         else:
             ttl = None
         with self.store._tx() as s:
@@ -228,4 +250,4 @@ def require(p: Principal, scope: str) -> Principal:
     return p
 
 
-__all__ = ["EXEC_ROLES", "TTL_EXEC_MAX_S", "AgentAuth", "AuthError", "DEFAULT_SCOPES", "HG_SCOPES", "Principal", "SCOPES", "StoreError", "require"]
+__all__ = ["EVIDENCE_LAYERS", "EXEC_ROLES", "TTL_EXEC_MAX_S", "AgentAuth", "AuthError", "DEFAULT_SCOPES", "HG_SCOPES", "Principal", "SCOPES", "StoreError", "require"]

@@ -133,7 +133,7 @@ class OfficeReviewIn(BaseModel):
 
 
 def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = None, authz=None,
-                 legacy_shared_token: bool = False) -> APIRouter:
+                 legacy_shared_token: bool = False, upgrade=None) -> APIRouter:
     r = APIRouter(prefix="/sbt", tags=["Siêu Bộ Tam"])
     actor = make_actor(auth, authz, legacy_shared_token)
 
@@ -230,7 +230,7 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
 
     # ---------- Văn Phòng Làm Việc • 10 Link Con chức năng (chạy trên Backend, Notion/Canva là nguồn phụ) ----------
     from .office import SLOT_NAME, Office, render_office
-    office = Office(store, authz, gw, kinds)
+    office = Office(store, authz, gw, kinds, upgrade)
 
     def agent_only(a) -> Any:
         if a[1] is None:

@@ -39,6 +39,7 @@ SLOT_NAME = {n: name for n, _, name in LINK_CON}
 SLOT_KEY = {n: key for n, key, _ in LINK_CON}
 REVIEW_SLOT = 7
 NOTE = "SANDBOX PRACTICE GO • PRODUCTION NO GO • không ACK, không tự nghiệm thu"
+HUB69 = "https://cfp.plus/69"   # HUB 69 hiện hữu (HUB69.md: Canonical Gateway duy nhất) — chỉ liên kết, không xây mới
 _SECRETISH = re.compile(r"(cfpa_[A-Za-z0-9_\-]{8,}|Bearer\s+\S{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
                         r"\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}|\bghp_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b)")
 
@@ -55,8 +56,9 @@ def _entry(e: OfficeEntry) -> dict:
 
 
 class Office:
-    def __init__(self, store: SbtStore, authz=None, gw=None, kinds: dict | None = None):
-        self.store, self.authz, self.gw, self.kinds = store, authz, gw, kinds or {}
+    def __init__(self, store: SbtStore, authz=None, gw=None, kinds: dict | None = None, upgrade=None):
+        """upgrade: cfpq.upgrade.service.UpgradeService (sổ 87788) — hợp nhất 18/12/2026, tuỳ chọn."""
+        self.store, self.authz, self.gw, self.kinds, self.upgrade = store, authz, gw, kinds or {}, upgrade
 
     # ---------------- ghi ----------------
     @staticmethod
@@ -192,7 +194,12 @@ class Office:
         tasks = self.gw.list_tasks(sbt_id) if self.gw is not None else []
         if slot == 0:
             from .. import __version__
-            return {"backend_version": __version__, "audit": self.store.verify_audit()}
+            out = {"backend_version": __version__, "audit": self.store.verify_audit()}
+            if self.upgrade is not None:
+                p = self.upgrade.profile(sbt_id, push_support=False)
+                out["cong_thuc_87788"] = {"overall_level": p["overall"], "sbt_level": p["sbt_level"],
+                                          "support_plan": p["support_plan"], "formula": p["formula"]}
+            return out
         if slot == 4:
             return {"gateway3_modules": sorted(self.kinds), "api": "/sbt/{ID}/office/{0–9}",
                     "note": "Module chạy qua Gateway 3.0; nhận việc cần execute_approved do Human Governance cấp"}
@@ -206,14 +213,17 @@ class Office:
             return {"sbt_audit": self.store.verify_audit(),
                     "gateway3_audit": self.gw.verify_audit() if self.gw is not None else None,
                     "gateway3_events": ev[:50],
-                    "rejected_results": sum(1 for x in ev if x["event"] in ("RESULT_REJECTED", "STALE_RESULT_REJECTED"))}
+                    "rejected_results": sum(1 for x in ev if x["event"] in ("RESULT_REJECTED", "STALE_RESULT_REJECTED")),
+                    **({"so_tri_thuc_87788": {"integrity": self.upgrade.integrity(),
+                                              "acceptance": self.upgrade.acceptance_status(sbt_id)}}
+                       if self.upgrade is not None else {})}
         if slot == 8:
             from .board import build_report
             forms = self.store.formations_hosted(sbt_id)
             return {"report": build_report(sbt, tasks, self.gw.status() if self.gw else {}, forms)}
         if slot == 9:
             return {"team_chu_nha": sbt["host_team"], "team": sbt["team"], "branches": sbt["branches"],
-                    "forum": "/_internal/forum/ (Diễn Đàn trên cùng dịch vụ)"}
+                    "forum": "/_internal/forum/ (Diễn Đàn trên cùng dịch vụ)", "hub69": HUB69}
         return {}
 
     def profile(self, sbt_id: str) -> dict:
@@ -241,6 +251,7 @@ class Office:
                           "api": f"/sbt/{sbt_id}/office/{n}"} for n in SLOT_NAME],
             "formations": self.store.formations_hosted(sbt_id),
             "nguon_phu": "Notion và Canva là nguồn phụ; Văn Phòng không phụ thuộc hai nguồn này",
+            "hub69": HUB69,
             "note": NOTE,
         }
 
@@ -280,7 +291,8 @@ def render_office(prof: dict, slots: dict[int, list[dict]]) -> str:
 <section class="hero" data-testid="office-hero"><p class="eyebrow">{_e(NOTE)}</p>
 <h1>{i} • Văn Phòng Làm Việc Siêu Bộ Tam</h1>
 <p>Siêu Lượng Tử ⚛ 6789 • Siêu Trí Tuệ 🤖 6788 • Siêu Phần Mềm ⚙ 6776</p>
-<p><small>10 Link Con chạy trên Backend CFP+. Notion và Canva là nguồn phụ.</small></p></section>
+<p><small>10 Link Con chạy trên Backend CFP+. Notion và Canva là nguồn phụ.</small></p>
+<p><small>Cổng duy nhất: <a href="{HUB69}">HUB 69</a></small></p></section>
 <section class="section" data-testid="office-profile"><h2>Hồ sơ</h2><ul>
 <li>Trạng thái: {_e(hs['status'])} • Chương: {_e(hs['chapter'] if hs['chapter'] is not None else str(hs['chapter_by_first_digit']) + ' (theo chữ số đầu)')} • Nhóm: {_e(hs['group_by_first_digit'])}</li>
 <li>Nguồn: {_e(', '.join(map(str, hs['sources'])) or 'chưa có')}</li>
