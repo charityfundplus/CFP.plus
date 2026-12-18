@@ -349,3 +349,99 @@ def test_supervisor_cli_help_runs_with_stdlib_only():
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "cfp_supervisor.py"), "--help"],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "--ops-db" in r.stdout
+
+
+# ---------- F-505-1 (87783): token không được đi qua proxy hay theo chuyển hướng ----------
+
+class _Recorder:
+    """Máy nghe HTTP cục bộ ghi lại mọi yêu cầu (đường dẫn + header Authorization)."""
+
+    def __init__(self, status=200, body=b'{"overall": "OK", "actions": []}', location=None):
+        import http.server
+        import threading
+        rec = self
+        self.hits = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def _do(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                if n:
+                    self.rfile.read(n)
+                rec.hits.append((self.command, self.path, self.headers.get("Authorization")))
+                self.send_response(status)
+                if location:
+                    self.send_header("Location", location)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_GET = do_POST = _do
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+def _set_fake_proxy(monkeypatch, proxy_port):
+    for k in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(k, raising=False)
+    for k in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(k, f"http://127.0.0.1:{proxy_port}")
+
+
+def test_supervisor_token_never_reaches_proxy(monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import urllib.request
+
+    import cfp_supervisor as sv
+    proxy, target = _Recorder(), _Recorder()
+    try:
+        _set_fake_proxy(monkeypatch, proxy.port)
+        url = f"http://127.0.0.1:{target.port}/ops/api/checks/run"
+        # Kiểm môi trường thử có thật: urlopen mặc định đi qua proxy giả này (đúng lỗi 87783 bắt được).
+        with urllib.request.urlopen(urllib.request.Request(url, data=b"", method="POST",
+                                                           headers={"Authorization": "Bearer probe"}), timeout=5):
+            pass
+        assert len(proxy.hits) == 1 and proxy.hits[0][2] == "Bearer probe"
+        proxy.hits.clear()
+        target.hits.clear()
+
+        tok = "op-t0k-proxy-test"
+        for _ in range(4):
+            assert sv._post_checks(url, tok, 5)["ok"] is True
+            assert sv._get(f"http://127.0.0.1:{target.port}/health", 5) == 200
+        assert proxy.hits == []                                    # không một yêu cầu nào tới proxy
+        assert sum(1 for h in target.hits if h[2] == f"Bearer {tok}") == 4
+        assert all(h[2] is None for h in target.hits if h[1] == "/health")
+    finally:
+        proxy.close()
+        target.close()
+
+
+def test_supervisor_does_not_follow_redirects_with_token(monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import cfp_supervisor as sv
+    sink = _Recorder()
+    redir = _Recorder(status=302, body=b"", location=f"http://127.0.0.1:{sink.port}/stolen")
+    try:
+        for k in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+            monkeypatch.delenv(k, raising=False)
+        r = sv._post_checks(f"http://127.0.0.1:{redir.port}/ops/api/checks/run", "op-t0k-redirect", 5)
+        assert r == {"ok": False, "status": 302}
+        assert sink.hits == []
+    finally:
+        sink.close()
+        redir.close()
+
+
+def test_supervisor_has_no_default_urlopen_path():
+    src = (ROOT / "scripts" / "cfp_supervisor.py").read_text(encoding="utf-8")
+    assert "urlopen(" not in src and "ProxyHandler({})" in src

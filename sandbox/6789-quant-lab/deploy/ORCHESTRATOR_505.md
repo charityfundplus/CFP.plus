@@ -27,7 +27,8 @@ Lớp này không phải lõi thứ hai: chỉ đọc và bảo trì qua `Gatewa
 - Chuỗi audit hỏng là CRITICAL: không tự sửa, chỉ ghi sự cố và lập đề xuất.
 - Thay đổi quan trọng chỉ là **đề xuất** (`PROPOSED`). Duyệt/bác cần token Human Governance (`CFPQ_HG_TOKEN`) và mã quyết định;
   không có token thì cổng đóng (503). Duyệt chỉ ghi nhận, `applied` luôn là `false`; máy không tự áp dụng, không tự ACK.
-- Giới hạn khởi động lại mỗi giờ; vượt giới hạn thì dừng và lập đề xuất. Token chỉ gửi tới địa chỉ loopback.
+- Giới hạn khởi động lại mỗi giờ; vượt giới hạn thì dừng và lập đề xuất. Token chỉ gửi tới địa chỉ loopback,
+  gọi thẳng không qua proxy (bỏ qua HTTP_PROXY và proxy hệ thống Windows) và không theo chuyển hướng.
 - Trang `/ops/` không chứa dữ liệu hay bí mật; dữ liệu cần token vận hành (giữ trong sessionStorage của trình duyệt).
 
 ## Chạy (giống nhau trên Windows, Linux, máy chủ riêng)
@@ -43,7 +44,7 @@ Biến môi trường như phần P3 của `windows/README_WINDOWS.md`, thêm:
 
 ```
 python scripts/cfp_supervisor.py --sandbox --health-url http://127.0.0.1:8765/health \
-  --checks-url http://127.0.0.1:8765/ops/api/checks/run --checks-every 300 \
+  --checks-url http://127.0.0.1:8765/ops/api/checks/run --interval 10 --checks-every 30 \
   --ops-db <thư mục dữ liệu>/ops-supervisor.sqlite --log-file <thư mục log>/supervisor.jsonl \
   -- python -m uvicorn cfpq.ops.app:app_from_env --factory --host 127.0.0.1 --port 8765
 ```
@@ -55,4 +56,4 @@ Trên Render hiện có, muốn có `/ops/` phải đổi lệnh khởi động 
 
 ## Kiểm chứng
 
-`python -m pytest tests/test_ops_orchestrator.py -q` (21 kiểm thử) và toàn bộ `python -m pytest -q`.
+`python -m pytest tests/test_ops_orchestrator.py -q` (24 kiểm thử) và toàn bộ `python -m pytest -q`.

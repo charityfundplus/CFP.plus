@@ -12,6 +12,7 @@ bất kỳ nền tảng điều phối ngoài nào.
 - Ngoài Sandbox: chỉ ghi sự cố và dừng giám sát khi tiến trình đã thoát (không tự sửa).
 - Mỗi --checks-every vòng: gọi POST /ops/api/checks/run (tự kiểm tra) bằng token đọc từ biến CFPQ_API_TOKEN.
   Token chỉ được gửi tới địa chỉ loopback (127.0.0.1, localhost, ::1); không in token ra nhật ký.
+  Mọi lần gọi đi thẳng, không qua proxy (kể cả HTTP_PROXY và proxy hệ thống) và không theo chuyển hướng.
 
 Mã thoát: 0 dừng theo yêu cầu/hết vòng • 2 tiến trình thoát ngoài Sandbox • 3 vượt giới hạn khởi động lại (chờ HG).
 """
@@ -38,9 +39,21 @@ LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 CHECK = "process_down"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Không đi theo chuyển hướng: urllib mang cả header Authorization sang địa chỉ mới."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        return None
+
+
+# Gọi thẳng, KHÔNG qua proxy (bỏ HTTP_PROXY/HTTPS_PROXY và proxy hệ thống Windows), không theo chuyển hướng.
+# Lý do: urlopen mặc định đi qua proxy, nên token vận hành có thể rời máy dù URL là 127.0.0.1 (87783, F-505-1).
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
 def _get(url: str, timeout: float) -> int:
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:    # noqa: S310 — URL do người vận hành cấu hình
+        with _DIRECT.open(url, timeout=timeout) as r:    # URL do người vận hành cấu hình
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
@@ -54,7 +67,7 @@ def _post_checks(url: str, token: str, timeout: float) -> dict:
         return {"ok": False, "reason": "Chỉ gửi token tới địa chỉ loopback"}
     req = urllib.request.Request(url, data=b"", method="POST", headers={"Authorization": f"Bearer {token}"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:     # noqa: S310
+        with _DIRECT.open(req, timeout=timeout) as r:
             body = json.loads(r.read().decode("utf-8"))
             return {"ok": True, "overall": body.get("overall"), "actions": len(body.get("actions", []))}
     except urllib.error.HTTPError as e:
