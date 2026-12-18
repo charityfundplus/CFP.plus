@@ -25,13 +25,13 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $stamp = (Get-Date).ToUniversalTime().AddHours(7).ToString("yyyyMMdd-HHmmss")
-$ev = [ordered]@{ schema = "cfp-temporal-backup-restore/3"; script_version = "0.4.0"; t_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); t_utc7 = $stamp
+$ev = [ordered]@{ schema = "cfp-temporal-backup-restore/3"; script_version = "0.4.1"; t_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); t_utc7 = $stamp
     host = $env:COMPUTERNAME; db = $DbPath; checks = @(); verdict = $null; verdict_note = $null; gate_open = $false
     serve_test = [ordered]@{ required = $true; ran = $false; ok = $false; skipped_reason = $null; port = $TestPort; pid = $null; db_file = $null
         out_log = $null; err_log = $null; listening = $false
         live_readable = $false; restored_readable = $false; restored_ge_live = $false
         workflows_live = $null; workflows_restored = $null                       # tổng (số nguyên), dùng cho verify_restore_gate của 87788
-        workflows_live_by_ns = $null; workflows_restored_by_ns = $null; workflows_live_after_by_ns = $null; count_errors = @()
+        workflows_live_by_ns = $null; workflows_restored_by_ns = $null; workflows_live_after_by_ns = $null; count_errors = @(); native_stderr = @()
         temp_stopped = $null; live_unaffected = $null } }
 # part: core / serve = chưa đạt thì FAIL; partial = chưa đạt thì PARTIAL (cổng đóng, không phải lỗi dữ liệu).
 function Check($name, [bool]$ok, $detail, [string]$part = "core") { $script:ev.checks += [ordered]@{ check = $name; part = $part; ok = $ok; detail = "$detail" }; Write-Host ("  [" + $(if ($ok) { "ĐẠT" } else { "CHƯA ĐẠT" }) + "] $name • $detail") }
@@ -56,23 +56,38 @@ function Finish {
     Write-Host "Evidence: $f"
     Write-Host "SHA256  : $sha"
 }
+# Gọi chương trình ngoài mà không để dòng stderr thành lỗi dừng (Windows PowerShell 5.1 + "Stop" coi mỗi dòng stderr qua 2>&1 là lỗi).
+# Trả về stdout, stderr và mã thoát riêng; việc đạt/không đạt chỉ xét mã thoát và nội dung stdout, như trước.
+function Invoke-Native($exe, [string[]]$argList) {
+    $ErrorActionPreference = "Continue"
+    $global:LASTEXITCODE = 0
+    $all = @(& $exe @argList 2>&1)
+    $code = $LASTEXITCODE
+    $err = @($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    $out = @($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    return [pscustomobject]@{ out = $out; err = $err; code = $code }
+}
+function Note-Stderr($what, $r) { if ($r.err.Count) { $script:ev.serve_test.native_stderr += [ordered]@{ call = $what; exit_code = $r.code; lines = @($r.err | Select-Object -First 5) } } }
 function Run-Py($argList) {
-    $out = & $Python -I (Join-Path $PSScriptRoot "cfp_sqlite_backup.py") @argList 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "python: $($out -join ' ')" }
-    return (($out | Where-Object { $_ -match '^\{' }) -join "") | ConvertFrom-Json
+    $r = Invoke-Native $Python (@("-I", (Join-Path $PSScriptRoot "cfp_sqlite_backup.py")) + @($argList))
+    Note-Stderr "python cfp_sqlite_backup.py $($argList[0])" $r
+    if ($r.code -ne 0) { throw "python: $(($r.out + $r.err) -join ' ')" }
+    return (($r.out | Where-Object { $_ -match '^\{' }) -join "") | ConvertFrom-Json
 }
 # Đếm Workflow từng namespace (bỏ temporal-system). Lệnh lỗi hoặc không có số -> ok=false, KHÔNG tính là 0.
 function Count-Workflows($addr) {
     $res = [ordered]@{ ok = $false; by_ns = [ordered]@{}; total = $null; errors = @() }
     try {
-        $raw = @(& $TemporalExe operator namespace list --address $addr -o jsonl 2>&1)
-        if ($LASTEXITCODE -ne 0) { $res.errors += "namespace list ($addr) mã $LASTEXITCODE"; return $res }
-        $ns = @($raw | Where-Object { "$_" -match '^\s*\{' } | ForEach-Object { "$_" | ConvertFrom-Json })
+        $nl = Invoke-Native $TemporalExe @("operator", "namespace", "list", "--address", $addr, "-o", "jsonl")
+        Note-Stderr "temporal operator namespace list ($addr)" $nl
+        if ($nl.code -ne 0) { $res.errors += "namespace list ($addr) mã $($nl.code)"; return $res }
+        $ns = @($nl.out | Where-Object { "$_" -match '^\s*\{' } | ForEach-Object { "$_" | ConvertFrom-Json })
         foreach ($n in $ns) {
             $name = if ($n.namespaceInfo) { $n.namespaceInfo.name } else { $n.name }
             if (-not $name -or $name -eq "temporal-system") { continue }
-            $out = & $TemporalExe workflow count --address $addr --namespace $name -o json 2>&1
-            $code = $LASTEXITCODE
+            $wc = Invoke-Native $TemporalExe @("workflow", "count", "--address", $addr, "--namespace", $name, "-o", "json")
+            Note-Stderr "temporal workflow count $name ($addr)" $wc
+            $out = $wc.out; $code = $wc.code
             $c = $null; try { $c = ($out | Where-Object { "$_" -match '\{' } | Out-String) | ConvertFrom-Json } catch {}
             # Chỉ nhận trường "count" có thật trong JSON (PowerShell tự cho mọi đối tượng thuộc tính .Count = 1).
             $hasCount = $c -and ($c.PSObject.Properties.Name -ccontains "count")

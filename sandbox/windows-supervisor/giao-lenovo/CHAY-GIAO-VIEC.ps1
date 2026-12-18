@@ -13,7 +13,8 @@ param(
     [string]$Commit = ""
 )
 $ErrorActionPreference = "Continue"
-$RunnerVersion = "0.4.0"
+$RunnerVersion = "0.4.1"
+$RunStartUtc = (Get-Date).ToUniversalTime(); $RunStartUtc = $RunStartUtc.AddTicks(-($RunStartUtc.Ticks % [TimeSpan]::TicksPerSecond))   # làm tròn xuống giây, như t_utc của Evidence
 $Sup = Split-Path -Parent $PSScriptRoot
 if (-not $DbPath) { $DbPath = Join-Path $Root "Temporal\temporal.db" }
 $BackupRoot = Join-Path $Root "backups"
@@ -24,7 +25,7 @@ New-Item -ItemType Directory -Force -Path $Pub, $Prv | Out-Null
 try { Start-Transcript -LiteralPath (Join-Path $Prv "transcript.txt") -Force | Out-Null } catch {}
 
 $sum = [ordered]@{ schema = "cfp-lenovo-handoff-run/1"; runner_version = $RunnerVersion; package_commit = $Commit
-    t_utc_start = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); stamp_utc7 = $stamp; host = $env:COMPUTERNAME
+    t_utc_start = $RunStartUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"); stamp_utc7 = $stamp; host = $env:COMPUTERNAME
     ps_version = "$($PSVersionTable.PSVersion)"; ps_edition = "$($PSVersionTable.PSEdition)"; mode = "Observe"
     db_path = $DbPath; steps = @(); notes = @() }
 function Hdr($t) { Write-Host ""; Write-Host "==== $t ====" }
@@ -78,7 +79,8 @@ $last = ReadJson (Join-Path $BackupRoot "LAST_RESTORE_TEST.json")
 $bev = if ($last) { ReadJson $last.evidence } else { $null }
 function UtcOf($v) { if ($v -is [datetime]) { if ($v.Kind -eq "Utc") { return $v }; return $v.ToUniversalTime() }; try { return [datetime]::Parse([string]$v, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) } catch { return $null } }
 $bt = if ($bev) { UtcOf $bev.t_utc } else { $null }
-$fresh = [bool]($last -and $bt -and ((Get-Date).ToUniversalTime() - $bt).TotalMinutes -lt 120)
+# Evidence chỉ tính là của lần chạy này khi giờ ghi trong đó không sớm hơn lúc lần chạy bắt đầu (yêu cầu của 87783).
+$fresh = [bool]($last -and $bt -and $bt -ge $RunStartUtc)
 $sum.backup = [ordered]@{ verdict = $(if ($bev) { $bev.verdict } else { $null }); verdict_note = $(if ($bev) { $bev.verdict_note } else { $null }); gate_open = $(if ($bev) { $bev.gate_open } else { $null })
     from_this_run = [bool]$fresh; evidence_sha256 = $(if ($last) { $last.sha256 } else { $null })
     workflows_live = $(if ($bev) { $bev.serve_test.workflows_live } else { $null }); workflows_restored = $(if ($bev) { $bev.serve_test.workflows_restored } else { $null })
@@ -125,6 +127,15 @@ foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File)) {
 if ($moved.Count) { $sum.moved_to_private = $moved; $sum | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "tong-ket.json") -Encoding UTF8 }
 $lines = foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File | Where-Object { $_.Name -ne "SHA256SUMS" } | Sort-Object Name)) { (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + "  " + $f.Name }
 [IO.File]::WriteAllText((Join-Path $Pub "SHA256SUMS"), (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+# Một tệp văn bản gộp mọi tệp công khai, để đính kèm khi ứng dụng không nhận .zip. Mỗi phần có SHA256 để đối chiếu với SHA256SUMS.
+$gop = Join-Path $OutDir "evidence-lenovo-$stamp.txt"
+$parts = @("CFP+ • Evidence Lenovo • $stamp (UTC+7) • gói $Commit", "Mỗi phần nằm giữa ===== BẮT ĐẦU tên ===== và ===== KẾT THÚC tên =====; SHA256 tính trên tệp gốc trong cong-khai.", "")
+foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File | Sort-Object { if ($_.Name -eq "SHA256SUMS") { 0 } else { 1 } }, Name)) {
+    $parts += "===== BẮT ĐẦU $($f.Name) • sha256 $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) ====="
+    $parts += ([IO.File]::ReadAllText($f.FullName)).TrimEnd()
+    $parts += "===== KẾT THÚC $($f.Name) ====="; $parts += ""
+}
+[IO.File]::WriteAllText($gop, ($parts -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
 $zip = Join-Path $OutDir "evidence-lenovo-$stamp.zip"
 try { Compress-Archive -Path (Join-Path $Pub "*") -DestinationPath $zip -Force } catch { Write-Host "  Không nén được: $($_.Exception.Message)" }
 
@@ -135,6 +146,8 @@ if (@($sum.backup.count_errors).Count) { Write-Host "  count_errors       : $(@(
 Write-Host "  Temporal/Worker    : $(if ($sum.live_untouched) { 'vẫn chạy, không bị đụng' } else { 'CẦN XEM NGAY' })"
 if ($moved.Count) { Write-Host "  Chuyển sang riêng  : $(($moved | ForEach-Object { $_.file + ' (' + $_.why + ')' }) -join '; ')" }
 Write-Host "  Evidence công khai : $Pub"
+Write-Host "  Tệp văn bản gộp    : $gop"
+Write-Host ("  SHA256 tệp gộp     : " + (Get-FileHash -LiteralPath $gop -Algorithm SHA256).Hash.ToLowerInvariant())
 if (Test-Path -LiteralPath $zip) { Write-Host "  Tệp nén            : $zip"; Write-Host ("  SHA256 tệp nén     : " + (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()) }
 Write-Host "  KHÔNG khởi động lại Windows. Chờ 87783 xác nhận Evidence."
 try { Stop-Transcript | Out-Null } catch {}

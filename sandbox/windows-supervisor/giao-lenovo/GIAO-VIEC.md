@@ -6,10 +6,10 @@ Lần chạy này chỉ để lấy Evidence. 87783 sẽ đọc Evidence trướ
 
 ## 1. Lệnh duy nhất cần chạy
 
-Mở **Windows PowerShell** (không cần quyền quản trị) rồi dán một dòng. Thay `<COMMIT>` bằng SHA 40 ký tự trong tin giao việc. Đó là commit chứa chính tệp này, và cũng là kết quả của `git log -1 --format=%H` trên nhánh gói.
+Mở **Windows PowerShell** (không cần quyền quản trị) rồi dán một dòng. Thay `<COMMIT>` bằng SHA 40 ký tự trong tin giao việc (commit chứa chính tệp này). Thay `<SHA256_TAI_VA_CHAY>` bằng SHA256 của `TAI-VA-CHAY.ps1` trong tin giao việc. Tệp này không ghi được SHA đó, vì SHA của `TAI-VA-CHAY.ps1` phụ thuộc vào tệp này.
 
 ```powershell
-$c='<COMMIT>'; $f="$env:TEMP\tai-va-chay-$c.ps1"; (New-Object Net.WebClient).DownloadFile("https://raw.githubusercontent.com/charityfundplus/cfp.plus/$c/sandbox/windows-supervisor/giao-lenovo/TAI-VA-CHAY.ps1",$f); powershell -NoProfile -ExecutionPolicy Bypass -File $f -Commit $c
+$c='<COMMIT>'; $h='<SHA256_TAI_VA_CHAY>'; $f="$env:TEMP\tai-va-chay-$c.ps1"; (New-Object Net.WebClient).DownloadFile("https://raw.githubusercontent.com/charityfundplus/cfp.plus/$c/sandbox/windows-supervisor/giao-lenovo/TAI-VA-CHAY.ps1",$f); if ((Get-FileHash $f -Algorithm SHA256).Hash.ToLower() -ne $h) { 'DUNG: TAI-VA-CHAY.ps1 sai SHA256' } else { powershell -NoProfile -ExecutionPolicy Bypass -File $f -Commit $c -ExpectSelfSha256 $h }
 ```
 
 Nếu máy đã có bản sao kho ở đúng commit đó, chạy thẳng:
@@ -20,7 +20,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\sandbox\windows-supervisor
 
 `TAI-VA-CHAY.ps1` tải đúng 14 tệp của gói ở commit đã ghim. Nó kiểm SHA256 từng tệp, và dừng mà không chạy gì nếu có tệp lệch. Sau đó nó gọi `CHAY-GIAO-VIEC.ps1`.
 
-Mã thoát `0` nghĩa là: đối chiếu DB PASS, sao lưu + khôi phục PASS, và Temporal/Worker không bị đụng. Mọi trường hợp khác là `1`, còn `2` là tải về lệch SHA256.
+Mã thoát `0` nghĩa là: đối chiếu DB PASS, sao lưu + khôi phục PASS, và Temporal/Worker không bị đụng. Mọi trường hợp khác là `1`. Mã `2` là có tệp tải về lệch SHA256, mã `3` là chính `TAI-VA-CHAY.ps1` lệch SHA256; cả hai trường hợp đều không chạy bước nào. Mã `0` còn đòi Evidence sao lưu có giờ không sớm hơn lúc lần chạy bắt đầu.
 
 ## 2. Lệnh đó làm gì, theo thứ tự
 
@@ -58,22 +58,29 @@ C:\Users\ai69\AppData\Local\CFP-HUB69\giao-lenovo-evidence\<giờ UTC+7>\
         precheck.json, tong-ket.json, LAST_RESTORE_TEST.json, <Evidence sao lưu>.json,
         serve.err.tail200.txt, supervisor-heartbeat.json, status-lenovo.json/.md, SHA256SUMS
     rieng\          ← CHỈ giữ trên máy (transcript, nhật ký, supervisor.json có dòng lệnh Worker)
+    evidence-lenovo-<giờ>.txt   ← MỘT tệp văn bản gộp mọi tệp của cong-khai (SHA256SUMS đứng đầu, mỗi phần có SHA256)
     evidence-lenovo-<giờ>.zip   ← nén của cong-khai
 ```
 
 Cách đưa Evidence tới chỗ 87783 đọc trực tiếp, theo thứ tự ưu tiên:
 
 1. Nếu phiên ở Lenovo có quyền đẩy lên `charityfundplus/CFP.plus`: chép **chỉ thư mục `cong-khai`** vào `evidence/lenovo-supervisor/<giờ UTC+7>/` trên nhánh sandbox `sandbox/lenovo-supervisor-evidence` (tạo mới nếu chưa có, không đụng nhánh khác), commit, đẩy. Sau đó báo SHA commit và SHA256 tệp zip. Không bao giờ đẩy `rieng`.
-2. Nếu không có quyền đẩy: giữ nguyên thư mục. Khi anh Diệm về, anh đính kèm tệp zip trong Claude Duet, và 87783 đối chiếu SHA256.
+2. Nếu không có quyền đẩy: anh Diệm đính kèm **tệp văn bản gộp** `evidence-lenovo-<giờ>.txt` vào chat Claude Duet (ứng dụng có thể không nhận .zip), kèm dòng SHA256 của tệp đó. Nếu chat không nhận tệp .txt lớn, đính kèm từng tệp trong `cong-khai`, bắt đầu bằng `tong-ket.json` và `SHA256SUMS`. 87783 tách từng phần và đối chiếu với `SHA256SUMS`.
+
+Dòng PowerShell này in đường dẫn và SHA256 của tệp gộp mới nhất, rồi mở Explorer ở thư mục `cong-khai` mới nhất, chọn sẵn `tong-ket.json`:
+
+```powershell
+$d=Get-ChildItem "$env:LOCALAPPDATA\CFP-HUB69\giao-lenovo-evidence" -Directory | Sort-Object Name | Select-Object -Last 1; $t=Get-ChildItem $d.FullName -Filter "evidence-lenovo-*.txt" | Select-Object -First 1; $t.FullName; (Get-FileHash $t.FullName -Algorithm SHA256).Hash.ToLower(); explorer.exe /select,"$(Join-Path $d.FullName 'cong-khai\tong-ket.json')"
+```
 
 Tin báo kèm (mẫu):
 
 ```
 Lenovo • Supervisor v0.4 • lần chạy <giờ UTC+7>
-Gói commit: <COMMIT>   Mã thoát: <0/1>
+Gói commit: <COMMIT>   Mã thoát: <0/1/2/3>
 Đối chiếu DB: <PASS/FAIL>   Sao lưu + khôi phục: <PASS/PARTIAL/FAIL>   Workflow khôi phục/đang chạy: <x>/<y>
 Temporal/Worker: <vẫn chạy / CẦN XEM>   PowerShell: <ps_version>
-Evidence: <đường dẫn nhánh hoặc "zip chờ anh đính kèm">   SHA256 zip: <...>
+Evidence: <đường dẫn nhánh hoặc "tệp gộp chờ anh đính kèm">   SHA256 tệp gộp: <...>
 Nhờ 87783 kiểm chứng. Chưa khởi động lại Windows.
 ```
 
