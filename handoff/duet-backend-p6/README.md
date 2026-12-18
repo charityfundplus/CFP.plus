@@ -11,9 +11,10 @@ Theo chỉ thị của Anh Diệm 18/12/2026 04:21Z, mục 11: bàn giao qua kho
 | ADDENDUM-03 | Điều kiện nối lần B (Gateway lên PostgreSQL) |
 | ADDENDUM-04 | Chuỗi key=value lọt sang SQLite; trường backend cho /gw3/status |
 | ADDENDUM-05 | Khôi phục HG và cân bằng cho Team nhiệm vụ; huy động tự động trong phạm vi đã duyệt (đề xuất, Anh quyết quy tắc cuối) |
+| ADDENDUM-06 | Theo quyết định HG 04:42Z: bỏ trần 12, một phạm vi ủy quyền thử nghiệm 7 ngày (nhật ký, thu hồi), giữ 3:1; thay phần mức nền của ADDENDUM-05 |
 
 Ghi chú:
 - Mã deploy Render được thay bằng mô tả. Mã dự án Supabase và dịch vụ Render đã có sẵn trong repo.
 - Tệp kèm (repro_role_grants_v3.py, mobilization_ref.py, 12 test, kết quả chạy) nằm trong thư mục dự án `handoff-backend-merge-p6/` với SHA256SUMS riêng; không đưa vào repo vì nhánh này chỉ chứa tài liệu.
 - Không merge nhánh này vào main hay sandbox/cfp-backend-integration nếu Anh chưa duyệt.
-- 7e542ea không được deploy cho tới khi sửa phần Governance (ADDENDUM-05) và 87783 kiểm lại.
+- 7e542ea không được deploy cho tới khi sửa phần Governance (ADDENDUM-05, ADDENDUM-06) và 87783 kiểm lại.
