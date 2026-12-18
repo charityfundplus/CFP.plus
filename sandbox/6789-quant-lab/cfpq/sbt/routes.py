@@ -141,6 +141,16 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
         if p is not None and p.sbt_id != sbt_id:
             raise HTTPException(403, f"Token của {p.agent} gắn với Siêu Bộ Tam {p.sbt_id}, không phải {sbt_id}")
 
+    def lead_or_hg(p, sbt_id: str) -> None:
+        """ADDENDUM-12 điểm 1: sửa Team và tạo nhiệm vụ chỉ dành cho người dẫn dắt nhánh (token của chính người
+        dẫn dắt, đúng nhánh) hoặc tác nhân có write_noncanonical cấp qua cổng Human Governance. Thành viên hỗ trợ
+        mang token read/propose/offline_access bị 403. Operator (p is None) đi theo luật operator_ok của route."""
+        if p is None or "write_noncanonical" in p.scopes:
+            return
+        if call(store.branch_lead, sbt_id, p.branch) != p.agent:
+            raise HTTPException(403, "Sửa Team hoặc tạo nhiệm vụ chỉ dành cho người dẫn dắt nhánh "
+                                     "hoặc qua cổng Human Governance (write_noncanonical)")
+
     def call(fn, *a, **k):
         try:
             return fn(*a, **k)
@@ -178,11 +188,13 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
     @r.put("/{sbt_id}/team")
     def team(sbt_id: str, body: TeamIn, a=Depends(actor("propose", operator_ok=True))) -> dict:
         own(a[1], sbt_id)
+        lead_or_hg(a[1], sbt_id)
         return call(store.set_team, sbt_id, _support(body), a[0])
 
     @r.post("/{sbt_id}/missions", status_code=201)
     def mission(sbt_id: str, body: MissionIn, a=Depends(actor("propose"))) -> dict:
         own(a[1], sbt_id)
+        lead_or_hg(a[1], sbt_id)
         return call(store.clone_mission, sbt_id, body.title, a[0], body.from_mission)
 
     @r.get("/missions/{mission_key}")
@@ -191,7 +203,9 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
 
     @r.put("/missions/{mission_key}/team")
     def mission_team(mission_key: str, body: TeamIn, a=Depends(actor("propose"))) -> dict:
-        own(a[1], call(store.get_mission, mission_key)["sbt_id"])
+        msbt = call(store.get_mission, mission_key)["sbt_id"]
+        own(a[1], msbt)
+        lead_or_hg(a[1], msbt)
         return call(store.set_mission_team, mission_key, _support(body), a[0])
 
     @r.post("/{sbt_id}/decisions", status_code=201)
