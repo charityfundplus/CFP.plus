@@ -14,3 +14,4 @@
 | Thời điểm (UTC+7) | Hành động | Evidence |
 |---|---|---|
 | 18/12/2026 ~11:55 | Lưu gói 10 Artifact (5 trang, 5 Docs) + KIEM-KE.md + SHA256SUMS | Gói zip gửi 505: sha256 e8eb1d09d009ae8f2c8025f0aadd3a42eab347d3e7c28dd5cdf209cdcfcf943a; commit này |
+| 18/12/2026 ~12:05 | Chạy thử chuyển 158 Website sang Mẫu Gốc (chỉ đọc): 154/158 giữ nguyên 100%, 4 chỉ khác nhãn điều hướng, 0 đường dẫn mất | sandbox/artifacts-claude/chuyen-doi-158/BAO-CAO.json |
