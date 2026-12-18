@@ -15,11 +15,13 @@ import argparse
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 
 H = {"X-CFP-Forum": "1"}
-PW = "matkhau-office-p0"
+# Mật khẩu ngẫu nhiên mỗi lần chạy (kho công khai: không dùng mật khẩu cố định cho tài khoản tạo trên server thật).
+PW = "office-" + secrets.token_urlsafe(24)
 CID = "691121"  # Claude • Registry: 911 → 6911 → 69112 → 691121
 
 SAMPLE = {

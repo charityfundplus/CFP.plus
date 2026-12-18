@@ -7,6 +7,7 @@ verdict • reason codes • categories • trạng thái ID • PASS/FAIL. AUTO
 import argparse
 import hashlib
 import json
+import secrets
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -26,7 +27,7 @@ def run(base: str, cases_file: Path, allow_http: bool = False) -> dict:
     health = expect(u.get("/api/health"), 200)
     tag = uuid.uuid4().hex[:8]
     expect(u.post("/api/auth/register", headers=H, json={"email": f"agent-ev-{tag}@example.org",
-                                                         "password": f"agent-ev-{tag}-pw", "name": f"Agent Evidence {tag}"}), 200, 201)
+                                                         "password": secrets.token_urlsafe(24), "name": f"Agent Evidence {tag}"}), 200, 201)
     rows = []
     for c in doc["cases"]:
         r = expect(u.post("/api/office/answer-check", headers=H, json={
