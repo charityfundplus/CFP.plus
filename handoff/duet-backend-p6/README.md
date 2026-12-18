@@ -14,6 +14,7 @@ Theo chỉ thị của Anh Diệm 18/12/2026 04:21Z, mục 11: bàn giao qua kho
 | ADDENDUM-06 | Theo quyết định HG 04:42Z: bỏ trần 12, một phạm vi ủy quyền thử nghiệm (nhật ký, thu hồi), giữ 3:1; thay phần mức nền của ADDENDUM-05. Bản sửa 1: một mốc hết hạn 2026-12-25T04:42:00Z (11:42 ngày 25/12 UTC+7); không có token thì không có đường tự duyệt |
 | ADDENDUM-07 | Theo quyết định HG 18/12 12:26 và 12:29 (UTC+7): Claude Code giữ Backend, Duet giữ giao diện, Website, Văn Phòng Siêu Bộ Tam, Diễn đàn 3374; giữ 3:1; đường dẫn chuẩn cfp.plus/691121/; bảo vệ 9 tài liệu riêng tư; ưu tiên chu trình giao việc qua Diễn đàn 3374 |
 | ADDENDUM-08 | Checkpoint 87d06ba trước khi viết lại lịch sử riêng nhánh sandbox/cfp-backend-integration (chờ 87783 và Anh duyệt force push); đề nghị tạm dừng đẩy; phần sửa test PostgreSQL của Sandbox Builder |
+| ADDENDUM-09 | Kết quả bộ tự kiểm 87783 trên 87d06ba (SQLite 298/0/64, PG 373/1/1, Diễn đàn 157/0/38 và 194/0/1); test least_privilege dòng 178 cần Sandbox Builder sửa |
 
 Ghi chú:
 - Mã deploy Render được thay bằng mô tả. Mã dự án Supabase và dịch vụ Render đã có sẵn trong repo.
