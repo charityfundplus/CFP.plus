@@ -390,3 +390,35 @@ def test_t15_reader_role_least_privilege(w, ex):
                               "where grantee=:r order by 1"), {"r": w["reader"]}).all()
     from services.forum.office_agent import READER_TABLES
     assert sorted({t for t, _ in rows}) == sorted(READER_TABLES) and {p for _, p in rows} == {"SELECT"}
+
+
+def test_t17_chatgpt_readonly_template_internal(w):
+    """Thử nội bộ mẫu nối ChatGPT (MAU-NOI-CHATGPT.md): tác nhân thử mang tên mô tả, chỉ quyền read.
+    Đọc được việc gắn cho nó; mọi bước ghi bị chặn; hết hạn và thu hồi → 401. Không cấp token thật nào."""
+    h, c = w["issue"]("SI-6788-ho-tro@87783", "87783", "6788", scopes=("read",))
+    tid = w["task"]("T17 mau ChatGPT")
+    mk = w["mission"]("T17")
+    ok(w["bind"](tid, mk, "SI-6788-ho-tro@87783", "SI-6789-ho-tro@368"), 200)
+    b = w["bot"]
+    v = b.get(f"/api/office/agent/tasks/{tid}", headers={**H, **h})
+    assert v.status_code == 200 and v.json()["assignee_agent"] == "SI-6788-ho-tro@87783", v.text
+    assert b.get(f"/api/office/agent/tasks/{w['t3']}", headers={**H, **h}).status_code == 404   # việc không của nó
+    for action in ("ack", "start", "submit", "review"):
+        assert run(w, h, tid, action, {"decision": "ACCEPT", "notes": "thử"} if action == "review" else None
+                   ).status_code == 403, action
+    assert b.post(f"/api/office/agent/tasks/{tid}/evidence", json=EV, headers={**H, **h}).status_code == 403
+    assert b.put(f"/api/office/agent/tasks/{tid}/binding", json={}, headers={**H, **h}).status_code == 403
+    assert b.post("/api/office/tasks", json={"pair_id": w["flow"]["pair"], "title": "x"},
+                  headers={**H, **h}).status_code == 403
+    clk = w["clk"]
+    try:
+        clk.offset = 3601                                                       # token read mặc định 1 giờ
+        assert b.get(f"/api/office/agent/tasks/{tid}", headers={**H, **h}).status_code == 401
+    finally:
+        clk.offset = 0.0
+    assert b.get(f"/api/office/agent/tasks/{tid}", headers={**H, **h}).status_code == 200
+    assert w["g"].post(f"/auth/agents/{c}/revoke", headers=w["OP"]).status_code == 200
+    assert b.get(f"/api/office/agent/tasks/{tid}", headers={**H, **h}).status_code == 401
+    with create_engine(w["off_url"]).connect() as cn:
+        rows = " ".join(str(r[0]) for r in cn.execute(text("select data from audit_log")))
+    assert h["Authorization"].split()[1] not in rows
