@@ -141,23 +141,14 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
         if p is not None and p.sbt_id != sbt_id:
             raise HTTPException(403, f"Token của {p.agent} gắn với Siêu Bộ Tam {p.sbt_id}, không phải {sbt_id}")
 
-    def lead_or_hg(p, sbt_id: str) -> None:
-        """Tạo nhiệm vụ (nhân bản Team hiện có, không thêm hay bớt ai): người dẫn dắt nhánh bằng token của chính
-        mình, hoặc tác nhân có write_noncanonical cấp qua cổng Human Governance. Thành viên hỗ trợ bị 403."""
-        if p is None or "write_noncanonical" in p.scopes:
-            return
-        if call(store.branch_lead, sbt_id, p.branch) != p.agent:
-            raise HTTPException(403, "Tạo nhiệm vụ chỉ dành cho người dẫn dắt nhánh "
-                                     "hoặc qua cổng Human Governance (write_noncanonical)")
-
     def team_writer(p) -> None:
-        """THIET-KE dòng 1 + 87783 (G1, G8, G10): sửa thành viên Team gốc hoặc Team nhiệm vụ chỉ do operator
-        (đường operator_ok của route) hoặc tác nhân có write_noncanonical qua cổng Human Governance.
-        Token người dẫn dắt nhánh không sửa Team, kể cả nhánh của mình (giữ ngang quyền 3/3)."""
+        """THIET-KE mục 2 điểm 1 + 87783 (G1, G8, G10, M1, M4): sửa Team gốc, tạo hay nhân bản nhiệm vụ và sửa Team
+        nhiệm vụ không nhận token tác nhân thường, kể cả người dẫn dắt nhánh (giữ ngang quyền 3/3). Chỉ tác nhân có
+        write_noncanonical qua cổng Human Governance, hoặc operator ở route có operator_ok (chỉ Team gốc)."""
         if p is None or "write_noncanonical" in p.scopes:
             return
-        raise HTTPException(403, "Sửa thành viên Team chỉ do operator hoặc qua cổng Human Governance "
-                                 "(write_noncanonical); token tác nhân, kể cả người dẫn dắt, không sửa Team")
+        raise HTTPException(403, "Sửa Team hoặc tạo nhiệm vụ chỉ do operator (Team gốc) hoặc qua cổng Human "
+                                 "Governance (write_noncanonical); token tác nhân, kể cả người dẫn dắt, bị từ chối")
 
     def call(fn, *a, **k):
         try:
@@ -202,7 +193,7 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
     @r.post("/{sbt_id}/missions", status_code=201)
     def mission(sbt_id: str, body: MissionIn, a=Depends(actor("propose"))) -> dict:
         own(a[1], sbt_id)
-        lead_or_hg(a[1], sbt_id)
+        team_writer(a[1])
         return call(store.clone_mission, sbt_id, body.title, a[0], body.from_mission)
 
     @r.get("/missions/{mission_key}")

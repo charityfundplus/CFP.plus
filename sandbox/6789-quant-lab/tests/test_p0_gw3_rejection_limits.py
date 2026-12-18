@@ -47,10 +47,10 @@ def test_rejection_rows_are_limited_per_task_and_window():
 @pytest.mark.parametrize("bad", [0, -3, "1", "abc", 1.5, True, [1], {"f": 1}])
 def test_invalid_fence_over_http_is_422_and_audited(tmp_path, bad):
     from tests.test_p0_gw3_fencing import OP_H
-    from tests.test_p3_agent_auth import bearer, mk, tok
+    from tests.test_p3_agent_auth import bearer, hg_mission, mk, tok
     _, c = mk(tmp_path)
     sub = bearer(tok(c, "Lead SLT", "368", "6789").json())
-    mk368 = c.post("/sbt/368/missions", json={"title": "Thử fence sai"}, headers=sub).json()["mission_key"]
+    mk368 = hg_mission(c, sub, "368", "Thử fence sai").json()["mission_key"]
     w = tok(c, "6789-SBT-0", "368", "6789").json()
     g = {"credential_id": w["credential_id"], "scope": "execute_approved", "hg_ref": "HG-505-20261218",
          "role": "executor", "mission_key": mk368}

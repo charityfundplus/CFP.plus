@@ -6,7 +6,7 @@ phụ: mọi phép thử ở đây chạy không mạng, không Notion, không C
 """
 import pytest
 
-from tests.test_p3_agent_auth import OP, bearer, mk, tok
+from tests.test_p3_agent_auth import OP, bearer, hg_mission, mk, tok
 
 SLOTS = range(10)
 
@@ -122,10 +122,10 @@ def test_append_only_supersede(env):
 
 def test_live_slots_use_gateway3_and_mission(env):
     c, t = env
-    mkey = c.post("/sbt/368/missions", json={"title": "Vòng 368"}, headers=t["6789"]).json()["mission_key"]
+    mkey = hg_mission(c, t["6789"], "368", "Vòng 368").json()["mission_key"]
     assert c.post("/sbt/368/office/5", json={"title": "Điều phối", "mission_key": mkey},
                   headers=t["6789"]).status_code == 201
-    other_m = c.post("/sbt/3680/missions", json={"title": "x"}, headers=t["other"]).json()["mission_key"]
+    other_m = hg_mission(c, t["other"], "3680", "x").json()["mission_key"]
     assert c.post("/sbt/368/office/5", json={"title": "sai", "mission_key": other_m},
                   headers=t["6789"]).status_code == 409
     task = c.post("/sbt/368/gw3/tasks", json={"kind": "selftest", "seed": 1, "mission_key": mkey}, headers=t["6789"])

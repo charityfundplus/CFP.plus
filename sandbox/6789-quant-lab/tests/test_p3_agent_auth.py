@@ -39,6 +39,22 @@ def bearer(t):
     return {"Authorization": f"Bearer {t['token']}"}
 
 
+def hg_mission(c, h, sbt_id, title, hg="hg-s3cret", **body):
+    """Chuẩn bị: tạo nhiệm vụ qua cổng Human Governance (THIET-KE điểm 1, cách A của 87783).
+
+    Cấp write_noncanonical tạm cho credential của `h`, tạo nhiệm vụ, rồi thu hồi ngay, nên sau đó quyền của
+    credential trở lại như cũ. Chỉ là bước chuẩn bị của phép thử; điều kiện kiểm không đổi."""
+    cid = c.app.state.agent_auth.principal(h["Authorization"].split(" ", 1)[1]).credential_id
+    HGH = {"X-HG-Token": hg}
+    g = c.post("/auth/hg-grants", json={"credential_id": cid, "scope": "write_noncanonical",
+                                        "hg_ref": "HG-THU-TAO-NHIEM-VU"}, headers=HGH)
+    assert g.status_code == 200, g.text
+    r = c.post(f"/sbt/{sbt_id}/missions", json={"title": title, **body}, headers=h)
+    assert c.post(f"/auth/hg-grants/{g.json()['grant_id']}/revoke", headers=HGH).status_code == 200
+    assert "write_noncanonical" not in c.app.state.agent_auth.principal_by_credential(cid).scopes
+    return r
+
+
 def test_default_scopes_are_read_and_propose_only(tmp_path):
     _, c = mk(tmp_path)
     t = tok(c, "Lead SLT", "368", "6789").json()
@@ -85,7 +101,8 @@ def test_operator_cannot_act_as_agent(tmp_path):
 def test_agent_scoped_to_own_sbt_and_own_identity(tmp_path):
     _, c = mk(tmp_path)
     slt = bearer(tok(c, "Lead SLT", "368", "6789").json())
-    assert c.post("/sbt/368/missions", json={"title": "Website Chương 0"}, headers=slt).status_code == 201
+    assert c.post("/sbt/368/missions", json={"title": "Website Chương 0"}, headers=slt).status_code == 403
+    assert hg_mission(c, slt, "368", "Website Chương 0").status_code == 201                # tạo qua cổng HG
     assert c.post("/sbt/3680/missions", json={"title": "x"}, headers=slt).status_code == 403
     assert c.post("/sbt", json={"id": "87783", "leads": LEADS}, headers=slt).status_code == 403
     d = c.post("/sbt/368/decisions", json={"subject": "Nhân rộng"}, headers=slt).json()
@@ -107,7 +124,7 @@ def test_execute_requires_separate_hg_gate(tmp_path):
     _, c = mk(tmp_path)
     HG = {"X-HG-Token": "hg-s3cret"}
     sub = bearer(tok(c, "Lead SLT", "368", "6789").json())
-    mk368 = c.post("/sbt/368/missions", json={"title": "Nhiệm vụ thử"}, headers=sub).json()["mission_key"]
+    mk368 = hg_mission(c, sub, "368", "Nhiệm vụ thử").json()["mission_key"]
     w = tok(c, "6789-SBT-0", "368", "6789").json()
     body = {"worker_id": "6789-SBT-0", "sbt_id": "368", "branch": "6789", "capabilities": ["selftest"]}
     r = c.post("/gw3/workers", json=body, headers=bearer(w))
@@ -167,7 +184,7 @@ def test_exec_grant_expires_and_can_be_revoked(tmp_path):
     HG = {"X-HG-Token": "hg-s3cret"}
     store = app.state.sbt_store
     sub = bearer(tok(c, "Lead SLT", "368", "6789").json())
-    m = c.post("/sbt/368/missions", json={"title": "Nhiệm vụ có hạn"}, headers=sub).json()["mission_key"]
+    m = hg_mission(c, sub, "368", "Nhiệm vụ có hạn").json()["mission_key"]
     w = tok(c, "6789-SBT-0", "368", "6789").json()
     g = {"credential_id": w["credential_id"], "scope": "execute_approved", "hg_ref": "HG-505-20261217",
          "role": "executor", "mission_key": m, "ttl_s": 60}

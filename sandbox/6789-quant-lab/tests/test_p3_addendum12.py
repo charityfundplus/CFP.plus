@@ -1,8 +1,9 @@
 """ADDENDUM-12 điểm 1–4 • T10–T12 (+ cấp lại token) • Gateway 3.0, chạy trên SQLite và PostgreSQL.
 
 T10 offline_access không vượt 7 ngày.
-T11 token SI AI thường (thành viên hỗ trợ, read/propose) không sửa Team, không tạo nhiệm vụ. Token người dẫn dắt
-    tạo được nhiệm vụ (chỉ nhân bản Team, không thêm bớt ai) nhưng không sửa thành viên Team nào (THIET-KE dòng 1).
+T11 token SI AI (thành viên hỗ trợ hay người dẫn dắt) không sửa Team, không tạo nhiệm vụ. Sửa Team gốc do operator
+    hoặc cổng HG; tạo nhiệm vụ và sửa Team nhiệm vụ chỉ qua cổng HG (THIET-KE điểm 1, cách A của 87783).
+M1/M4 (87783, bản 5795271): token người dẫn dắt không tạo nhiệm vụ mới, không nhân bản nhiệm vụ có sẵn (403).
 G1/G8/G10 (87783, bản cb93586): người dẫn dắt không sửa nhánh khác, không bỏ người khỏi Team nhiệm vụ, không tự vào
     nhánh khác; một tác nhân chỉ thuộc một nhánh, áp cả cho đường operator và cổng HG.
 T12 rời Team thì mất quyền ở lần gọi kế tiếp; cổng HG không cấp executor cho người đã rời Team nhiệm vụ.
@@ -20,6 +21,7 @@ from sqlalchemy import select
 from cfpq.agent_auth import AgentCredential, HgGrant, TOKEN_ISSUE_MAX, TTL_OFFLINE_MAX_S
 from cfpq.api import create_app
 from cfpq.sbt.store import Audit
+from tests.test_p3_agent_auth import hg_mission
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 LEADS = {"6789": "Lead SLT", "6788": "Lead STT", "6776": "Lead SPM"}
@@ -88,7 +90,8 @@ def test_t11_support_member_cannot_edit_team_or_create_mission(tmp_path, dbk):
     assert c.put("/sbt/368/team", json=sup(), headers=m).status_code == 403
     assert c.post("/sbt/368/missions", json={"title": "x"}, headers=m).status_code == 403
     lead = B(tok(c, "Lead SLT"))
-    mk368 = c.post("/sbt/368/missions", json={"title": "Nhiệm vụ của người dẫn dắt"}, headers=lead)
+    assert c.post("/sbt/368/missions", json={"title": "x"}, headers=lead).status_code == 403    # dẫn dắt: không tạo
+    mk368 = hg_mission(c, lead, "368", "Nhiệm vụ qua cổng HG")
     assert mk368.status_code == 201
     key = mk368.json()["mission_key"]
     assert c.put(f"/sbt/missions/{key}/team", json=sup(), headers=m).status_code == 403
@@ -103,6 +106,25 @@ def test_t11_support_member_cannot_edit_team_or_create_mission(tmp_path, dbk):
     assert c.put("/sbt/368/team", json=sup(), headers=w).status_code == 200
     # operator vẫn đặt Team gốc như trước
     assert c.put("/sbt/368/team", json=sup(), headers={**OP, "X-CFP-Branch": "6788"}).status_code == 200
+
+
+def test_m1_m4_lead_token_cannot_create_or_clone_mission(tmp_path, dbk):
+    """87783 trên 5795271: token người dẫn dắt vẫn tạo được nhiệm vụ. Cách A: mọi token tác nhân nhận 403."""
+    app, c = mk(tmp_path, dbk)
+    st = app.state.sbt_store
+    lead = B(tok(c, "Lead SLT"))
+    n0 = len(st.get_sbt("368").get("missions", []))
+    r = c.post("/sbt/368/missions", json={"title": "M1"}, headers=lead)                          # M1: tạo mới
+    assert r.status_code == 403 and "Human Governance" in r.text
+    for b, who in (("6788", "Lead STT"), ("6776", "Lead SPM")):                                  # nhánh nào cũng vậy
+        assert c.post("/sbt/368/missions", json={"title": "M1"}, headers=B(tok(c, who, branch=b))).status_code == 403
+    src = hg_mission(c, lead, "368", "Nhiệm vụ gốc qua HG").json()["mission_key"]
+    r = c.post("/sbt/368/missions", json={"title": "M4", "from_mission": src}, headers=lead)    # M4: nhân bản
+    assert r.status_code == 403
+    assert c.post("/sbt/368/missions", json={"title": "x"}, headers=OP).status_code == 403      # operator cũng không
+    assert len(st.get_sbt("368").get("missions", [])) == n0 + 1                                  # chỉ bản qua HG
+    w = hg_writer(c)                                                                             # cổng HG: được
+    assert c.post("/sbt/368/missions", json={"title": "M4 qua HG", "from_mission": src}, headers=w).status_code == 201
 
 
 def _team_events(st, ref="368"):
@@ -130,7 +152,7 @@ def test_g8_lead_cannot_remove_member_from_mission_team(tmp_path, dbk):
     app, c = mk(tmp_path, dbk)
     st = app.state.sbt_store
     lead = B(tok(c, "Lead SLT", branch="6789"))
-    key = c.post("/sbt/368/missions", json={"title": "Nhiệm vụ G8"}, headers=lead).json()["mission_key"]
+    key = hg_mission(c, lead, "368", "Nhiệm vụ G8").json()["mission_key"]
     w0 = tok(c, "6776-SBT-0", branch="6776")
     gr = c.post("/auth/hg-grants", json={"credential_id": w0["credential_id"], "scope": "execute_approved",
                                          "hg_ref": "HG-THU-505", "role": "executor", "mission_key": key}, headers=HG)
@@ -200,7 +222,7 @@ def test_t12_hg_gate_checks_mission_team(tmp_path, dbk):
     app, c = mk(tmp_path, dbk)
     st = app.state.sbt_store
     lead = B(tok(c, "Lead SLT"))
-    key = c.post("/sbt/368/missions", json={"title": "Nhiệm vụ thử Team"}, headers=lead).json()["mission_key"]
+    key = hg_mission(c, lead, "368", "Nhiệm vụ thử Team").json()["mission_key"]
     w0 = tok(c, "6789-SBT-0")
     g = {"credential_id": w0["credential_id"], "scope": "execute_approved", "hg_ref": "HG-THU-505",
          "role": "executor", "mission_key": key}
