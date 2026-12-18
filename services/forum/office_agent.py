@@ -88,17 +88,28 @@ class AgentGate:
         return p
 
 
+def bearer_token(h: str) -> str:
+    """Tách token Bearer đúng một cách cho cả chặn danh sách trắng và đường tác nhân (87783: hai dấu cách lọt
+    danh sách trắng nếu hai nơi tách khác nhau). Trả "" nếu không phải Bearer."""
+    parts = (h or "").split(None, 1)
+    return parts[1].strip() if len(parts) == 2 and parts[0].lower() == "bearer" else ""
+
+
+DENY_HEADERS = {"Cache-Control": "no-store",
+                "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"}
+
+
 def install(app: FastAPI, engine: Engine, gate: AgentGate, current_user) -> None:
     """Gắn đường SI AI + chặn Bearer ngoài danh sách trắng. engine = CSDL Văn Phòng (cfp_office)."""
     bind_md.create_all(engine)
 
     @app.middleware("http")
     async def bearer_whitelist(request: Request, call_next):
-        h = request.headers.get("authorization", "")
-        if h.lower().startswith("bearer cfpa_") and request.url.path.startswith("/api/"):
+        tok = bearer_token(request.headers.get("authorization", ""))
+        if tok.startswith("cfpa_") and request.url.path.startswith("/api/"):
             if not any(request.method == m and rx.match(request.url.path) for m, rx in WHITELIST):
                 return JSONResponse({"detail": "Token SI AI không dùng được ở đường này (chỉ danh sách trắng)"},
-                                    status_code=403)
+                                    status_code=403, headers=DENY_HEADERS)
         return await call_next(request)
 
     app.include_router(build_router(engine, gate, current_user))
@@ -108,13 +119,13 @@ def build_router(engine: Engine, gate: AgentGate, current_user) -> APIRouter:
     r = APIRouter(prefix="/api/office/agent", tags=["office-agent"])
 
     def agent(request: Request):
-        h = request.headers.get("authorization", "")
-        if not h.lower().startswith("bearer cfpa_"):
+        tok = bearer_token(request.headers.get("authorization", ""))
+        if not tok.startswith("cfpa_"):
             raise HTTPException(401, "Cần token riêng của tác nhân (Bearer cfpa_…)")
-        return gate.check(h.split(None, 1)[1].strip())
+        return gate.check(tok)
 
     def human(request: Request) -> dict:
-        if request.headers.get("authorization", "").lower().startswith("bearer"):
+        if request.headers.get("authorization", "").strip().lower().startswith("bearer"):
             raise HTTPException(403, "Gắn nhiệm vụ chỉ do người giao việc (phiên đăng nhập), không do token")
         u = current_user(request)
         if not u:

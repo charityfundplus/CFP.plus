@@ -15,6 +15,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
 
 ADMIN = os.environ.get("CFP_AGENT_TEST_PG_ADMIN")
 GW3 = os.environ.get("CFP_GW3_SRC")
@@ -106,10 +107,15 @@ def w(tmp_path_factory):
         assert r.status_code == 201, r.text
         return r.json()["mission_key"]
 
-    # Role chỉ đọc của Diễn đàn: SbtStore + AgentAuth trên đúng 6 bảng
-    rbase = root.replace("postgres@", f"{reader}:{reader_pw}@", 1)
+    # Role chỉ đọc của Diễn đàn: SbtStore + AgentAuth trên đúng 6 bảng. Dựng URL theo đúng tên role chỉ đọc
+    # (87783: thay chuỗi "postgres@" sẽ lặng lẽ giữ tài khoản quản trị nếu tên quản trị khác).
+    reader_url = make_url(ADMIN).set(username=reader, password=reader_pw, database=sbt_db)
+    assert reader_url.username == reader and reader_url.username != make_url(ADMIN).username
+    reader_url = reader_url.render_as_string(hide_password=False)
     clk = Clock()
-    rstore = SbtStore(f"{rbase}/{sbt_db}?{q}", clock=clk)
+    rstore = SbtStore(reader_url, clock=clk)
+    with rstore.engine.connect() as c:
+        assert c.execute(text("select current_user")).scalar() == reader
     gate = AgentGate(AgentAuth(rstore, None))
 
     # Diễn đàn: auth + 2 diễn đàn SQLite tạm, Văn Phòng trên PG
@@ -151,7 +157,7 @@ def w(tmp_path_factory):
 
     yield dict(g=g, OP=OP, HG=HG, issue=issue, hg_grant=hg_grant, mission=mission, clk=clk, gate=gate, app=app,
                bot=bot, lead=lead, gov=gov, rev=rev, other=other, ids=ids, flow=flow, task=task, bind=bind, toks=toks,
-               sbt_url=sbt_url, off_url=off_url, reader_url=f"{rbase}/{sbt_db}?{q}", reader=reader, st=st,
+               sbt_url=sbt_url, off_url=off_url, reader_url=reader_url, reader=reader, st=st,
                setup_h=setup_h)
     st.dispose()
     rstore.engine.dispose()
@@ -371,6 +377,8 @@ def test_t14_bearer_rejected_outside_whitelist(w, ex):
 def test_t15_reader_role_least_privilege(w, ex):
     from sqlalchemy.exc import ProgrammingError
     e = create_engine(w["reader_url"])
+    with e.connect() as c:                                     # đúng role chỉ đọc, không phải tài khoản quản trị
+        assert c.execute(text("select current_user")).scalar() == w["reader"]
     assert w["gate"].auth.principal(ex["eh"]["Authorization"].split()[1]).agent == "SI-6789-ho-tro@368"
     denied = []
     for sql in ("insert into agent_credential(credential_id) values ('x')",
@@ -422,3 +430,48 @@ def test_t17_chatgpt_readonly_template_internal(w):
     with create_engine(w["off_url"]).connect() as cn:
         rows = " ".join(str(r[0]) for r in cn.execute(text("select data from audit_log")))
     assert h["Authorization"].split()[1] not in rows
+
+
+def test_t18_bearer_split_and_deny_headers(w, ex):
+    """87783: tách Bearer một cách cho cả hai nơi (hai dấu cách không lọt danh sách trắng); 403 có no-store + CSP."""
+    tok = ex["eh"]["Authorization"].split()[1]
+    b = w["bot"]
+    for hv in (f"Bearer  {tok}", f"bearer {tok}", f"Bearer\t{tok}", f"  Bearer {tok}"):
+        r = b.post("/api/office/tasks", json={"pair_id": w["flow"]["pair"], "title": "x"},
+                   headers={**H, "Authorization": hv})
+        assert r.status_code == 403 and "danh sách trắng" in r.text, (repr(hv), r.status_code)
+        assert r.headers.get("cache-control") == "no-store"
+        assert "default-src 'none'" in r.headers.get("content-security-policy", "")
+        assert b.get(f"/api/office/agent/tasks/{w['t3']}", headers={"Authorization": hv}).status_code == 200
+
+
+def test_t19_full_path_through_real_app_wiring(w, ex, monkeypatch):
+    """Đi hết đường bằng token hợp lệ qua app thật: create_app với CFP_OFFICE_AGENT=1 + URL role chỉ đọc
+    (cách gắn trong app.py), header X-CFP-Forum: 1, nhận → bắt đầu → Evidence → nộp → kiểm độc lập."""
+    monkeypatch.setenv("CFP_OFFICE_AGENT", "1")
+    monkeypatch.setenv("CFP_OFFICE_AGENT_SBT_DB", w["reader_url"])
+    monkeypatch.setenv("CFPQ_GW3_SRC", GW3)
+    app2 = create_app(w["st"])
+    assert app2.state.office_agent == "on"
+    lead2, bot2 = TestClient(app2), TestClient(app2)
+    lead2.cookies.update(w["lead"].cookies)
+    mk = w["mission"]("T19")
+    assert w["hg_grant"](ex["ec"], "executor", mk).status_code == 200
+    assert w["hg_grant"](ex["rc"], "reviewer", mk).status_code == 200
+    tid = w["task"]("T19")
+    ok(lead2.put(f"/api/office/agent/tasks/{tid}/binding",
+                 json={"mission_key": mk, "assignee_agent": "SI-6789-ho-tro@368", "reviewer_agent": "SI-6788@87783"},
+                 headers=H), 200)
+
+    def go(h, action, body=None):
+        return bot2.post(f"/api/office/agent/tasks/{tid}/{action}", json=body or {}, headers={**H, **h})
+
+    assert go(ex["eh"], "ack").status_code == 200
+    assert go(ex["eh"], "start").status_code == 200
+    assert go(ex["eh"], "evidence", EV).status_code == 201
+    assert go(ex["eh"], "submit").status_code == 200
+    r = go(ex["rh"], "review", {"decision": "ACCEPT", "notes": "Kiểm độc lập qua app thật"})
+    assert r.status_code == 201 and r.json()["status"] == "ACCEPTED"
+    assert bot2.get(f"/api/office/agent/tasks/{tid}", headers=ex["eh"]).json()["status"] == "ACCEPTED"
+    # cùng app thật: Bearer ngoài danh sách trắng vẫn 403
+    assert bot2.post(f"/api/office/tasks/{tid}/close", json={}, headers={**H, **ex["eh"]}).status_code == 403
