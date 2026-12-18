@@ -14,7 +14,7 @@ kết nối DB sandbox):
 Tài khoản người thực thi được đăng ký mới mỗi lần chạy.
 
 Biến môi trường (không ghi vào mã, không in ra):
-  SMOKE_GOV_EMAIL, SMOKE_REVIEWER_EMAIL, SMOKE_PASSWORD
+  SMOKE_GOV_EMAIL, SMOKE_REVIEWER_EMAIL, SMOKE_GOV_PASSWORD, SMOKE_REVIEWER_PASSWORD (hoặc SMOKE_PASSWORD chung, cũ)
 Chạy:
   python -m tests.forum.smoke_live --base https://<sandbox>.onrender.com --out smoke.json
 """
@@ -104,9 +104,11 @@ def worker_ok(c: httpx.Client) -> dict:
 def run(base: str, allow_http: bool, public_only: bool = False, user_only: bool = False) -> dict:
     s = Smoke(base)
     gov_email, rev_email = os.environ.get("SMOKE_GOV_EMAIL"), os.environ.get("SMOKE_REVIEWER_EMAIL")
-    pw = os.environ.get("SMOKE_PASSWORD")
-    if not (public_only or user_only) and not (gov_email and rev_email and pw):
-        sys.exit("Thiếu SMOKE_GOV_EMAIL / SMOKE_REVIEWER_EMAIL / SMOKE_PASSWORD (hoặc dùng --public-only)")
+    # Mỗi tài khoản một mật khẩu riêng; SMOKE_PASSWORD chung chỉ còn để tương thích.
+    pw = os.environ.get("SMOKE_GOV_PASSWORD") or os.environ.get("SMOKE_PASSWORD")
+    rev_pw = os.environ.get("SMOKE_REVIEWER_PASSWORD") or os.environ.get("SMOKE_PASSWORD")
+    if not (public_only or user_only) and not (gov_email and rev_email and pw and rev_pw):
+        sys.exit("Thiếu SMOKE_GOV_EMAIL / SMOKE_REVIEWER_EMAIL / SMOKE_GOV_PASSWORD / SMOKE_REVIEWER_PASSWORD (hoặc dùng --public-only)")
     tag = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     prefix = f"[smoke-{tag}] "
     guest, gov, lead, rev = s.client(), s.client(), s.client(), s.client()
@@ -247,7 +249,7 @@ def run(base: str, allow_http: bool, public_only: bool = False, user_only: bool 
     # ---- 2. Đăng nhập
     def accounts():
         x["gov"] = login(gov, gov_email, pw)["id"]
-        x["rev"] = login(rev, rev_email, pw)["id"]
+        x["rev"] = login(rev, rev_email, rev_pw)["id"]
         r = lead.post("/api/auth/register", headers=H, json={
             "email": f"smoke-{tag}-lead@example.org", "password": secrets.token_urlsafe(24), "name": f"Smoke Lead {tag}"})
         x["lead"] = expect(r, 200, 201)["id"]

@@ -2,7 +2,7 @@
 
 Dùng đúng 2 tài khoản smoke đã có vai trò trên Render sandbox: governance (số 1) giao việc và đóng việc,
 reviewer (số 2) kiểm độc lập. Thông tin đăng nhập lấy từ biến môi trường SMOKE_GOV_EMAIL, SMOKE_REVIEWER_EMAIL,
-SMOKE_PASSWORD (trên GitHub là Actions secrets của repo; không in, không ghi ra tệp). Người thực thi là một tài khoản
+SMOKE_GOV_PASSWORD, SMOKE_REVIEWER_PASSWORD (trên GitHub là Actions secrets của repo; không in, không ghi ra tệp). Người thực thi là một tài khoản
 thử đăng ký mới (tên mô tả, không phải ID Số); nó chỉ được giao việc qua Siêu Bộ Đôi, KHÔNG thành người duy trì.
 Không gọi /maintainers, không dùng /sbt-api, không dùng execute_approved, không cần CFPQ_HG_TOKEN.
 Kiểm thêm: danh sách người duy trì 691121 trước và sau chu trình phải giống hệt.
@@ -79,7 +79,9 @@ def call(step, actor, c, method, path, body=None, expect=None, headers=H, keep=N
     return out
 
 
-def run(gov_email: str, rev_email: str, pw: str) -> dict:
+def run(gov_email: str, rev_email: str, pw: str, rev_pw: str | None = None) -> dict:
+    """pw: mật khẩu governance; rev_pw: mật khẩu reviewer (mỗi tài khoản một mật khẩu riêng; thiếu thì dùng pw)."""
+    rev_pw = rev_pw or pw
     tag = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S") + "-" + secrets.token_hex(3)  # không trùng khi chạy cùng giây
     pw_thu = "ct-" + secrets.token_urlsafe(24)
     SECRETS.append(pw_thu); PASSWORDS.append(pw_thu)
@@ -90,7 +92,7 @@ def run(gov_email: str, rev_email: str, pw: str) -> dict:
          {"email": gov_email, "password": pw}, expect=200)
     gov_id = call("1.2 Danh tính governance", "Governance smoke", GOV, "GET", "/api/auth/me", expect=200)["user"]["id"]
     call("1.3 Reviewer đăng nhập (tài khoản smoke có vai trò)", "Reviewer smoke", REV, "POST", "/api/auth/login",
-         {"email": rev_email, "password": pw}, expect=200)
+         {"email": rev_email, "password": rev_pw}, expect=200)
     rev_id = call("1.4 Danh tính reviewer", "Reviewer smoke", REV, "GET", "/api/auth/me", expect=200)["user"]["id"]
     before = call("1.5 Người duy trì 691121 trước chu trình", "Governance smoke", GOV, "GET",
                   f"/api/office/offices/{CID}", expect=200, keep=("maintainers",)).get("maintainers")
@@ -240,10 +242,13 @@ def main() -> None:
     BASE = a.base.rstrip("/")
     if not BASE.startswith("https://"):
         sys.exit("Chỉ chạy trên HTTPS")
-    ge, re_, pw = (os.environ.get(k, "") for k in ("SMOKE_GOV_EMAIL", "SMOKE_REVIEWER_EMAIL", "SMOKE_PASSWORD"))
-    if not (ge and re_ and pw):
-        sys.exit("Thiếu SMOKE_GOV_EMAIL / SMOKE_REVIEWER_EMAIL / SMOKE_PASSWORD")
-    SECRETS.extend([ge, re_, pw]); PASSWORDS.append(pw)
+    ge, re_ = (os.environ.get(k, "") for k in ("SMOKE_GOV_EMAIL", "SMOKE_REVIEWER_EMAIL"))
+    # Mỗi tài khoản một mật khẩu riêng (SMOKE_GOV_PASSWORD, SMOKE_REVIEWER_PASSWORD); SMOKE_PASSWORD chung chỉ còn để tương thích.
+    pw = os.environ.get("SMOKE_GOV_PASSWORD") or os.environ.get("SMOKE_PASSWORD", "")
+    rpw = os.environ.get("SMOKE_REVIEWER_PASSWORD") or os.environ.get("SMOKE_PASSWORD", "")
+    if not (ge and re_ and pw and rpw):
+        sys.exit("Thiếu SMOKE_GOV_EMAIL / SMOKE_REVIEWER_EMAIL / SMOKE_GOV_PASSWORD / SMOKE_REVIEWER_PASSWORD")
+    SECRETS.extend([ge, re_, pw, rpw]); PASSWORDS.extend([pw, rpw])
     for _ in range(6):  # đánh thức instance Free
         try:
             if httpx.get(BASE + "/api/health", timeout=60).status_code == 200:
@@ -251,7 +256,7 @@ def main() -> None:
         except Exception:
             pass
         time.sleep(20)
-    summary = run(ge, re_, pw)
+    summary = run(ge, re_, pw, rpw)
     summary["che_do"] = "Render sandbox (HTTPS thật)"
     write_out(out, summary)
 

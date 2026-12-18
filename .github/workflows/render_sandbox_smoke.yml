@@ -30,6 +30,8 @@ jobs:
       BASE: ${{ inputs.base || 'https://cfp-forum-office-sandbox-p0.onrender.com' }}
       SMOKE_GOV_EMAIL: ${{ secrets.SMOKE_GOV_EMAIL }}
       SMOKE_REVIEWER_EMAIL: ${{ secrets.SMOKE_REVIEWER_EMAIL }}
+      SMOKE_GOV_PASSWORD: ${{ secrets.SMOKE_GOV_PASSWORD }}
+      SMOKE_REVIEWER_PASSWORD: ${{ secrets.SMOKE_REVIEWER_PASSWORD }}
       SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -50,12 +52,15 @@ jobs:
         run: |
           set -o pipefail  # FAIL của smoke phải làm job đỏ (không bị | tee che)
           # Preflight: đủ cả 3 secrets → chế độ đầy đủ; thiếu hết → public-only; thiếu một phần → FAIL rõ ràng.
-          n=0; for v in SMOKE_GOV_EMAIL SMOKE_REVIEWER_EMAIL SMOKE_PASSWORD; do
+          # Mỗi tài khoản một mật khẩu riêng; SMOKE_PASSWORD chung chỉ còn để tương thích.
+          [ -n "$SMOKE_GOV_PASSWORD" ] || SMOKE_GOV_PASSWORD=$SMOKE_PASSWORD
+          [ -n "$SMOKE_REVIEWER_PASSWORD" ] || SMOKE_REVIEWER_PASSWORD=$SMOKE_PASSWORD
+          n=0; for v in SMOKE_GOV_EMAIL SMOKE_REVIEWER_EMAIL SMOKE_GOV_PASSWORD SMOKE_REVIEWER_PASSWORD; do
             if [ -n "${!v}" ]; then echo "$v: có"; n=$((n+1)); else echo "$v: THIẾU"; fi
           done
-          if [ "$n" = 3 ]; then MODE=; echo "SMOKE_MODE=full (đăng nhập + ghi)"
+          if [ "$n" = 4 ]; then MODE=; echo "SMOKE_MODE=full (đăng nhập + ghi)"
           elif [ "$n" = 0 ]; then MODE=--user-only; echo "SMOKE_MODE=user-only (tài khoản thử nghiệm tự đăng ký; CHƯA gồm giao việc/ACK/Evidence/Review — cần SMOKE_*)"
-          else echo "::error::Thiếu một phần secrets SMOKE_* ($n/3) — cấu hình đủ cả 3 hoặc bỏ hết"; exit 1; fi
+          else echo "::error::Thiếu một phần secrets SMOKE_* ($n/4) — cấu hình đủ cả 4 hoặc bỏ hết"; exit 1; fi
           python -m tests.forum.smoke_live --base "$BASE" --out render-smoke.json $MODE | tee render-smoke.log
       - if: always()
         uses: actions/upload-artifact@v4
