@@ -282,6 +282,18 @@ def test_t9_no_token_or_password_stored(w):
     assert len(w["toks"]) >= 8
 
 
+def _revoked(w, cid):
+    """Audit thu hồi bên Gateway (chuỗi sbt_audit, CSDL chủ): (lý do, có token đó đã bị đánh dấu revoked)."""
+    import json
+    from cfpq.agent_auth import AgentCredential
+    from cfpq.sbt.store import Audit
+    st = w["g"].app.state.sbt_store
+    with st._sm() as s:
+        reasons = [json.loads(a.data).get("reason") for a in s.scalars(select(Audit).where(
+            Audit.event == "AGENT_TOKEN_REVOKED")) if json.loads(a.data).get("credential_id") == cid]
+        return reasons, s.get(AgentCredential, cid).revoked
+
+
 def test_t10_offline_cap_and_one_live_token(w):
     h, c = w["issue"]("SI-6788-ho-tro@368", "368", "6788", scopes=("read", "offline_access"),
                       offline_reason="Thử hạn tối đa của token SI AI")
@@ -290,15 +302,16 @@ def test_t10_offline_cap_and_one_live_token(w):
     tid = w["task"]("T10")
     ok(w["bind"](tid, mk, "SI-6788-ho-tro@368", "SI-6788@87783"), 200)
     r = run(w, h, tid, "ack")
-    assert r.status_code == 403 and "phạm vi thử" in r.json()["detail"]        # Gateway cho 30 ngày, Diễn đàn chặn
+    assert r.status_code == 403 and "phạm vi thử" in r.json()["detail"]        # Gateway cắt 7 ngày, vẫn quá phạm vi thử
     assert w["g"].post(f"/auth/agents/{c}/revoke", headers=w["OP"]).status_code == 200
     h1, c1 = w["issue"]("SI-6788-ho-tro@368", "368", "6788")
     h2, c2 = w["issue"]("SI-6788-ho-tro@368", "368", "6788")                  # cấp lại khi token cũ còn sống
-    for hh in (h1, h2):
-        r = w["bot"].get(f"/api/office/agent/tasks/{tid}", headers=hh)
-        assert r.status_code == 403 and "hơn 1 token" in r.json()["detail"]
-    assert w["g"].post(f"/auth/agents/{c1}/revoke", headers=w["OP"]).status_code == 200
+    # Gateway (ADDENDUM-12 điểm 4) thu hồi token cũ ngay khi cấp mới: token cũ 401, token mới dùng được
+    r = w["bot"].get(f"/api/office/agent/tasks/{tid}", headers=h1)
+    assert r.status_code == 401, r.text
     assert w["bot"].get(f"/api/office/agent/tasks/{tid}", headers=h2).status_code == 200
+    reasons, revoked = _revoked(w, c1)
+    assert revoked and reasons == ["cap_moi_thay_the"], reasons
 
 
 def test_t11_si_ai_token_cannot_change_team_or_missions(w, ex):
@@ -321,9 +334,51 @@ def test_t12_leaving_team_loses_access_next_call(w):
     team = _support("368")
     team["support"]["6776"] = [{"agent": "SI-6776-ho-tro-2@368", "role": "thay thế"}]
     assert w["g"].put("/sbt/368/team", json=team, headers={**w["OP"], "X-CFP-Branch": "6788"}).status_code == 200
+    # Gateway (ADDENDUM-12 điểm 2) thu hồi token của người rời Team gốc trong cùng giao dịch: lần gọi kế 401
     r = run(w, h, tid, "start")
-    assert r.status_code == 403 and "không còn trong Team" in r.json()["detail"]
+    assert r.status_code == 401, r.text
+    reasons, revoked = _revoked(w, c)
+    assert revoked and reasons == ["roi_team"], reasons
+    # đưa lại vào Team không hồi sinh token cũ
     assert w["g"].put("/sbt/368/team", json=_support("368"), headers={**w["OP"], "X-CFP-Branch": "6788"}).status_code == 200
+    assert run(w, h, tid, "start").status_code == 401
+
+
+def test_t12b_forum_layer_blocks_on_its_own(w):
+    """Lớp chặn riêng của Diễn đàn (AgentGate.check), kiểm độc lập với Gateway: Gateway mới chặn trước (401) nên
+    hai nhánh "hơn 1 token" và "không còn trong Team" không còn tới được qua HTTP. Ở đây dựng đúng hai trạng thái
+    đó trên CSDL thử của chính lần chạy này rồi gọi lớp chặn của Diễn đàn."""
+    from fastapi import HTTPException
+    from cfpq.agent_auth import AgentCredential, Principal
+    from services.forum.office_agent import AgentGate
+    gate, st = w["gate"], w["g"].app.state.sbt_store
+    h, c = w["issue"]("SI-6789@368", "368", "6789")                    # người dẫn dắt 6789, token read
+    tok = h["Authorization"].split(" ", 1)[1]
+    assert gate.check(tok).agent == "SI-6789@368"
+    # (1) hơn 1 token còn sống: chèn thẳng một credential thứ hai như một Gateway không thu hồi token cũ
+    extra = str(uuid.uuid4())
+    with st._sm() as s, s.begin():
+        row = s.get(AgentCredential, c)
+        s.add(AgentCredential(credential_id=extra, token_sha256=secrets.token_hex(32), agent=row.agent,
+                              sbt_id=row.sbt_id, branch=row.branch, scopes=row.scopes, offline_reason="",
+                              expires=row.expires, created=row.created, revoked=False))
+    with pytest.raises(HTTPException) as e:
+        gate.check(tok)
+    assert e.value.status_code == 403 and "hơn 1 token" in e.value.detail
+    with st._sm() as s, s.begin():
+        s.get(AgentCredential, extra).revoked = True                      # đánh dấu, không xoá
+    assert gate.check(tok).agent == "SI-6789@368"
+
+    # (2) không còn trong Team: Gateway giả trả principal (bỏ qua kiểm nhánh) cho một tác nhân không thuộc nhánh
+    class GatewayGia:
+        store = gate.store
+
+        def principal(self, _tok):
+            return Principal(c, "SI-khong-thuoc-team@368", "368", "6789", frozenset({"read"}))
+
+    with pytest.raises(HTTPException) as e:
+        AgentGate(GatewayGia(), clock=gate.clock).check(tok)
+    assert e.value.status_code == 403 and "không còn trong Team" in e.value.detail
 
 
 def test_t13_binding_only_by_assigner_and_locked_after_ack(w, ex):
