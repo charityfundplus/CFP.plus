@@ -1,4 +1,4 @@
-﻿# CFP+ • Kiểm chứng khả năng phục hồi của Supervisor v0.2 • 6776 • SANDBOX
+﻿# CFP+ • Kiểm chứng khả năng phục hồi của Supervisor v0.3 • 6776 • SANDBOX
 # Mỗi lần chạy ghi Evidence JSON + SHA256 vào <state_dir>\evidence cho 87783 và 686. Không xoá tệp nào.
 #   -Scenario Canary          Worker ngừng (mô phỏng an toàn): Supervisor THỬ riêng (mutex riêng, thư mục riêng) giám sát một tiến trình
 #                             "canary"; script dừng canary và đo thời gian mở lại. KHÔNG đụng Temporal, Worker hay Supervisor thật.
@@ -6,7 +6,8 @@
 #                             đạt khi không thành phần nào bị mở lại, PID giữ nguyên, heartbeat Worker chạy lại sau khi có mạng.
 #   -Scenario SupervisorCrash Supervisor lỗi: dừng ĐÚNG tiến trình supervisor.ps1 (cần -Apply). Đạt khi Task Scheduler mở lại
 #                             Supervisor trong 7 phút và Temporal/Worker giữ nguyên PID.
-#   -Scenario Reboot -Phase Before|After   Windows khởi động lại. Before CHỈ chạy khi backup-temporal-db.ps1 đã PASS trong 24 giờ.
+#   -Scenario Reboot -Phase Before|After   Windows khởi động lại. Before CHỈ chạy khi backup-temporal-db.ps1 đã PASS
+#                             trong 24 giờ, CÓ chạy thử Temporal trên bản khôi phục (gate_open=true) và Evidence khớp SHA256.
 #   -Scenario WorkerStop      Dừng Worker THẬT một lần (cần -Apply -AllowWorkerInterruption và Human Governance duyệt trước).
 param(
     [Parameter(Mandatory = $true)][ValidateSet("Canary", "NetworkLoss", "SupervisorCrash", "Reboot", "WorkerStop")][string]$Scenario,
@@ -128,8 +129,17 @@ if ($Scenario -eq "Reboot") {
     if ($Phase -eq "Before") {
         $last = Join-Path $BackupRoot "LAST_RESTORE_TEST.json"
         $gate = if (Test-Path $last) { Get-Content -Raw -Encoding UTF8 $last | ConvertFrom-Json } else { $null }
-        $fresh = $gate -and $gate.verdict -like "PASS*" -and ((Get-Date) - [datetime]::ParseExact($gate.t_utc7, "yyyyMMdd-HHmmss", $null).AddHours(-7).ToLocalTime()).TotalHours -lt 24
-        Check "Sao lưu + khôi phục thử đã PASS trong 24 giờ" ([bool]$fresh) $(if ($gate) { "$($gate.verdict) lúc $($gate.t_utc7)" } else { "chưa có; chạy backup-temporal-db.ps1 trước" })
+        $age = if ($gate) { ((Get-Date) - [datetime]::ParseExact($gate.t_utc7, "yyyyMMdd-HHmmss", $null).AddHours(-7).ToLocalTime()).TotalHours } else { 999 }
+        # v0.3: không tin riêng LAST_RESTORE_TEST.json; đọc lại Evidence gốc, kiểm SHA256 và mục serve_test.
+        $evOk = $false; $evDetail = "chưa có Evidence"
+        if ($gate -and $gate.evidence -and (Test-Path -LiteralPath $gate.evidence)) {
+            $shaNow = (Get-FileHash -LiteralPath $gate.evidence -Algorithm SHA256).Hash
+            $evj = Get-Content -Raw -Encoding UTF8 -LiteralPath $gate.evidence | ConvertFrom-Json
+            $evOk = ($shaNow -eq $gate.sha256) -and ($evj.verdict -like "PASS*") -and ($evj.gate_open -eq $true) -and ($evj.serve_test.ran -eq $true) -and ($evj.serve_test.ok -eq $true)
+            $evDetail = "SHA256 " + $(if ($shaNow -eq $gate.sha256) { "khớp" } else { "KHÔNG khớp" }) + ", chạy thử Temporal: " + $(if ($evj.serve_test.ok -eq $true) { "ĐẠT" } elseif ($evj.serve_test.ran -eq $true) { "CHƯA ĐẠT" } else { "không chạy" })
+        }
+        $fresh = $gate -and $gate.verdict -like "PASS*" -and $gate.gate_open -eq $true -and $gate.serve_test_ok -eq $true -and $evOk -and $age -lt 24
+        Check "Sao lưu + khôi phục thử ĐẠT trong 24 giờ, có chạy thử Temporal trên bản khôi phục" ([bool]$fresh) $(if ($gate) { "$($gate.verdict) lúc $($gate.t_utc7) • gate_open=$($gate.gate_open) • $evDetail" } else { "chưa có; chạy backup-temporal-db.ps1 (không -NoServeTest) trước" })
         if (-not $fresh) { Write-Host "DỪNG: chưa được thử khởi động lại Windows."; Save $stateDir; exit 1 }
         $snap = [ordered]@{ t_utc = (Get-Date).ToUniversalTime().ToString("o"); boot = $boot; pids = $before; db = $db; db_bytes = $(if ($db -and (Test-Path -LiteralPath $db)) { (Get-Item -LiteralPath $db).Length }); workflows = (WfCount); backup = $gate.backup }
         $snap | ConvertTo-Json -Depth 5 | Set-Content -Path $snapFile -Encoding UTF8

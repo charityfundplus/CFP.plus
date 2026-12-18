@@ -26,7 +26,7 @@ $out = [ordered]@{ schema = "cfp-lenovo-status/1"; generated_utc7 = $now7; host 
 $out | ConvertTo-Json -Depth 8 | Set-Content -Path (Join-Path $sd "status-lenovo.json") -Encoding UTF8
 $lines = @("505 • Trạng thái Windows Lenovo • $now7 UTC+7", "", ("- Supervisor: $state" + $(if ($hb) { " (chế độ $($hb.mode)$(if ($hb.paused) { ', đang tạm dừng' }))" })))
 if ($hb) { foreach ($p in $hb.components.PSObject.Properties) { $c = $p.Value; $lines += "- $($p.Name): " + $(if ($c.count -ge 1) { "sống, PID $(@($c.pids) -join ',')" } else { "KHÔNG CHẠY" }) + $(if ($c.action) { " • $($c.action)" }) + $(if ($c.heartbeat_stale) { " • heartbeat cũ $($c.heartbeat_age_sec) giây" }) } }
-$lines += "- Sao lưu + khôi phục thử: " + $(if ($bk) { "$($bk.verdict) lúc $($bk.t_utc7), SHA256 $($bk.sha256.Substring(0,12))…" } else { "chưa chạy" })
+$lines += "- Sao lưu + khôi phục thử: " + $(if ($bk) { "$($bk.verdict) lúc $($bk.t_utc7), cổng khởi động lại " + $(if ($bk.gate_open -eq $true) { "mở" } else { "đóng" }) + ", SHA256 $($bk.sha256.Substring(0,12))…" } else { "chưa chạy" })
 foreach ($r in $rec) { $lines += "- Kiểm phục hồi $($r.scenario): $($r.verdict) lúc $($r.t_utc7), SHA256 $($r.sha256.Substring(0,12))…" }
 $lines += "", "87783 kiểm chứng độc lập • 686 lưu Evidence • Không tự ACK • SANDBOX PRACTICE GO • PRODUCTION NO GO"
 Set-Content -Path (Join-Path $sd "status-lenovo.md") -Value ($lines -join "`r`n") -Encoding UTF8

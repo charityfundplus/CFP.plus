@@ -1,4 +1,20 @@
-# Bản vá v0.2 cho Supervisor Windows Lenovo (nền: commit 6c9265a) • 6776 • SANDBOX
+# Bản vá v0.3 cho Supervisor Windows Lenovo (nền: commit 6c9265a) • 6776 • SANDBOX
+
+## v0.3 (18/12/2026, theo nhận xét của 87783 về v0.2: "đạt có điều kiện")
+Lỗi mức trung bình 87783 nêu: chạy `backup-temporal-db.ps1 -NoServeTest` vẫn ra `PASS` và mở cổng thử khởi động lại, dù chưa hề mở Temporal trên bản khôi phục. Đã sửa:
+1. `backup-temporal-db.ps1`: bước chạy thử Temporal tạm trên bản khôi phục là **bắt buộc** cho cổng. Kết quả có 3 mức: `PASS` (mọi kiểm đạt **và** đã chạy thử đủ 4 kiểm: mở được cổng, đủ namespace, đọc được lịch sử Workflow, đã dừng đúng tiến trình tạm), `PARTIAL … KHÔNG mở cổng khởi động lại` (phần sao lưu đạt nhưng chưa chạy thử, ví dụ `-NoServeTest`), `FAIL`. `-NoServeTest` chỉ còn để chẩn đoán.
+2. Evidence (`schema cfp-temporal-backup-restore/2`) có mục `serve_test`: `required`, `ran`, `ok`, `skipped_reason`, `port`, `pid`, `db_file`, `out_log`, `err_log`, `listening`, `workflows_restored`, `workflows_live`, `temp_stopped`, `live_unaffected`; cùng `gate_open`. `LAST_RESTORE_TEST.json` thêm `serve_test_ok`, `gate_open`.
+3. `test-recovery.ps1 -Scenario Reboot -Phase Before`: không tin riêng `LAST_RESTORE_TEST.json`. Đọc lại Evidence gốc, kiểm SHA256 còn khớp, `verdict` PASS, `gate_open` và `serve_test.ok` đều true, trong 24 giờ. Thiếu một điều là dừng.
+4. `export-status.ps1`: dòng sao lưu ghi rõ cổng khởi động lại mở hay đóng.
+5. `supervisor.ps1` không đổi (vẫn 0.2.0).
+
+Đã thử giả lập trên pwsh 7 (Linux, Temporal giả): `-NoServeTest` ra PARTIAL, `gate_open=false`, Reboot Before từ chối; chạy đủ ra PASS, `gate_open=true`, Reboot Before nhận; Temporal tạm không mở được cổng ra FAIL; tệp LAST sửa tay thành PASS cho Evidence không chạy thử vẫn bị từ chối. Cờ dòng lệnh thật của `temporal server start-dev` chưa kiểm được trên Windows: đây là việc của bước 2 trên Lenovo.
+
+**Với người ở máy:** chạy `backup-temporal-db.ps1` thật, **không** `-NoServeTest`. Gửi tệp Evidence JSON (đường dẫn in ở cuối) và dòng SHA256 cho 87783. Chỉ bàn đến thử khởi động lại sau khi 87783 xác nhận Evidence đó. Nếu bước chạy thử báo CHƯA ĐẠT (ví dụ cờ dòng lệnh của temporal.exe khác), gửi Evidence cùng `serve.err.log` cho 87783 và Claude Code để sửa; cổng giữ đóng.
+
+---
+
+## Ghi chú v0.2 (giữ nguyên để đối chiếu)
 
 Soạn bởi Claude (Duet), bổ sung cho bộ của Claude Code tại `6c9265a`, không thay thế. Chưa chạy trên Windows: logic đã chạy thử trên pwsh 7 (Linux, giả lập WMI). 87783 kiểm chứng độc lập, 686 lưu Evidence. Không tự ACK.
 
@@ -25,7 +41,7 @@ Codex hoặc Claude Code trên Lenovo chạy trong PowerShell thường, thư m�
 | # | Lệnh | Ai | Đạt khi |
 |---|---|---|---|
 | 1 | `diagnose.ps1 -RunPs1 <đường dẫn Run.ps1>` | Codex/Claude Code | Có JSON + SHA256 gửi 686, 87783 |
-| 2 | `backup-temporal-db.ps1` | Codex/Claude Code | `PASS`; nếu bước Temporal tạm lỗi vì cờ dòng lệnh, chạy lại `-NoServeTest` và báo |
+| 2 | `backup-temporal-db.ps1` (không `-NoServeTest`) | Codex/Claude Code | `PASS` và `Cổng thử khởi động lại: MỞ`; gửi Evidence JSON + SHA256 cho 87783. Chạy thử CHƯA ĐẠT thì gửi Evidence + `serve.err.log`, cổng giữ đóng |
 | 3 | `discover-config.ps1 -TemporalPid 13168 -WorkerPid 43948` | Codex/Claude Code | Hai dòng `[ĐẠT]`; sửa `workdir` nếu có LƯU Ý |
 | 4 | `supervisor.ps1 -Once` (Observe) | Codex/Claude Code | `count = 1` cả hai, không có `would_start` |
 | 5 | `test-recovery.ps1 -Scenario Canary` | Codex/Claude Code | `PASS` |
@@ -34,7 +50,7 @@ Codex hoặc Claude Code trên Lenovo chạy trong PowerShell thường, thư m�
 | 8 | Tắt (không xoá) tác vụ Run.ps1 cũ, rồi `register-supervisor.ps1 -Mode Enforce -Apply` | **Anh**: quyết định chuyển Enforce + quyền quản trị | Heartbeat ghi `mode: Enforce` |
 | 9 | `test-recovery.ps1 -Scenario SupervisorCrash -Apply` | Codex/Claude Code | Supervisor lên lại ≤ 7 phút, PID Temporal/Worker giữ nguyên |
 | 10 | `test-recovery.ps1 -Scenario NetworkLoss`, tắt Wi-Fi 1-2 phút rồi bật | Codex chạy lệnh, **anh** tắt/bật mạng | Không mở lại gì, Gateway trả 200 lại |
-| 11 | `backup-temporal-db.ps1` lại (nếu bước 2 đã quá 24 giờ), `test-recovery.ps1 -Scenario Reboot -Phase Before` | Codex/Claude Code | Before từ chối nếu chưa có sao lưu PASS trong 24 giờ |
+| 11 | 87783 đã xác nhận Evidence sao lưu; `backup-temporal-db.ps1` lại nếu đã quá 24 giờ (gửi Evidence mới cho 87783); `test-recovery.ps1 -Scenario Reboot -Phase Before` | Codex/Claude Code | Before từ chối nếu chưa có PASS có chạy thử Temporal (`gate_open`) trong 24 giờ hoặc Evidence không khớp SHA256 |
 | 12 | Khởi động lại Windows, chờ 5 phút rồi mới đăng nhập; `-Phase After` | **Anh** khởi động lại; Codex chạy After | Supervisor chạy trước lúc đăng nhập, Temporal/Worker sống, DB và số Workflow không giảm |
 | 13 | `test-recovery.ps1 -Scenario WorkerStop -Apply -AllowWorkerInterruption` | Chỉ khi **anh** duyệt | Worker lên lại, Temporal giữ nguyên |
 
