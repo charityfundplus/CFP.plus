@@ -145,3 +145,33 @@ Tổng: **148 kiểm thử • 148 PASS • 0 FAIL • 0 SKIP**.
 
 **Giới hạn:** công thức nâng cấp quy trình, tri thức, công cụ và bằng chứng; không thay đổi bản thân các mô hình AI.
 Ngưỡng trong công thức là đề xuất ban đầu, cần 87783 và Human Governance hiệu chỉnh.
+
+---
+
+# P4 • Phát Triển Công Thức Nâng Cấp Toàn Diện (2026-12-17)
+
+Kế thừa P0–P3. Nhánh trước khi làm: `0f3934443ba89a64c76010020c989093dd699732`; `main` không đổi.
+Ghi chú: chỉ thị P4 nhận được dừng ở mục 7; các nguyên tắc chung (không phí, không ID mới, không merge, không tự ACK) giữ nguyên.
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 1 | 87788 thành Backend dùng chung | `UpgradeService` + sổ bền SQLite; chủ thể là bất kỳ ID nào trong Registry, không riêng 6789 | `cfpq/upgrade/service.py`, `cfpq/upgrade/store.py` |
+| 2 | 6789 làm chủ thể thử nghiệm, phân loại 9 bằng chứng theo nhánh | 9 bằng chứng đã ghi: 6789 = thuật toán, tri thức, nghiên cứu • 6788 = tư duy, tự phát hiện lỗi, nghiên cứu phương pháp đánh giá • 6776 = công cụ, tự vận hành, tự phục hồi. Trạng thái CHỜ 87783, cấp = 0 | `evidence/upgrade_ledger_6789.jsonl`, `evidence/upgrade_anchor_6789.json` |
+| 3 | Ngưỡng v0.1 thử nghiệm | Gắn nhãn SANDBOX_TRIAL trên mọi hồ sơ trả về | `test_profile_pushes_support_tasks_idempotently` |
+| 4 | 9 tác nhân: phân quyền, chống trùng, chống tự kiểm, chống tự nâng cấp | Token riêng (chỉ lưu SHA256), quyền theo lớp kiểm chứng, đăng ký chỉ bằng khoá HG; 5 tác nhân cấp được ngay, 5 chờ gán mã | `config/agents_wo_6789_qlab.json`, `test_role_enforcement_and_independence` |
+| 5 | Tích hợp Gateway 3.0, Registry, Backend SBT, sổ 366 ngày; phục hồi, toàn vẹn, chống thay thế toàn bộ lịch sử | Trigger chặn sửa/xoá; neo đầu chuỗi phát hiện sổ bị viết lại toàn bộ (chuỗi giả vẫn hợp lệ nội bộ); khôi phục chỉ nhận khi khớp neo; mở tệp bị sửa lén → từ chối | `test_whole_history_replacement_detected_by_published_anchor`, `test_reopen_detects_tampered_file` |
+| 6 | 1 Siêu Bộ Tam • 1 Team • 1 Tổng Team 111 | Hồ sơ năng lực Team SBT và tổng hợp Tổng Team 111 (ID thật trong kho, DRY-RUN) chạy trên Backend 87788 | `test_team_and_tong_team_111_on_upgrade_backend` |
+| 7 | Nhân rộng 5 Nhóm • 10 Chương • 366 ngày • 249×10×10 | 366 ngày liên tiếp (năm nhuận) phủ đủ chỉ số 1..366; tổng hợp theo Nhóm; quy mô 24.906 chủ thể từ P3 | `test_366_day_accumulation` |
+
+Tổng: **163 kiểm thử • 163 PASS • 0 FAIL • 0 SKIP**.
+
+## Neo công bố của sổ 6789 (đối chiếu chống thay thế lịch sử)
+
+`seq = 9` • `head = 8d8574ed94b28987ac25507c712111f5eda16235d2a4dd0db4c190e9e358046f` (cũng ghi trong `evidence/upgrade_anchor_6789.json`). Bản sổ nào không khớp
+neo này là bản đã bị viết lại.
+
+## Cần Human Governance
+
+- Gán mã hiện hữu cho Codex 1, Codex 2, ReviewSI, GrokSI, SecuritySI (hoặc thay tác nhân) để cấp token.
+- Giữ khoá `CFPQ_HG_KEY` và (tuỳ chọn) `CFPQ_ANCHOR_KEY` trên máy SBT; không giao cho tác nhân.
+- Xác nhận 6789 và các mã trong `config/governance_codes.json` trước khi dùng ngoài Sandbox.

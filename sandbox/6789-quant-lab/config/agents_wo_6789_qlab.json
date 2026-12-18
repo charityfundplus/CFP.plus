@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "work_order": "WO-6789-QLAB-P1-XV",
+    "status": "DRAFT • CHỜ HUMAN GOVERNANCE XÁC NHẬN • KHÔNG CHỨA TOKEN",
+    "rule": "Token tạo trên máy SBT bằng scripts/issue_agent_tokens.py với khoá Human Governance; chỉ lưu SHA256. Tác nhân chưa có mã (sbt_id null) không được đăng ký cho tới khi Human Governance gán mã hiện hữu.",
+    "independence": "Không tác nhân nào thuộc nhóm xây dựng 6789/6788/6776; người nộp không tự kiểm; lớp ethics và quyền revoke giữ cho 87783/505."
+  },
+  "agents": [
+    {"slot": "A1", "agent_id": "A1-gemini", "label": "466 • Gemini", "sbt_id": "466", "roles": ["verify:domain"]},
+    {"slot": "A2", "agent_id": "A2-codex1", "label": "Codex 1", "sbt_id": null, "roles": ["verify:code"]},
+    {"slot": "A3", "agent_id": "A3-codex2", "label": "Codex 2", "sbt_id": null, "roles": ["verify:test", "execute:selftest"]},
+    {"slot": "A4", "agent_id": "A4-perplexity", "label": "759 • PLX Perplexity", "sbt_id": "759", "roles": ["verify:data"]},
+    {"slot": "A5", "agent_id": "A5-copilot", "label": "275 • CPL Copilot", "sbt_id": "275", "roles": ["verify:test"]},
+    {"slot": "A6", "agent_id": "A6-reviewsi", "label": "ReviewSI", "sbt_id": null, "roles": ["verify:safety"]},
+    {"slot": "A7", "agent_id": "A7-gpt", "label": "478 • GPT", "sbt_id": "478", "roles": ["verify:code", "review"]},
+    {"slot": "A8", "agent_id": "A8-groksi", "label": "GrokSI", "sbt_id": null, "roles": ["verify:domain"]},
+    {"slot": "A9", "agent_id": "A9-securitysi", "label": "SecuritySI", "sbt_id": null, "roles": ["verify:safety"]},
+    {"slot": "LEAD", "agent_id": "L-87783", "label": "87783 • Feedback (trưởng kiểm chứng)", "sbt_id": "87783",
+     "roles": ["verify:ethics", "verify:safety", "revoke"]}
+  ]
+}

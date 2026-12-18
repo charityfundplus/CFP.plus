@@ -56,6 +56,14 @@ kiểm chứng độc lập nhiều vòng, nhiều lớp, nhiều hướng; cấ
 nối chuỗi băm; ba nhánh tự sinh việc hỗ trợ lẫn nhau qua Gateway 3.0; hàng rào tự nâng cấp mặc định từ chối.
 API chỉ đọc: `GET /upgrade/formula`, `GET /upgrade/guard/{action}`.
 
+## P4 • Backend 87788 dùng chung toàn hệ thống
+
+`cfpq/upgrade/service.py`, `cfpq/upgrade/store.py`: sổ tri thức bền vững có neo chống thay thế lịch sử, phân quyền tác nhân
+theo năng lực bằng token riêng, tích hợp Registry (ID trong kho + `config/governance_codes.json`), Gateway 3.0 và
+Backend SBT. API ghi (cần `X-Agent-Token`): `POST /upgrade/evidence`, `POST /upgrade/verify`, `POST /upgrade/revoke`;
+đọc: `GET /upgrade/profile/{subject}`, `GET /upgrade/integrity`. Cấp token: `scripts/issue_agent_tokens.py` (máy SBT,
+khoá Human Governance, tệp bí mật ngoài kho). Cấu hình 9 tác nhân: `config/agents_wo_6789_qlab.json`.
+
 Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, kiểm ID Số — không cấp ID mới),
 `cfpq/sim.py` (trạng thái thị trường calm/volatile/crisis, sổ lệnh L1), `cfpq/backtest.py`
 (walk-forward có embargo, dò nhìn trước, chi phí spread + tác động căn bậc hai, cú sốc thanh khoản).
@@ -65,7 +73,7 @@ Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, 
 ```bash
 pip install numpy scipy pandas statsmodels arch scikit-learn pytest fastapi httpx uvicorn
 cd sandbox/6789-quant-lab
-python -m pytest                       # 148 kiểm thử
+python -m pytest                       # 163 kiểm thử
 python scripts/make_evidence.py        # evidence/model_runs.json
 CFPQ_API_TOKEN=… uvicorn cfpq.api:app_from_env --factory --port 8000
 ```

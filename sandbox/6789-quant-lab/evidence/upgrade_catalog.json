@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-17T23:40:48+00:00",
+  "generated_utc": "2026-12-18T00:14:56+00:00",
   "items": [
     {
       "artifacts": [
@@ -13,6 +13,7 @@
         }
       ],
       "branch": "6789",
+      "branch_basis": "Siêu Lượng Tử ⚛️ — lõi mô hình, thuật toán, tri thức toán học",
       "claim": "15 module mô hình có điều kiện toán học và đối chiếu công thức đóng",
       "dimension": "thuat_toan",
       "status": "PROPOSED • CHỜ 87783",
@@ -30,6 +31,7 @@
         }
       ],
       "branch": "6789",
+      "branch_basis": "Siêu Lượng Tử ⚛️ — lõi mô hình, thuật toán, tri thức toán học",
       "claim": "Phương trình và giới hạn ghi trong docstring từng module",
       "dimension": "tri_thuc",
       "status": "PROPOSED • CHỜ 87783",
@@ -47,6 +49,7 @@
         }
       ],
       "branch": "6789",
+      "branch_basis": "Siêu Lượng Tử ⚛️ — lõi mô hình, thuật toán, tri thức toán học",
       "claim": "Lộ trình mô hình tiếp theo và phân loại compute_class",
       "dimension": "nghien_cuu",
       "status": "PROPOSED • CHỜ 87783",
@@ -59,11 +62,12 @@
           "sha256": "f2a2e9d0567a186c13d5349179012a4e437d4f1711d262088faa9d93dc21d138"
         },
         {
-          "path": "REPORT.md",
-          "sha256": "991c5db692a786928d503a62d33b8bcaafad4c1fc4f25df3b18a6337b0eb9f31"
+          "path": "tests/test_math_conditions.py",
+          "sha256": "5624d51c80358109b2cc8d1689fb2090f34f0282c0122b2b85a5377ace62b1bc"
         }
       ],
       "branch": "6788",
+      "branch_basis": "Siêu Trí Tuệ 🤖 — kiểm định, phương pháp đánh giá, phát hiện sai lệch",
       "claim": "Kiểm định ngoài mẫu, dò nhìn trước, kiểm tra thống kê thay bằng kiểm tra xác định (F-02)",
       "dimension": "tu_duy",
       "status": "PROPOSED • CHỜ 87783",
@@ -81,6 +85,7 @@
         }
       ],
       "branch": "6788",
+      "branch_basis": "Siêu Trí Tuệ 🤖 — kiểm định, phương pháp đánh giá, phát hiện sai lệch",
       "claim": "Kiểm chéo thư viện phát hiện lỗi GARCH (F-01); quét 20 seed",
       "dimension": "tu_phat_hien",
       "status": "PROPOSED • CHỜ 87783",
@@ -89,8 +94,12 @@
     {
       "artifacts": [
         {
-          "path": "cfpq/upgrade",
-          "sha256": "5d68a912e9c1bc220eaeb074c253f91aca60dc76510ca851840a5825baac6e71"
+          "path": "cfpq/upgrade/formula.py",
+          "sha256": "85613984e727d9b41f61257e6b60c94ac15fe1fbe75abde24c84480e348a88e2"
+        },
+        {
+          "path": "cfpq/upgrade/ledger.py",
+          "sha256": "59d1d03ca34d97bd8afc146bc988f1754574b3786626948846ce2508d9ac6999"
         },
         {
           "path": "tests/test_upgrade.py",
@@ -98,7 +107,8 @@
         }
       ],
       "branch": "6788",
-      "claim": "Công thức nâng cấp và sổ tri thức 366 ngày",
+      "branch_basis": "Siêu Trí Tuệ 🤖 — kiểm định, phương pháp đánh giá, phát hiện sai lệch",
+      "claim": "Thiết kế phương pháp đánh giá năng lực: Công thức 87788 và sổ tri thức 366 ngày",
       "dimension": "nghien_cuu",
       "status": "PROPOSED • CHỜ 87783",
       "verified_level_now": 0
@@ -107,7 +117,7 @@
       "artifacts": [
         {
           "path": "cfpq/api.py",
-          "sha256": "d2406fa28106cdf210fbe5c2ff4244e3b64995802bec6b63146958e24e61fbb9"
+          "sha256": "4eef9089dd628fb6202948a21a12f639d192dc77fc200a363de584a3d8d9f1da"
         },
         {
           "path": "cfpq/gateway_adapter.py",
@@ -119,6 +129,7 @@
         }
       ],
       "branch": "6776",
+      "branch_basis": "Siêu Phần Mềm ⚙️ — công cụ, vận hành, phục hồi",
       "claim": "API, adapter cfp-gateway 0.5.7, gói triển khai Windows",
       "dimension": "cong_cu",
       "status": "PROPOSED • CHỜ 87783",
@@ -136,6 +147,7 @@
         }
       ],
       "branch": "6776",
+      "branch_basis": "Siêu Phần Mềm ⚙️ — công cụ, vận hành, phục hồi",
       "claim": "Gateway 3.0: giao việc tự động, chống chồng chéo",
       "dimension": "tu_van_hanh",
       "status": "PROPOSED • CHỜ 87783",
@@ -148,18 +160,24 @@
           "sha256": "7886355e4884451e652827899bced7c9500e07db57d25b0e61ff1fc7927c7320"
         },
         {
+          "path": "cfpq/upgrade/store.py",
+          "sha256": "13472ff35ff9fc31503668f8c5105ec49a0f5fcef8477b35be2d2892e992423a"
+        },
+        {
           "path": "deploy/windows/rollback.ps1",
           "sha256": "0aef538335a20a7551e8efe3d98c9686af71af6fe0c702e3d1c365d964153e13"
         }
       ],
       "branch": "6776",
-      "claim": "Lease tự phục hồi, sao lưu/khôi phục SHA256, quay lui bản chạy",
+      "branch_basis": "Siêu Phần Mềm ⚙️ — công cụ, vận hành, phục hồi",
+      "claim": "Lease tự phục hồi, sao lưu/khôi phục SHA256, quay lui bản chạy, sổ bền chống sửa/xoá có neo",
       "dimension": "tu_phuc_hoi",
       "status": "PROPOSED • CHỜ 87783",
       "verified_level_now": 0
     }
   ],
   "status": "DRAFT • NOT SELF-ACK • HUMAN GOVERNANCE REVIEW REQUIRED",
-  "subject_id": "CHƯA XÁC ĐỊNH — 505/Human Governance chỉ định ID Siêu Bộ Tam chủ thể (không tự cấp)",
+  "subject_basis": "Đề xuất của 505 (chỉ thị P4, 2026-12-17): 6789 làm chủ thể thử nghiệm ban đầu; nguồn 'directive', chưa có trang trong kho",
+  "subject_id": "6789",
   "title": "Danh mục bằng chứng đề xuất • Công thức nâng cấp 87788"
 }

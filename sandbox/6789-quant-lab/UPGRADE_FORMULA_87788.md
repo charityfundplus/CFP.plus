@@ -66,7 +66,17 @@ Việc không có trong danh sách → **từ chối mặc định**.
 87788 phát triển công thức • 87783 kiểm chứng (nhiều vòng, nhiều lớp, nhiều hướng) • 505 điều phối tổng thể •
 Human Governance kiểm soát đạo đức, an toàn, quyền hạn, chi phí và phê duyệt cấp 7–9.
 
-## 6. Hiện trạng
+## 6. Hiện trạng (P4)
 
-Cấp đã kiểm chứng của mọi nhánh hiện là **0**, vì chưa có lần kiểm chứng độc lập nào được ghi. Danh mục bằng chứng
-đề xuất (9 mục, có SHA256 hiện vật) nằm ở `evidence/upgrade_catalog.json`, chờ 505 chỉ định ID chủ thể và 87783 kiểm chứng.
+- Ngưỡng v0.1 ở trạng thái **SANDBOX_TRIAL** (được 505 cho phép thử nghiệm, chưa là tiêu chuẩn chính thức).
+- Chủ thể thử nghiệm ban đầu: **6789** (đề xuất của 505; nguồn "directive" trong `config/governance_codes.json`).
+- 9 bằng chứng đã ghi vào sổ `evidence/upgrade_ledger_6789.jsonl`, neo đầu chuỗi ở `evidence/upgrade_anchor_6789.json`.
+  Chưa có kiểm chứng → cấp đã kiểm chứng của mọi nhánh vẫn là **0**.
+
+## 7. Backend dùng chung (P4)
+
+`cfpq/upgrade/service.py` • `cfpq/upgrade/store.py`: sổ bền SQLite chặn UPDATE/DELETE bằng trigger • neo đầu chuỗi
+chống thay thế toàn bộ lịch sử (neo công bố ra ngoài, tuỳ chọn HMAC bằng khoá 505/HG) • sao lưu/khôi phục chỉ nhận khi
+khớp neo • token riêng từng tác nhân (chỉ lưu SHA256) • quyền theo năng lực `submit:<nhánh>`, `verify:<lớp>`, `revoke`,
+`review`, `execute:<module>` • đăng ký tác nhân và ghi neo chỉ bằng khoá Human Governance • người kiểm không thuộc
+chủ thể, không thuộc nhóm xây dựng 6789/6788/6776, không phải người nộp.

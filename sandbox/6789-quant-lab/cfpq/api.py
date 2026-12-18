@@ -70,11 +70,14 @@ class WorkOrderIn(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-def create_app(token: str | None, gw3_path: str = ":memory:") -> FastAPI:
+def create_app(token: str | None, gw3_path: str = ":memory:", upgrade_service=None) -> FastAPI:
     from .gw3 import Gateway3, GatewayError, KINDS, run_once
 
     app = FastAPI(title="CFP+ 6789 Quant Lab (SANDBOX)", version=__version__)
     gw = Gateway3(gw3_path)
+    svc = upgrade_service
+    if svc is not None and svc.gw is None:
+        svc.gw = gw
 
     def auth(authorization: str = Header(default="")) -> None:
         if not token:
@@ -139,6 +142,48 @@ def create_app(token: str | None, gw3_path: str = ":memory:") -> FastAPI:
     def upgrade_guard(action: str, tests_before: bool | None = None, tests_after: bool | None = None) -> dict:
         from .upgrade import classify
         return classify(action, tests_before, tests_after)
+
+    # ---------- Backend 87788: ghi qua token riêng từng tác nhân (X-Agent-Token) ----------
+    from datetime import datetime, timezone
+
+    def _svc():
+        if svc is None:
+            raise HTTPException(503, "Chưa cấu hình sổ 87788 (CFPQ_UPGRADE_DB)")
+        return svc
+
+    def _u(fn, *a):
+        try:
+            return fn(*a)
+        except ModelError as e:
+            raise HTTPException(403 if ("quyền" in str(e) or "độc lập" in str(e) or "Token" in str(e)) else 422,
+                                str(e)) from e
+
+    @app.post("/upgrade/evidence", dependencies=[Depends(auth)])
+    def up_evidence(body: dict[str, Any], x_agent_token: str = Header(default="")) -> dict:
+        s = _svc()
+        return _u(s.submit_evidence, x_agent_token, str(body.get("subject", "")), str(body.get("branch", "")),
+                  str(body.get("dimension", "")), str(body.get("claim", "")), str(body.get("artifact_sha256", "")),
+                  datetime.now(timezone.utc))
+
+    @app.post("/upgrade/verify", dependencies=[Depends(auth)])
+    def up_verify(body: dict[str, Any], x_agent_token: str = Header(default="")) -> dict:
+        s = _svc()
+        return _u(s.verify, x_agent_token, int(body.get("evidence_seq", 0)), str(body.get("layer", "")),
+                  str(body.get("verdict", "")), datetime.now(timezone.utc), str(body.get("note", "")))
+
+    @app.post("/upgrade/revoke", dependencies=[Depends(auth)])
+    def up_revoke(body: dict[str, Any], x_agent_token: str = Header(default="")) -> dict:
+        s = _svc()
+        return _u(s.revoke, x_agent_token, int(body.get("evidence_seq", 0)), str(body.get("reason", "")),
+                  datetime.now(timezone.utc))
+
+    @app.get("/upgrade/profile/{subject}", dependencies=[Depends(auth)])
+    def up_profile(subject: str) -> dict:
+        return _svc().profile(subject)
+
+    @app.get("/upgrade/integrity", dependencies=[Depends(auth)])
+    def up_integrity() -> dict:
+        return _svc().integrity()
 
     # ---------- Gateway 3.0 (sandbox candidate) ----------
     def _g(fn, *a, **k):
