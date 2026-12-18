@@ -118,3 +118,23 @@ class TongTeam:
             ch[t.sbt.chapter] += 1
             gr[t.sbt.group] += 1
         return {"by_chapter": ch, "by_group": gr}
+
+
+def spawn_mission_team(team: TeamSieuBoTam, mission: str, needs: dict[str, int], max_per_branch: int = 12) -> TeamSieuBoTam:
+    """Nhân bản theo nhiệm vụ: thêm thành viên hỗ trợ gắn nhãn nhiệm vụ vào nhánh cần, KHÔNG cấp ID mới.
+
+    Ba nhánh ngang quyền: nhánh nào cũng nhân bản được; kết quả phải giữ cân bằng (TeamSieuBoTam.validate).
+    Trả về Team mới; Team gốc giữ nguyên.
+    """
+    if not mission.strip() or set(needs) - set(BRANCHES) or any(n < 0 for n in needs.values()):
+        raise ModelError("Nhiệm vụ hoặc nhu cầu nhân bản không hợp lệ")
+    sup = {b: list(ms) for b, ms in team.support.items()}
+    for b, n in needs.items():
+        if len(sup.get(b, [])) + n > max_per_branch:
+            raise ModelError(f"Nhánh {b} vượt giới hạn {max_per_branch} thành viên — cần Human Governance")
+        base = len(sup.get(b, []))
+        sup.setdefault(b, []).extend(Member(f"{b}-{mission}-{base + k + 1}", f"nhân bản cho nhiệm vụ {mission}")
+                                     for k in range(n))
+    out = TeamSieuBoTam(team.sbt, sup)
+    out.validate()
+    return out

@@ -64,6 +64,15 @@ Backend SBT. API ghi (cần `X-Agent-Token`): `POST /upgrade/evidence`, `POST /u
 đọc: `GET /upgrade/profile/{subject}`, `GET /upgrade/integrity`. Cấp token: `scripts/issue_agent_tokens.py` (máy SBT,
 khoá Human Governance, tệp bí mật ngoài kho). Cấu hình 9 tác nhân: `config/agents_wo_6789_qlab.json`.
 
+## P5 • Tự vận hành và nhân rộng Siêu Bộ Tam
+
+- `cfpq/ops/orchestrator.py`: chu kỳ định vị → kiểm tra → phát hiện lỗi → phục hồi → phân công kiểm chứng → phối hợp ba
+  nhánh → tích luỹ → đề xuất nâng cấp; mất toàn vẹn → SAFE_MODE (dừng, báo Human Governance, không tự sửa lịch sử).
+- Dữ liệu và quyền phân định theo ID (phạm vi nộp của từng tác nhân); ba lớp định danh: ID Số chủ thể • thực thể AI
+  trong Registry • phiên `S-…` • token. Nghiệm thu chỉ tới `READY_FOR_HUMAN_GOVERNANCE`, cần PASS của 87783.
+- `spawn_mission_team`: nhân bản Team SBT theo nhiệm vụ, nhánh nào cũng được, giữ cân bằng, không cấp ID.
+- Báo cáo theo giờ UTC+7: `python scripts/hourly_report.py [--with-tests]`; trên máy SBT chạy kèm `health.ps1`.
+
 Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, kiểm ID Số — không cấp ID mới),
 `cfpq/sim.py` (trạng thái thị trường calm/volatile/crisis, sổ lệnh L1), `cfpq/backtest.py`
 (walk-forward có embargo, dò nhìn trước, chi phí spread + tác động căn bậc hai, cú sốc thanh khoản).
@@ -73,7 +82,7 @@ Hạ tầng dùng chung: `cfpq/core.py` (phong bì kết quả, SHA256 vào/ra, 
 ```bash
 pip install numpy scipy pandas statsmodels arch scikit-learn pytest fastapi httpx uvicorn
 cd sandbox/6789-quant-lab
-python -m pytest                       # 163 kiểm thử
+python -m pytest                       # 175 kiểm thử
 python scripts/make_evidence.py        # evidence/model_runs.json
 CFPQ_API_TOKEN=… uvicorn cfpq.api:app_from_env --factory --port 8000
 ```

@@ -90,7 +90,7 @@ class Ledger:
                                          "submitted_by": submitted_by}, ts)
 
     def verify(self, evidence_seq: int, verifier: str, verifier_sbt: str, layer: str, verdict: str,
-               ts: datetime, note: str = "") -> dict:
+               ts: datetime, note: str = "", session: str = "") -> dict:
         ev = self.get(evidence_seq)
         if ev["kind"] != "EVIDENCE":
             raise ModelError("Chỉ kiểm chứng được bản ghi EVIDENCE")
@@ -103,9 +103,11 @@ class Ledger:
         if any(e["kind"] == "VERIFY" and e["evidence"] == evidence_seq and e["verifier"] == verifier
                and e["layer"] == layer for e in self.entries):
             raise ModelError("Người kiểm đã kiểm lớp này của bằng chứng này")
-        return self._append("VERIFY", {"evidence": evidence_seq, "verifier": verifier, "verifier_sbt": verifier_sbt,
-                                       "layer": layer, "verdict": verdict, "round": ts.astimezone(VN).date().isoformat(),
-                                       "note": note[:500]}, ts)
+        body = {"evidence": evidence_seq, "verifier": verifier, "verifier_sbt": verifier_sbt,
+                "layer": layer, "verdict": verdict, "round": ts.astimezone(VN).date().isoformat(), "note": note[:500]}
+        if session:
+            body["session"] = session  # định danh phiên: KHÔNG phải ID Số
+        return self._append("VERIFY", body, ts)
 
     def revoke(self, evidence_seq: int, by: str, reason: str, ts: datetime) -> dict:
         if self.get(evidence_seq)["kind"] != "EVIDENCE":

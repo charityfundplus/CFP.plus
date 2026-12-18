@@ -36,7 +36,8 @@ def main():
         if not ag["sbt_id"]:
             skipped.append(ag["slot"])
             continue
-        tokens[ag["agent_id"]] = svc.register_agent(hg, ag["agent_id"], ag["label"], ag["sbt_id"], ag["roles"])
+        tokens[ag["agent_id"]] = svc.register_agent(hg, ag["agent_id"], ag["label"], ag["sbt_id"], ag["roles"],
+                                                     scope=ag.get("scope_submit", []), entity_ref=ag.get("entity_ref"))
     sec.parent.mkdir(parents=True, exist_ok=True)
     sec.write_text(json.dumps(tokens, indent=2), encoding="utf-8")
     try:

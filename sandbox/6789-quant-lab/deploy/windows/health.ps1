@@ -31,6 +31,10 @@ try {
     $h = Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/health" -TimeoutSec 5
     $api = if ($h.ok -and -not $h.live_trading) { 'OK' } else { 'UNEXPECTED' }
 } catch { }
-$ok = ($null -ne $models) -and ($failed.Count -eq 0) -and ($api -ne 'UNEXPECTED')
+# Báo cáo tự vận hành theo giờ (UTC+7) — ghi thêm vào logs\hourly-YYYYMMDD.txt
+Push-Location $src
+try { $hourly = & $py scripts\hourly_report.py 2>&1 | Out-String; $hourlyCode = $LASTEXITCODE } finally { Pop-Location }
+Add-Content -Path (Join-Path $root ("logs\hourly-" + (Get-Date).ToString('yyyyMMdd') + '.txt')) -Value $hourly -Encoding utf8
+$ok = ($null -ne $models) -and ($failed.Count -eq 0) -and ($api -ne 'UNEXPECTED') -and ($hourlyCode -eq 0)
 Write-LabLog $root 'HEALTH' @{ ok = $ok; release = $rel; failed = $failed; api = $api; disk_free_gb = [math]::Round((Get-PSDrive -Name ($root.Substring(0, 1))).Free / 1GB, 1) }
 if (-not $ok) { exit 1 }

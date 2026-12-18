@@ -23,7 +23,7 @@ Tên tác nhân là **đề xuất**. Nêu tên ≠ đã kích hoạt. Mỗi tá
 | --- | --- | --- | --- | --- |
 | A1 | 466 • Gemini | Kiểm chứng toán học: đối chiếu từng phương trình trong docstring 15 module với tài liệu gốc (Kyle 1985, Avellaneda–Stoikov 2008, Almgren–Chriss 2000, Cont–Kukanov–Stoikov 2014, Bollerslev 1986, Ogata 1981, Bock–Aitkin 1981…) | Bảng: module • phương trình • nguồn gốc (DOI/URL) • KHỚP / SAI / THIẾU | Không có phương trình SAI chưa giải thích |
 | A2 | Codex 1 | Rà soát mã 10 module tài chính và `cfpq/sbt/` (Siêu Bộ Tam, Tổng Team 111, bất biến 1 ID): lỗi logic, số học, ngoại lệ, biên | Danh sách Finding (Severity) + kiểm thử tái hiện cho mỗi lỗi | Không còn Finding HIGH mở |
-| A3 | Codex 2 | Chạy lại trên **máy SBT Windows** bằng `deploy/windows/install.ps1` | Thư mục `evidence\<bản>-<thời điểm>\` + nhật ký `logs\` | 163/163 kiểm thử PASS trên Windows; ghi rõ lỗi của gói triển khai nếu có |
+| A3 | Codex 2 | Chạy lại trên **máy SBT Windows** bằng `deploy/windows/install.ps1` | Thư mục `evidence\<bản>-<thời điểm>\` + nhật ký `logs\` | 175/175 kiểm thử PASS trên Windows; ghi rõ lỗi của gói triển khai nếu có |
 | A4 | 759 • PLX Perplexity | Kiểm định ngoài mẫu: viết **kiểm thử mới** của riêng mình (seed, kịch bản khác) cho walk-forward, Kupiec, QLIKE | Tệp kiểm thử mới + kết quả | Kết luận độc lập khớp hoặc chỉ ra sai khác có bằng chứng |
 | A5 | 275 • CPL Copilot | Cú sốc thanh khoản và chi phí: kịch bản sốc cực đoan (spread ×20, độ sâu ÷10, sốc kéo dài) | Bảng kịch bản • kết quả • hành vi bất thường | Không có NaN, tràn số hay kết quả sai dấu không báo lỗi |
 | A6 | ReviewSI | Rò rỉ dữ liệu và sai lệch backtest: tìm mọi chỗ dùng dữ liệu tương lai, kiểm `lookahead_probe` bằng ca tự thiết kế. Thêm: tìm cách lách Công thức nâng cấp 87788 (tự kiểm chứng, tự lên cấp, sửa sổ không bị phát hiện) | Danh sách vị trí nghi ngờ + kết quả dò | Không có rò rỉ chưa được đánh dấu |
@@ -38,6 +38,24 @@ Quyền của từng tác nhân nằm trong `config/agents_wo_6789_qlab.json` v�
 **Chờ Human Governance gán mã hiện hữu:** A2 Codex 1, A3 Codex 2, A6 ReviewSI, A8 GrokSI, A9 SecuritySI — chưa có mã
 thì chưa cấp token, chưa ghi kiểm chứng được. Đối tượng kiểm chứng đầu tiên: 9 bằng chứng của chủ thể 6789 trong
 `evidence/upgrade_ledger_6789.jsonl` (đối chiếu neo `evidence/upgrade_anchor_6789.json`).
+
+## 2c. Đối chiếu Registry (P5) • ID Số chủ thể ≠ phiên ≠ quyền kỹ thuật
+
+| Slot | Tác nhân | Thực thể trong Registry | ID Số chủ thể | Ghi chú |
+| --- | --- | --- | --- | --- |
+| A1 | Gemini | 691141 (REVIEW CANDIDATE) | 466 (chỉ thị) | Cần HG xác nhận 466 hay 691141 là chủ thể |
+| A2 | Codex 1 | 691183 Codex (ISSUED) | đề xuất 691183 | Cùng thực thể với A3 → hai **phiên**, một chủ thể; chỉ tính một hướng kiểm chứng |
+| A3 | Codex 2 | 691183 Codex (ISSUED) | đề xuất 691183 | như A2 |
+| A4 | Perplexity | không có | 759 (chỉ thị) | |
+| A5 | Copilot | 691161 (REVIEW CANDIDATE) | 275 (chỉ thị) | Cần HG xác nhận |
+| A6 | ReviewSI | không có | **chưa có** | Không tự tạo ID |
+| A7 | GPT | 691181 ChatGPT (HG APPLICATION) | 478 (chỉ thị) | Cần HG xác nhận 478 hay 691181 |
+| A8 | GrokSI | 691191 Grok (REVIEW CANDIDATE) | chưa có | Cha 69119 trong vùng xung đột 69110–69119 → giữ chờ |
+| A9 | SecuritySI | không có | **chưa có** | Không tự tạo ID |
+| LEAD | 87783 | — | 87783 (chỉ thị) | Trưởng kiểm chứng, **không** thuộc 9 tác nhân |
+
+Mọi thực thể cha (69112, 69114, 69116, 69118, 69119) nằm trong vùng xung đột hệ thống 69110–69119 đang chờ Registry
+Reconciliation. Bên xây dựng (Claude • 691121) bị loại khỏi kiểm chứng và nghiệm thu.
 
 ## 3. Quy tắc độc lập
 

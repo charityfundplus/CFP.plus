@@ -39,7 +39,7 @@ def svc(tmp_path, registry, monkeypatch):
     s = UpgradeService(tmp_path / "up.db", registry, Gateway3())
     s.tok = {
         "builder": s.register_agent(HG, "builder-6789", "Claude builder", "6789",
-                                    ["submit:6789", "submit:6788", "submit:6776"]),
+                                    ["submit:6789", "submit:6788", "submit:6776"], scope=["6789"]),
         "gemini": s.register_agent(HG, "A1-gemini", "466 • Gemini", "466", ["verify:domain", "verify:code"]),
         "plx": s.register_agent(HG, "A4-perplexity", "759 • PLX", "759", ["verify:data", "verify:test"]),
         "lead": s.register_agent(HG, "L-87783", "87783", "87783", ["verify:safety", "verify:ethics", "revoke"]),
@@ -60,7 +60,9 @@ def test_agent_config_is_independent(registry):
     for a in cfg["agents"]:
         assert a["sbt_id"] is None or (a["sbt_id"] in registry and a["sbt_id"] not in BUILDER_GROUP)
         assert not any(r.startswith("submit:") for r in a["roles"])         # người kiểm không nộp bằng chứng
-    assert all(set(a) == {"slot", "agent_id", "label", "sbt_id", "roles"} for a in cfg["agents"])   # không có token/bí mật
+    allowed = {"slot", "agent_id", "label", "sbt_id", "roles", "entity_ref", "identity_note", "scope_submit",
+               "proposed_sbt_id"}
+    assert all(set(a) <= allowed for a in cfg["agents"])                    # không có token/bí mật
 
 
 # ---------- danh tính & phân quyền ----------

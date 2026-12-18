@@ -175,3 +175,37 @@ neo này là bản đã bị viết lại.
 - Gán mã hiện hữu cho Codex 1, Codex 2, ReviewSI, GrokSI, SecuritySI (hoặc thay tác nhân) để cấp token.
 - Giữ khoá `CFPQ_HG_KEY` và (tuỳ chọn) `CFPQ_ANCHOR_KEY` trên máy SBT; không giao cho tác nhân.
 - Xác nhận 6789 và các mã trong `config/governance_codes.json` trước khi dùng ngoài Sandbox.
+
+---
+
+# P5 • Hoàn Thiện Công Thức Tự Vận Hành và Nhân Rộng Siêu Bộ Tam (2026-12-18 UTC+7)
+
+Kế thừa P0–P4. Nhánh trước khi làm: `1ffa64e1bd66657f42ff848e33236a46a1042e30`; `main` không đổi.
+Chỉ thị P5 nhận được dừng ở mục 9 ("UTC+"); hiểu là UTC+7 theo quyết định giờ trung tâm CFP+.
+
+| # | Chỉ thị | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 2 | Ba nhánh ngang nhau, nhân bản theo nhiệm vụ | `spawn_mission_team`: nhánh nào cũng nhân bản, giữ cân bằng, trần 12 thành viên/nhánh (vượt → HG) | `test_spawn_mission_team_equal_branches` |
+| 3 | Ba mô hình gốc vận hành thực tế | Siêu Bộ Tam, Team SBT, Tổng Team 111 chạy trên Backend chung + chu kỳ tự vận hành | `tests/test_p5.py`, `tests/test_upgrade_p4.py` |
+| 4 | Dữ liệu và quyền phân định theo ID | Phạm vi nộp từng tác nhân theo ID; vượt phạm vi bị từ chối | `test_data_partitioned_by_id` |
+| 5 | Công thức tự vận hành | Chu kỳ 8 bước; chống trùng khi chạy lặp; tự xử lý lease quá hạn; mất toàn vẹn → SAFE_MODE | `test_cycle_*` |
+| 6 | Nhân rộng | Chu kỳ chạy trên 25.466 việc (366 + 200 + 24.900); định vị đủ 10 Chương • 5 Nhóm | `test_cycle_at_scale`, `test_locate_all_10_chapters` |
+| 7 | Đối chiếu Registry cho tác nhân thiếu ID; tách ID Số / phiên / quyền | Codex → 691183 (hai phiên, một chủ thể); Gemini 691141, Copilot 691161, ChatGPT 691181, Grok 691191 là thực thể tham chiếu; ReviewSI, SecuritySI, Perplexity không có bản ghi thực thể. Không tạo ID | `config/agents_wo_6789_qlab.json`, `WORK_ORDER_9_AGENTS.md` §2c |
+| 8 | Tách 87783, bên xây dựng không tự nghiệm thu | 87783 tách khỏi 9 tác nhân; nghiệm thu cần PASS của 87783, tối đa READY_FOR_HUMAN_GOVERNANCE | `test_acceptance_requires_87783_and_never_self_accepts` |
+| 9 | Báo cáo tự động theo giờ UTC+7 | `scripts/hourly_report.py`; máy SBT: `health.ps1` mỗi giờ ghi `logs\hourly-*.txt`; tác vụ hẹn giờ trên đám mây (xem tin bàn giao) | `test_hourly_report_script_runs` |
+
+Tổng: **175 kiểm thử • 175 PASS • 0 FAIL • 0 SKIP**.
+
+## Phát hiện cần Human Governance
+
+- **Trùng danh tính tiềm ẩn:** Gemini có cả mã chỉ thị 466 và bản ghi thực thể 691141; GPT có 478 và 691181; Copilot có 275
+  và 691161. Backend tách hai lớp (ID Số chủ thể ≠ thực thể tham chiếu), nhưng cần HG chọn ID chủ thể chính thức để
+  không phát sinh hai chủ thể cho một thực thể.
+- **Codex 1 / Codex 2:** đề xuất dùng chung ID chủ thể 691183, phân biệt bằng phiên. Nếu HG muốn hai chủ thể riêng thì
+  cần hai ID hiện hữu — không tự tạo.
+- **ReviewSI, SecuritySI:** không có trong Registry; cần HG gán ID hiện hữu hoặc thay tác nhân.
+- **Vùng xung đột 69110–69119** bao trùm thực thể cha của mọi tác nhân AI Hoa Kỳ; Registry Reconciliation vẫn là điều kiện trước khi dùng các ID này ngoài Sandbox.
+
+Ghi chú toàn vẹn: `evidence/upgrade_catalog.json` và sổ `evidence/upgrade_ledger_6789.jsonl` giữ nguyên như bàn giao ở P4
+(commit `1ffa64e1bd66657f42ff848e33236a46a1042e30`). SHA256 hiện vật trong đó đối chiếu với mã tại commit P4; P5 có sửa
+`cfpq/upgrade/ledger.py` (thêm định danh phiên) nên 87783 kiểm 9 bằng chứng tại commit P4. Không viết lại sổ đã neo.
