@@ -1,4 +1,4 @@
-﻿# CFP+ • Supervisor chạy nền • Windows • v0.2 (bản vá Duet trên 6c9265a)
+﻿# CFP+ • Supervisor chạy nền • Windows • v0.2 (bản vá Duet trên 9edf680, trước đây 6c9265a)
 # Mặc định -Mode Observe: chỉ quan sát và ghi heartbeat, KHÔNG khởi động, KHÔNG dừng bất kỳ tiến trình nào.
 # -Mode Enforce: chỉ KHỞI ĐỘNG thành phần đang thiếu. Không bao giờ dừng tiến trình đang chạy (không chiếm quyền Worker hiện hữu).
 # Chạy thử một vòng:  powershell -NoProfile -ExecutionPolicy Bypass -File supervisor.ps1 -Config supervisor.json -Once

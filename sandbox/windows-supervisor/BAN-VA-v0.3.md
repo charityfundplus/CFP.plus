@@ -1,4 +1,6 @@
-# Bản vá v0.3 cho Supervisor Windows Lenovo (nền: commit 6c9265a) • 6776 • SANDBOX
+# Bản vá v0.3 cho Supervisor Windows Lenovo (nền: commit 9edf680) • 6776 • SANDBOX
+
+Nền: commit Supervisor của Claude Code `9edf680` trên `sandbox/cfp-backend-integration`. Trước khi nhánh được viết lại lịch sử (head mới 4d27571) commit này mang mã `6c9265a`; thư mục `sandbox/windows-supervisor` hai bên giống hệt. Bản vá đặt lên head `4d27571`.
 
 ## v0.3 (18/12/2026, theo nhận xét của 87783 về v0.2: "đạt có điều kiện")
 Lỗi mức trung bình 87783 nêu: chạy `backup-temporal-db.ps1 -NoServeTest` vẫn ra `PASS` và mở cổng thử khởi động lại, dù chưa hề mở Temporal trên bản khôi phục. Đã sửa:
@@ -16,9 +18,9 @@ Lỗi mức trung bình 87783 nêu: chạy `backup-temporal-db.ps1 -NoServeTest`
 
 ## Ghi chú v0.2 (giữ nguyên để đối chiếu)
 
-Soạn bởi Claude (Duet), bổ sung cho bộ của Claude Code tại `6c9265a`, không thay thế. Chưa chạy trên Windows: logic đã chạy thử trên pwsh 7 (Linux, giả lập WMI). 87783 kiểm chứng độc lập, 686 lưu Evidence. Không tự ACK.
+Soạn bởi Claude (Duet), bổ sung cho bộ của Claude Code tại `9edf680` (trước đây `6c9265a`), không thay thế. Chưa chạy trên Windows: logic đã chạy thử trên pwsh 7 (Linux, giả lập WMI). 87783 kiểm chứng độc lập, 686 lưu Evidence. Không tự ACK.
 
-## Điểm phát hiện khi đối chiếu 6c9265a
+## Điểm phát hiện khi đối chiếu 9edf680 (trước đây 6c9265a)
 1. **diagnose.ps1 không chạy được trên Windows PowerShell 5.1.** Tệp không có BOM nên 5.1 đọc theo mã ANSI; byte 0x94 trong chữ "Ô" (dòng 51, `KHÔNG`) thành dấu ngoặc kép cong và đóng chuỗi sớm, báo 4 lỗi cú pháp. Sửa: thêm BOM cho mọi `.ps1` (chỉ 3 byte, nội dung giữ nguyên).
 2. **Lỗi tạm thời làm Supervisor chết.** `$ErrorActionPreference = "Stop"` mà vòng lặp không có try/catch: một lần WMI chậm hay tệp heartbeat đang bị đọc là Supervisor thoát, chờ Task Scheduler hồi sinh. Sửa: try/catch mỗi vòng, ghi `TICK_ERROR`.
 3. **Thành phần do Supervisor mở nằm trong job của tác vụ.** `Start-Process` từ tác vụ Task Scheduler: khi tác vụ bị dừng (End task, đăng ký lại), Temporal/Worker do nó mở bị dừng theo. Sửa: mở bằng `Win32_Process.Create` (ngoài job), lỗi thì quay về `Start-Process`.
@@ -60,4 +62,4 @@ Tạm dừng khẩn: tạo tệp `STOP` trong `state_dir` (Supervisor chỉ quan
 Supervisor không ghi lên Gateway (`gateway_write: false`), không dùng token, không đặt `CFPQ_HG_TOKEN`, không gọi `execute_approved`. Đẩy `status-lenovo.json` lên Gateway 3.0 cần endpoint do Claude Code đặc tả (phạm vi `cfpq/`) và Human Governance duyệt quyền ghi.
 
 ## Nhân rộng cho SBT, Team SBT, Tổng Team SBT
-Giữ công thức của README 6c9265a: một bộ script, mỗi máy một `supervisor.json`. Thêm: `discover-config.ps1` để tạo cấu hình từ tiến trình đang chạy, `backup-temporal-db.ps1` làm cổng bắt buộc trước mọi thử khởi động lại, `test-recovery.ps1` làm bộ nghiệm thu chung, `export-status.ps1` làm định dạng báo cáo chung. Tên tác vụ và `instance_name` theo ID đã có, không cấp ID mới.
+Giữ công thức của README 9edf680: một bộ script, mỗi máy một `supervisor.json`. Thêm: `discover-config.ps1` để tạo cấu hình từ tiến trình đang chạy, `backup-temporal-db.ps1` làm cổng bắt buộc trước mọi thử khởi động lại, `test-recovery.ps1` làm bộ nghiệm thu chung, `export-status.ps1` làm định dạng báo cáo chung. Tên tác vụ và `instance_name` theo ID đã có, không cấp ID mới.
