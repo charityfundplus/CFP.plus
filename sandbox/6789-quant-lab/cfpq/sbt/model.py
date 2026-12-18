@@ -89,6 +89,18 @@ class TeamSieuBoTam:
             agents = [m.agent for m in ms]
             if len(agents) != len(set(agents)):
                 raise ModelError(f"Team {self.sbt.id}: trùng tác nhân trong nhánh {b}")
+        # một tác nhân chỉ thuộc một nhánh (87783 G10): không ở hỗ trợ của hai nhánh, không là người dẫn dắt nhánh khác
+        seen: dict[str, str] = {}
+        for b, ms in self.support.items():
+            for m in ms:
+                if m.agent in seen and seen[m.agent] != b:
+                    raise ModelError(f"Team {self.sbt.id}: {m.agent} nằm ở cả nhánh {seen[m.agent]} và {b} "
+                                     "(một tác nhân chỉ thuộc một nhánh)")
+                seen[m.agent] = b
+                other = [x for x, lead in self.sbt.branches.items() if lead == m.agent and x != b]
+                if other:
+                    raise ModelError(f"Team {self.sbt.id}: {m.agent} là người dẫn dắt nhánh {other[0]}, "
+                                     f"không vào hỗ trợ nhánh {b} (một tác nhân chỉ thuộc một nhánh)")
         # ngang quyền: không nhánh nào có số thành viên gấp quá 3 lần nhánh nhỏ nhất (chỉ Team gốc)
         sizes = [len(v) for v in self.support.values()]
         if balance and max(sizes) > 3 * min(sizes):

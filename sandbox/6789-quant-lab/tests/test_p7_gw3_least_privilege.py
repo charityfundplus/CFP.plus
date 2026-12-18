@@ -170,18 +170,27 @@ pg = pytest.mark.skipif(not PG, reason="cần CFPQ_TEST_PG_URL (Postgres cục b
 @pytest.fixture
 def two_roles():
     import psycopg
-    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    import psycopg.sql
+    from psycopg.conninfo import conninfo_to_dict
     owner_url = PG.replace("postgresql+psycopg://", "postgresql://", 1)
     schema = "t_lp_" + secrets.token_hex(4)
     role, pw = "t_gw3_app_" + secrets.token_hex(3), secrets.token_urlsafe(18)
     with psycopg.connect(owner_url, autocommit=True) as c:
-        c.execute(f"CREATE ROLE {role} LOGIN PASSWORD %s NOSUPERUSER NOCREATEDB NOCREATEROLE", (pw,))
+        # CREATE ROLE là lệnh tiện ích, máy chủ không nhận tham số ràng buộc ($1): đặt mật khẩu bằng chuỗi literal
+        # do psycopg trích dẫn phía máy khách (sql.Literal), cùng role và cùng thuộc tính như trước.
+        c.execute(psycopg.sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} NOSUPERUSER NOCREATEDB NOCREATEROLE")
+                  .format(psycopg.sql.Identifier(role), psycopg.sql.Literal(pw)))
         dbname = conninfo_to_dict(owner_url).get("dbname")
         c.execute(f"GRANT CONNECT ON DATABASE {dbname} TO {role}")
         c.execute(f"REVOKE CREATE ON SCHEMA public FROM {role}")
-    d = conninfo_to_dict(owner_url)
-    d.update(user=role, password=pw)
-    app_url = make_conninfo(**{k: v for k, v in d.items() if v})
+    # Gateway3 nhận URL postgresql:// (is_pg_url); make_conninfo trả dạng "host=… user=…" nên bị coi là tệp SQLite.
+    # Dựng URL theo đúng tên role vận hành, không phải tài khoản owner (cùng cách sửa T15 của Diễn đàn).
+    from sqlalchemy.engine import make_url
+    u = make_url(owner_url).set(username=role, password=pw)
+    assert u.username == role and u.username != make_url(owner_url).username
+    app_url = u.render_as_string(hide_password=False)
+    with psycopg.connect(app_url) as c:
+        assert c.execute("select current_user").fetchone()[0] == role
     yield owner_url, app_url, schema, role
     with psycopg.connect(owner_url, autocommit=True) as c:      # dọn tài nguyên kiểm thử tạm của chính bài này
         c.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
