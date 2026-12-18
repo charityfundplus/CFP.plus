@@ -1,25 +1,31 @@
 {
-  "_ghi_chu": "Sao chép thành supervisor.json và sửa đường dẫn theo máy. 'match' là biểu thức chính quy so với dòng lệnh tiến trình; phải khớp ĐÚNG tiến trình đang chạy (xem diagnose.ps1 mục processes) để Supervisor nhận ra Temporal PID 13168 và Worker PID 43948, không khởi động trùng.",
+  "_ghi_chu": "Sao chép thành supervisor.json, hoặc để discover-config.ps1 tự tạo bản nháp từ PID đang chạy. 'match' là biểu thức chính quy so với dòng lệnh tiến trình; phải khớp ĐÚNG tiến trình đang chạy để Supervisor nhận ra Temporal PID 13168 và Worker PID 43948, không khởi động trùng. Trường mới ở v0.2 đều không bắt buộc: depends_on, env (không chứa token/mật khẩu), data_files, backup_dir, start_grace_sec, backup_min_hours.",
   "instance_name": "CFP-Supervisor",
-  "state_dir": "C:\\CFP\\supervisor\\state",
+  "state_dir": "C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\supervisor\\state",
+  "backup_dir": "C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\backups",
   "interval_sec": 30,
+  "start_grace_sec": 60,
   "max_restarts_per_hour": 6,
+  "backup_min_hours": 6,
   "components": [
     {
       "name": "temporal",
       "match": "temporal(\\.exe)?\"?\\s+server\\s+start-dev",
-      "exe": "C:\\CFP\\bin\\temporal.exe",
-      "args": "server start-dev --db-filename C:\\CFP\\temporal\\cfp-temporal.db --ip 127.0.0.1 --port 7233 --ui-port 8233",
-      "workdir": "C:\\CFP\\temporal",
-      "port": 7233
+      "exe": "THAY_duong_dan_temporal.exe_lay_tu_PID_13168",
+      "args": "server start-dev --db-filename C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\Temporal\\temporal.db --ip 127.0.0.1",
+      "workdir": "C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\Temporal",
+      "port": 7233,
+      "data_files": ["C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\Temporal\\temporal.db"]
     },
     {
       "name": "worker",
       "match": "python(\\.exe)?\"?\\s+.*worker",
-      "exe": "C:\\CFP\\venv\\Scripts\\python.exe",
-      "args": "-m cfp_worker",
-      "workdir": "C:\\CFP\\worker",
-      "heartbeat_file": "C:\\CFP\\worker\\heartbeat.json",
+      "exe": "THAY_duong_dan_python.exe_lay_tu_PID_43948",
+      "args": "THAY_tham_so_lay_tu_PID_43948",
+      "workdir": "THAY_thu_muc_worker",
+      "depends_on": ["temporal"],
+      "env": { "TEMPORAL_ADDRESS": "127.0.0.1:7233" },
+      "heartbeat_file": "THAY_tep_heartbeat_cua_worker",
       "heartbeat_max_age_sec": 180
     }
   ]
