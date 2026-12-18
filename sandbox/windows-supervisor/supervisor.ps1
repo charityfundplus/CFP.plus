@@ -20,6 +20,7 @@
 #  - Mỗi thành phần luôn có action (thêm "ok" khi chạy bình thường). warning là mã (duplicate_no_stop), lời giải thích ở warning_text.
 #  - Khởi động lỗi cả hai cách (WMI và Start-Process) ghi action "start_failed" thay vì làm hỏng cả nhịp.
 #  - level, id_so, parent_id_so lấy từ supervisor.json (ID Số đã có; công cụ không cấp ID).
+# v0.4.2.2 (bản vá 0013): Supervisor không đổi hành vi, chỉ nâng số phiên bản cùng bộ chạy giao việc.
 # v0.4.2.1 (bản vá 0012, 87783 điểm d): chạy -Once mà Supervisor khác đang giữ khóa -> thoát 3 (trước đây 0);
 #   -Once mà nhịp lỗi -> thoát 4. Chạy nền (không -Once) vẫn thoát 0 khi gặp khóa, để Task Scheduler không báo lỗi.
 param(
@@ -28,7 +29,7 @@ param(
     [switch]$Once
 )
 $ErrorActionPreference = "Stop"
-$Version = "0.4.2.1"
+$Version = "0.4.2.2"
 
 # Không để Ctrl+C trong console (nếu có) ngắt Supervisor. Khi chạy ẩn qua Task Scheduler thì không có console; bỏ qua lỗi.
 try { [Console]::TreatControlCAsInput = $true } catch {}

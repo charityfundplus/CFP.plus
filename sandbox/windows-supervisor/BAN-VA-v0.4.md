@@ -2,6 +2,12 @@
 
 Nền: commit Supervisor của Claude Code `9edf680` trên `sandbox/cfp-backend-integration`. Trước khi nhánh được viết lại lịch sử (head mới 4d27571) commit này mang mã `6c9265a`; thư mục `sandbox/windows-supervisor` hai bên giống hệt. Bản vá đặt lên head `4d27571`.
 
+## v0.4.2.2 (18/12/2026, bản vá 0013 trên bc59c15, theo hai ghi chú m4, m5 của 87783 khi PASS v0.4.2.1)
+- **m4, thay `supervisor.json` cũ không được làm mất tệp cũ.** Trước khi đổi tên: đọc SHA256 tệp cũ và bản mới vừa kiểm ĐẠT; bản `supervisor.cu-<giờ>.json` phải chưa tồn tại (không ghi đè). `Move-Item -ErrorAction Stop` trong try/catch; sau khi đổi tên, bản `.cu` phải có và đúng SHA256 tệp cũ; `Copy-Item -ErrorAction Stop`; sau khi chép, `supervisor.json` phải đúng SHA256 bản mới. Lỗi ở bất kỳ bước nào: đưa tệp cũ về chỗ cũ nếu đã chuyển, giữ nguyên tệp cũ, `step3.ok=false`, không chạy Observe. `tong-ket.json` ghi `step3.existing_config.sha256_old`, `sha256_new`, `backup_sha256`, `replace_ok`, `replace_error`, `restore`, `sha256_after`, `old_kept`.
+- **m5, bước 6 phải thuộc lần chạy này.** Lấy mã thoát bước 6 (`status_check.step6_exit_code`, `step6_error`) và kiểm `generated_utc7` của `status-lenovo.json` trong state không cũ hơn lúc lần chạy bắt đầu. `generated_utc7` do `export-status.ps1` ghi đến phút (UTC+7), nên so với lúc bắt đầu làm tròn xuống phút. Không đạt: YELLOW kèm lý do, không áp trần lên tệp cũ, không chép `status-lenovo.json/.md` cũ; `status-lenovo.json` công khai là tệp tóm tắt mức trần kèm `status_check`. Mã 0 thêm điều kiện `status_check.fresh`.
+- Supervisor không đổi hành vi, chỉ nâng phiên bản lên `0.4.2.2` (bước 5 vẫn nhận `0.4.2(.x)`).
+- Ma trận thêm 4 ca, đều EXIT=1 và không GREEN: m4a bản `.cu` đã có sẵn; m4b không đổi tên được tệp cũ; m5a status cũ và bước 6 lỗi; m5b bước 6 lỗi dù giờ trong status không cũ. Riêng phép so `generated_utc7` có thêm bài kiểm đơn vị (cũ hơn một phút, trống, sai định dạng đều ra YELLOW). Ca "bước 6 thoát 0 mà status cũ" không tạo được trong giả lập vì `export-status.ps1` luôn ghi giờ hiện tại khi thoát 0.
+
 ## v0.4.2.1 (18/12/2026, bản vá 0012 trên 5aaacf2, theo báo cáo 87783 về v0.4.2: điểm d chưa đạt)
 87783 xác nhận v0.4.2 đạt (a) dòng Total bắt buộc, (b) by_ns và danh sách trắng tên, (c) `@()` của PowerShell 5.1, nhưng **chưa đạt (d)**: Observe không chạy trong lần này vẫn có thể ra GREEN và mã 0.
 
