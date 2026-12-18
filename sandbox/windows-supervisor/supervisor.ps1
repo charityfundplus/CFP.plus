@@ -1,4 +1,4 @@
-﻿# CFP+ • Supervisor chạy nền • Windows • v0.2 (bản vá Duet trên 9edf680, trước đây 6c9265a)
+﻿# CFP+ • Supervisor chạy nền • Windows • v0.4 (bản vá Duet trên 9edf680, trước đây 6c9265a)
 # Mặc định -Mode Observe: chỉ quan sát và ghi heartbeat, KHÔNG khởi động, KHÔNG dừng bất kỳ tiến trình nào.
 # -Mode Enforce: chỉ KHỞI ĐỘNG thành phần đang thiếu. Không bao giờ dừng tiến trình đang chạy (không chiếm quyền Worker hiện hữu).
 # Chạy thử một vòng:  powershell -NoProfile -ExecutionPolicy Bypass -File supervisor.ps1 -Config supervisor.json -Once
@@ -13,13 +13,20 @@
 #  - Sao lưu data_files trước khi khởi động lại thành phần đã chết (Temporal đã dừng nên bản sao tệp nhất quán),
 #    tối đa 1 lần mỗi backup_min_hours, không bao giờ xoá bản sao.
 #  - Ghi heartbeat kiểu nguyên tử (tệp tạm rồi đổi tên) để Gateway/Diễn đàn không đọc phải tệp dở dang.
+#
+# v0.4 (theo đề xuất 87788 r6, để lõi Python cfp_selfops.py và Supervisor không lệch nhau):
+#  - Heartbeat theo lược đồ chung cfp-selfops-heartbeat/1: schema, level, id_so, parent_id_so, interval_sec,
+#    status (GREEN/YELLOW/RED; STALE do bên đọc tính khi quá 3 nhịp không có tin), escalations. Các trường cũ giữ nguyên.
+#  - Mỗi thành phần luôn có action (thêm "ok" khi chạy bình thường). warning là mã (duplicate_no_stop), lời giải thích ở warning_text.
+#  - Khởi động lỗi cả hai cách (WMI và Start-Process) ghi action "start_failed" thay vì làm hỏng cả nhịp.
+#  - level, id_so, parent_id_so lấy từ supervisor.json (ID Số đã có; công cụ không cấp ID).
 param(
     [string]$Config = (Join-Path $PSScriptRoot "supervisor.json"),
     [ValidateSet("Observe", "Enforce")][string]$Mode = "Observe",
     [switch]$Once
 )
 $ErrorActionPreference = "Stop"
-$Version = "0.2.0"
+$Version = "0.4.0"
 
 # Không để Ctrl+C trong console (nếu có) ngắt Supervisor. Khi chạy ẩn qua Task Scheduler thì không có console; bỏ qua lỗi.
 try { [Console]::TreatControlCAsInput = $true } catch {}
@@ -32,6 +39,10 @@ $intervalSec = [int](Opt $cfg "interval_sec" 30)
 $maxPerHour = [int](Opt $cfg "max_restarts_per_hour" 6)
 $graceSec = [int](Opt $cfg "start_grace_sec" 60)
 $backupMinHours = [double](Opt $cfg "backup_min_hours" 6)
+# Bảng mức trạng thái giống cfp_selfops.py (87788 r6). Đổi ở đây thì đổi cả hai nơi và chạy lại kiểm thử đối chiếu.
+$RedActions = @("would_start", "start_failed", "restart_limit_hold", "port_busy_no_start")
+$YellowActions = @("paused_stop_file", "starting_grace", "wait_dependency", "alert_only", "backoff_wait")
+$EscalateActions = @("restart_limit_hold", "port_busy_no_start")
 function Now7 { (Get-Date).ToUniversalTime().AddHours(7) }
 function Log($event, $data) {
     try {
@@ -109,9 +120,15 @@ function Start-Component($c) {
         $how = "start-process"
         Log "WMI_START_FALLBACK" @{ name = $c.name; error = $_.Exception.Message }
         if ($envObj) { foreach ($p in $envObj.PSObject.Properties) { if ($p.Name -notmatch '(?i)token|secret|password|passwd|api_?key|private') { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) } } }
-        $p = Start-Process -FilePath $c.exe -ArgumentList $c.args -WorkingDirectory $c.workdir -WindowStyle Hidden -PassThru `
-            -RedirectStandardOutput $logOut -RedirectStandardError $logErr
-        $newPid = $p.Id
+        try {
+            $p = Start-Process -FilePath $c.exe -ArgumentList $c.args -WorkingDirectory $c.workdir -WindowStyle Hidden -PassThru `
+                -RedirectStandardOutput $logOut -RedirectStandardError $logErr
+            $newPid = $p.Id
+        } catch {
+            $restarts[$c.name] = $hist + $now; $lastStart[$c.name] = $now   # tính vào giới hạn giờ để không thử liên tục
+            Log "START_FAILED" @{ name = $c.name; error = $_.Exception.Message }
+            return "start_failed"
+        }
     }
     $restarts[$c.name] = $hist + $now
     $lastStart[$c.name] = $now
@@ -141,23 +158,35 @@ do {
             $age = Heartbeat-Age $c
             $stale = ($null -ne $age -and $c.heartbeat_max_age_sec -and $age -gt [int]$c.heartbeat_max_age_sec)
             $s = [ordered]@{ pids = @($found | ForEach-Object { $_.ProcessId }); count = $found.Count; matched_all = $f.all.Count; port_open = $port; heartbeat_age_sec = $age; heartbeat_stale = $stale }
-            if ($found.Count -gt 1) { $s.warning = "TRÙNG: $($found.Count) tiến trình gốc khớp; Supervisor không tự dừng, cần người vận hành xác nhận" }
+            if ($found.Count -gt 1) { $s.warning = "duplicate_no_stop"; $s.warning_text = "TRÙNG: $($found.Count) tiến trình gốc khớp; Supervisor không tự dừng, cần người vận hành xác nhận" }
             if ($found.Count -eq 0) {
                 $deps = @(Opt $c "depends_on" @())
                 $missing = @($deps | Where-Object { -not $aliveNames.ContainsKey($_) })
                 if ($paused) { $s.action = "paused_stop_file" }
-                elseif ($port -eq $true) { $s.action = "port_busy_no_start"; $s.warning = "Cổng $($c.port) đang có tiến trình nghe nhưng 'match' không nhận ra: KHÔNG khởi động để tránh trùng; sửa match" }
+                elseif ($port -eq $true) { $s.action = "port_busy_no_start"; $s.warning_text = "Cổng $($c.port) đang có tiến trình nghe nhưng 'match' không nhận ra: KHÔNG khởi động để tránh trùng; sửa match" }
                 elseif ($missing.Count -gt 0) { $s.action = "wait_dependency"; $s.waiting_for = $missing }
                 elseif ($lastStart.ContainsKey($c.name) -and ((Get-Date) - $lastStart[$c.name]).TotalSeconds -lt $graceSec) { $s.action = "starting_grace" }
+                elseif (@($restarts[$c.name] | Where-Object { $_ -gt (Get-Date).AddHours(-1) }).Count -ge $maxPerHour) { $s.action = "restart_limit_hold" }   # cùng thứ tự với cfp_selfops.decide
                 elseif ($Mode -eq "Enforce") { $s.action = Start-Component $c }
                 else { $s.action = "would_start" }
             } elseif ($stale) {
                 $s.action = "alert_only"   # Worker còn chạy nhưng heartbeat cũ: chỉ báo, không dừng (bảo toàn Workflow đang chạy)
-            }
+            } else { $s.action = "ok" }
             $status[$c.name] = $s
         }
-        $hb = [ordered]@{ t_utc7 = (Now7).ToString("yyyy-MM-ddTHH:mm:ss"); t_utc = (Get-Date).ToUniversalTime().ToString("o"); host = $env:COMPUTERNAME
-            version = $Version; mode = $Mode; paused = $paused; supervisor_pid = $PID; gateway_write = $false; self_ack = $false; components = $status }
+        $acts = @($status.Values | ForEach-Object { $_.action })
+        $unit = if (@($acts | Where-Object { $RedActions -contains $_ }).Count -gt 0) { "RED" }
+            elseif ($paused -or @($acts | Where-Object { $YellowActions -contains $_ }).Count -gt 0 -or @($status.Values | Where-Object { $_.warning }).Count -gt 0) { "YELLOW" }
+            else { "GREEN" }
+        $esc = @()
+        foreach ($n in $status.Keys) {
+            if ($EscalateActions -contains $status[$n].action) { $esc += [ordered]@{ component = $n; reason = $status[$n].action } }
+            if ($status[$n].warning -eq "duplicate_no_stop") { $esc += [ordered]@{ component = $n; reason = "duplicate_no_stop" } }
+        }
+        $hb = [ordered]@{ schema = "cfp-selfops-heartbeat/1"; t_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); t_utc7 = (Now7).ToString("yyyy-MM-ddTHH:mm:ss")
+            level = [string](Opt $cfg "level" "SBT"); id_so = [string](Opt $cfg "id_so" ""); parent_id_so = (Opt $cfg "parent_id_so" $null)
+            host = $env:COMPUTERNAME; version = $Version; mode = $Mode; paused = [bool]$paused; interval_sec = $intervalSec; supervisor_pid = $PID
+            gateway_write = $false; self_ack = $false; components = $status; status = $unit; escalations = $esc }
         Write-Atomic (Join-Path $stateDir "supervisor-heartbeat.json") ($hb | ConvertTo-Json -Depth 6)
         Log "TICK" $status
     } catch {

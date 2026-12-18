@@ -9,6 +9,10 @@
 #   4. Ghi Evidence JSON + SHA256 và tệp LAST_RESTORE_TEST.json (test-recovery.ps1 -Scenario Reboot đọc tệp này).
 # v0.3 (theo 87783): chỉ ra PASS và gate_open=true khi bước 3 đã CHẠY và ĐẠT. -NoServeTest chỉ để chẩn đoán:
 #   kết quả là PARTIAL, gate_open=false, KHÔNG mở cổng thử khởi động lại.
+# v0.4 (theo 87783): đếm Workflow của Temporal đang chạy NGAY TRƯỚC khi sao lưu, rồi so với bản khôi phục từng namespace.
+#   Không đọc được số đang chạy -> PARTIAL (cổng đóng). Không đọc được số trên bản khôi phục, thiếu namespace,
+#   hoặc bản khôi phục ít Workflow hơn -> FAIL. Lệnh đếm lỗi không bao giờ bị tính là 0.
+#   verdict chỉ là PASS / PARTIAL / FAIL (lời giải thích ở verdict_note); có t_utc dạng ISO cho lõi cfp_selfops.py (87788 r6).
 # Chạy: powershell -NoProfile -ExecutionPolicy Bypass -File backup-temporal-db.ps1
 param(
     [string]$DbPath = "C:\Users\ai69\AppData\Local\CFP-HUB69\Temporal\temporal.db",
@@ -21,27 +25,33 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $stamp = (Get-Date).ToUniversalTime().AddHours(7).ToString("yyyyMMdd-HHmmss")
-$ev = [ordered]@{ schema = "cfp-temporal-backup-restore/2"; script_version = "0.3.0"; t_utc7 = $stamp; host = $env:COMPUTERNAME; db = $DbPath; checks = @(); verdict = $null; gate_open = $false
+$ev = [ordered]@{ schema = "cfp-temporal-backup-restore/3"; script_version = "0.4.0"; t_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); t_utc7 = $stamp
+    host = $env:COMPUTERNAME; db = $DbPath; checks = @(); verdict = $null; verdict_note = $null; gate_open = $false
     serve_test = [ordered]@{ required = $true; ran = $false; ok = $false; skipped_reason = $null; port = $TestPort; pid = $null; db_file = $null
-        out_log = $null; err_log = $null; listening = $false; workflows_restored = $null; workflows_live = $null; temp_stopped = $null; live_unaffected = $null } }
+        out_log = $null; err_log = $null; listening = $false
+        live_readable = $false; restored_readable = $false; restored_ge_live = $false
+        workflows_live = $null; workflows_restored = $null                       # tổng (số nguyên), dùng cho verify_restore_gate của 87788
+        workflows_live_by_ns = $null; workflows_restored_by_ns = $null; workflows_live_after_by_ns = $null; count_errors = @()
+        temp_stopped = $null; live_unaffected = $null } }
+# part: core / serve = chưa đạt thì FAIL; partial = chưa đạt thì PARTIAL (cổng đóng, không phải lỗi dữ liệu).
 function Check($name, [bool]$ok, $detail, [string]$part = "core") { $script:ev.checks += [ordered]@{ check = $name; part = $part; ok = $ok; detail = "$detail" }; Write-Host ("  [" + $(if ($ok) { "ĐẠT" } else { "CHƯA ĐẠT" }) + "] $name • $detail") }
 function Finish {
     $st = $script:ev.serve_test
-    $failCore = @($script:ev.checks | Where-Object { -not $_.ok -and $_.part -ne "serve_skip" }).Count
-    $serveChecks = @($script:ev.checks | Where-Object { $_.part -eq "serve" })
-    # Chạy thử chỉ ĐẠT khi: đã chạy, đủ 4 kiểm (mở được, đủ namespace, đọc được lịch sử, đã dừng tiến trình tạm), tất cả ĐẠT.
-    $st.ok = [bool]($st.ran -and $serveChecks.Count -ge 4 -and @($serveChecks | Where-Object { -not $_.ok }).Count -eq 0 -and $st.temp_stopped -eq $true)
-    $script:ev.verdict = if ($failCore -gt 0) { "FAIL" }
-        elseif (-not $st.ok) { "PARTIAL (chưa chạy thử Temporal trên bản khôi phục) • KHÔNG mở cổng khởi động lại" }
-        else { "PASS (tự kiểm, chờ 87783)" }
-    $script:ev.gate_open = [bool]($script:ev.verdict -like "PASS*" -and $st.ok)
+    $failHard = @($script:ev.checks | Where-Object { -not $_.ok -and $_.part -ne "partial" }).Count
+    # Chạy thử chỉ ĐẠT khi từng điều kiện đều đúng (không đếm số kiểm, để thiếu một kiểm là không lọt).
+    $st.ok = [bool]($st.ran -eq $true -and $st.listening -eq $true -and $st.live_readable -eq $true -and $st.restored_readable -eq $true -and
+        $st.restored_ge_live -eq $true -and $st.temp_stopped -eq $true -and $st.live_unaffected -eq $true)
+    if ($failHard -gt 0) { $script:ev.verdict = "FAIL"; $script:ev.verdict_note = "có kiểm CHƯA ĐẠT • cổng khởi động lại đóng" }
+    elseif (-not $st.ok) { $script:ev.verdict = "PARTIAL"; $script:ev.verdict_note = "chưa đủ điều kiện chạy thử Temporal trên bản khôi phục (" + $(if ($st.skipped_reason) { $st.skipped_reason } else { "xem các kiểm partial" }) + ") • KHÔNG mở cổng khởi động lại" }
+    else { $script:ev.verdict = "PASS"; $script:ev.verdict_note = "tự kiểm, chờ 87783 xác nhận" }
+    $script:ev.gate_open = [bool]($script:ev.verdict -eq "PASS" -and $st.ok)
     $evDir = Join-Path $BackupRoot "evidence"; New-Item -ItemType Directory -Force -Path $evDir | Out-Null
     $f = Join-Path $evDir "backup-restore-$stamp.json"
     $script:ev | ConvertTo-Json -Depth 8 | Set-Content -Path $f -Encoding UTF8
-    $sha = (Get-FileHash $f -Algorithm SHA256).Hash
-    [ordered]@{ schema = "cfp-last-restore-test/2"; t_utc7 = $stamp; verdict = $script:ev.verdict; serve_test_ok = $script:ev.serve_test.ok; gate_open = $script:ev.gate_open
+    $sha = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()   # chữ thường, như sha256sum
+    [ordered]@{ schema = "cfp-last-restore-test/3"; t_utc = $script:ev.t_utc; t_utc7 = $stamp; verdict = $script:ev.verdict; verdict_note = $script:ev.verdict_note; serve_test_ok = $script:ev.serve_test.ok; gate_open = $script:ev.gate_open
         evidence = $f; sha256 = $sha; backup = $script:ev.backup_file } | ConvertTo-Json | Set-Content -Path (Join-Path $BackupRoot "LAST_RESTORE_TEST.json") -Encoding UTF8
-    Write-Host "Kết luận: $($script:ev.verdict)"
+    Write-Host "Kết luận: $($script:ev.verdict) • $($script:ev.verdict_note)"
     Write-Host ("Cổng thử khởi động lại: " + $(if ($script:ev.gate_open) { "MỞ (vẫn chờ 87783 xác nhận Evidence)" } else { "ĐÓNG" }))
     Write-Host "Evidence: $f"
     Write-Host "SHA256  : $sha"
@@ -51,6 +61,31 @@ function Run-Py($argList) {
     if ($LASTEXITCODE -ne 0) { throw "python: $($out -join ' ')" }
     return (($out | Where-Object { $_ -match '^\{' }) -join "") | ConvertFrom-Json
 }
+# Đếm Workflow từng namespace (bỏ temporal-system). Lệnh lỗi hoặc không có số -> ok=false, KHÔNG tính là 0.
+function Count-Workflows($addr) {
+    $res = [ordered]@{ ok = $false; by_ns = [ordered]@{}; total = $null; errors = @() }
+    try {
+        $raw = @(& $TemporalExe operator namespace list --address $addr -o jsonl 2>&1)
+        if ($LASTEXITCODE -ne 0) { $res.errors += "namespace list ($addr) mã $LASTEXITCODE"; return $res }
+        $ns = @($raw | Where-Object { "$_" -match '^\s*\{' } | ForEach-Object { "$_" | ConvertFrom-Json })
+        foreach ($n in $ns) {
+            $name = if ($n.namespaceInfo) { $n.namespaceInfo.name } else { $n.name }
+            if (-not $name -or $name -eq "temporal-system") { continue }
+            $out = & $TemporalExe workflow count --address $addr --namespace $name -o json 2>&1
+            $code = $LASTEXITCODE
+            $c = $null; try { $c = ($out | Where-Object { "$_" -match '\{' } | Out-String) | ConvertFrom-Json } catch {}
+            # Chỉ nhận trường "count" có thật trong JSON (PowerShell tự cho mọi đối tượng thuộc tính .Count = 1).
+            $hasCount = $c -and ($c.PSObject.Properties.Name -ccontains "count")
+            if ($code -ne 0 -or -not $hasCount -or "$($c.PSObject.Properties['count'].Value)" -notmatch '^\d+$') { $res.errors += "workflow count $name ($addr) không đọc được số"; $res.by_ns[$name] = $null; continue }
+            $res.by_ns[$name] = [long]$c.PSObject.Properties['count'].Value
+        }
+        if ($res.by_ns.Count -eq 0) { $res.errors += "không có namespace nào ($addr)" }
+    } catch { $res.errors += "$addr`: $($_.Exception.Message)" }
+    $vals = @($res.by_ns.Values)
+    $res.ok = ($res.by_ns.Count -gt 0 -and $res.errors.Count -eq 0 -and @($vals | Where-Object { $null -eq $_ }).Count -eq 0)
+    if ($res.ok) { $t = [long]0; foreach ($v in $vals) { $t += $v }; $res.total = $t }
+    return $res
+}
 
 # 0. Chuẩn bị: tìm python (của Worker đang chạy) và temporal.exe (của Temporal đang chạy) chỉ bằng cách đọc dòng lệnh
 $procs = @(Get-CimInstance Win32_Process)
@@ -59,10 +94,9 @@ if (-not $Python) {
     $w = @($py | Where-Object { $_.CommandLine -match 'worker' }) + $py | Select-Object -First 1
     $Python = if ($w) { $w.ExecutablePath } else { "python" }
 }
-if (-not $TemporalExe) {
-    $t = $procs | Where-Object { $_.CommandLine -match 'start-dev' -and $_.ExecutablePath } | Select-Object -First 1
-    if ($t) { $TemporalExe = $t.ExecutablePath; $ev.live_temporal_pid = $t.ProcessId; $ev.live_temporal_cmd = $t.CommandLine }
-}
+# PID Temporal đang chạy luôn được tìm (kể cả khi đã truyền -TemporalExe), để chứng minh nó không bị ảnh hưởng.
+$t = $procs | Where-Object { $_.CommandLine -match 'start-dev' -and $_.ExecutablePath } | Select-Object -First 1
+if ($t) { $ev.live_temporal_pid = $t.ProcessId; $ev.live_temporal_cmd = $t.CommandLine; if (-not $TemporalExe) { $TemporalExe = $t.ExecutablePath } }
 $ev.python = $Python; $ev.temporal_exe = $TemporalExe
 Check "Có tệp cơ sở dữ liệu" (Test-Path -LiteralPath $DbPath) $DbPath
 if (-not (Test-Path -LiteralPath $DbPath)) { Finish; exit 1 }
@@ -72,12 +106,20 @@ $drive = Get-PSDrive -Name ([IO.Path]::GetPathRoot($BackupRoot).Substring(0, 1))
 Check "Đủ chỗ trống (cần gấp 3 dung lượng DB)" ($drive.Free -gt 3 * $size) ("DB {0:N0} MB, trống {1:N0} MB" -f ($size / 1MB), ($drive.Free / 1MB))
 if ($drive.Free -le 3 * $size) { Finish; exit 1 }
 
+# 0b. Đếm Workflow của Temporal đang chạy NGAY TRƯỚC sao lưu (chỉ đọc). Mọi Workflow có lúc này phải có trên bản khôi phục.
+$st = $ev.serve_test
+if (-not $NoServeTest -and $TemporalExe -and (Test-Path -LiteralPath $TemporalExe)) {
+    $lb = Count-Workflows $LiveAddress
+    $st.live_readable = $lb.ok; $st.workflows_live_by_ns = $lb.by_ns; $st.workflows_live = $lb.total; $st.count_errors += $lb.errors
+    Check "Đọc được số Workflow của Temporal đang chạy (trước sao lưu)" $lb.ok $(if ($lb.ok) { (($lb.by_ns.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ", ") } else { "không đọc được: " + ($lb.errors -join "; ") + " • cổng giữ đóng" }) "partial"
+}
+
 # 1. Sao lưu
 $bdir = Join-Path $BackupRoot "temporal\$stamp"; New-Item -ItemType Directory -Force -Path $bdir | Out-Null
 $bfile = Join-Path $bdir "temporal.db"
 try {
     $b = Run-Py @("backup", $DbPath, $bfile)
-    $ev.backup = $b; $ev.backup_file = $bfile; $ev.backup_sha256 = (Get-FileHash -LiteralPath $bfile -Algorithm SHA256).Hash
+    $ev.backup = $b; $ev.backup_file = $bfile; $ev.backup_sha256 = (Get-FileHash -LiteralPath $bfile -Algorithm SHA256).Hash.ToLowerInvariant()
     Check "Sao lưu trực tuyến, bản sao toàn vẹn" ($b.integrity -eq "ok") "integrity=$($b.integrity), $($b.bytes) byte, journal=$($b.journal_mode), $($b.seconds) giây"
 } catch { Check "Sao lưu trực tuyến" $false $_.Exception.Message; Finish; exit 1 }
 
@@ -98,19 +140,8 @@ $mismatch = @($srcT | Where-Object { "$($b.source_counts_at_backup.$_)" -ne "$($
 Check "Số dòng từng bảng khớp thời điểm sao lưu" ($mismatch.Count -eq 0) $(if ($mismatch.Count) { "lệch: " + ($mismatch -join ", ") } else { "khớp " + $srcT.Count + " bảng" })
 
 # 3. Chạy thử Temporal tạm trên bản khôi phục (không đụng Temporal đang chạy)
-function Count-Workflows($addr) {
-    $res = [ordered]@{}
-    $ns = @(& $TemporalExe operator namespace list --address $addr -o jsonl 2>$null | Where-Object { $_ -match '^\s*\{' } | ForEach-Object { $_ | ConvertFrom-Json })
-    foreach ($n in $ns) {
-        $name = if ($n.namespaceInfo) { $n.namespaceInfo.name } else { $n.name }
-        if (-not $name -or $name -eq "temporal-system") { continue }
-        $c = & $TemporalExe workflow count --address $addr --namespace $name -o json 2>$null | Out-String | ConvertFrom-Json
-        $res[$name] = [long]$c.count
-    }
-    return $res
-}
-$st = $ev.serve_test; $st.db_file = $rfile
-if ($NoServeTest) { $st.skipped_reason = "-NoServeTest (chỉ chẩn đoán)"; Check "Chạy thử Temporal trên bản khôi phục (bắt buộc cho cổng khởi động lại)" $false "bỏ qua bằng -NoServeTest" "serve_skip" }
+$st.db_file = $rfile
+if ($NoServeTest) { $st.skipped_reason = "-NoServeTest (chỉ chẩn đoán)"; Check "Chạy thử Temporal trên bản khôi phục (bắt buộc cho cổng khởi động lại)" $false "bỏ qua bằng -NoServeTest" "partial" }
 elseif (-not $TemporalExe -or -not (Test-Path -LiteralPath $TemporalExe)) { $st.skipped_reason = "không tìm thấy temporal.exe"; Check "Chạy thử Temporal trên bản khôi phục" $false "không tìm thấy temporal.exe; thêm -TemporalExe <đường dẫn>" }
 else {
     $busy = $false; try { $cl = New-Object Net.Sockets.TcpClient; $busy = $cl.ConnectAsync("127.0.0.1", $TestPort).Wait(1000); $cl.Close() } catch {}
@@ -128,13 +159,20 @@ else {
             Check "Temporal tạm mở được bản khôi phục" $up $(if ($up) { "PID $($tp.Id), cổng $TestPort" } else { "không nghe cổng $TestPort; xem $($st.err_log)" }) "serve"
             if ($up) {
                 Start-Sleep -Seconds 5
-                $restored = Count-Workflows "127.0.0.1:$TestPort"
-                $live = Count-Workflows $LiveAddress
-                $st.workflows_restored = $restored; $st.workflows_live = $live
-                $lost = @($live.Keys | Where-Object { -not $restored.Contains($_) })
-                $total = 0; foreach ($k in $restored.Keys) { $total += $restored[$k] }
-                Check "Namespace trên bản khôi phục đủ như bản đang chạy" ($restored.Count -gt 0 -and $lost.Count -eq 0) $(if ($lost.Count) { "thiếu: " + ($lost -join ", ") } elseif ($restored.Count -eq 0) { "không đọc được namespace nào" } else { ($restored.Keys -join ", ") }) "serve"
-                Check "Lịch sử Workflow đọc được từ bản khôi phục" ($total -gt 0 -or (@($live.Values | Where-Object { $_ -gt 0 }).Count -eq 0)) ("khôi phục: " + (($restored.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ", ") + " • đang chạy: " + (($live.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ", ")) "serve"
+                $rc = Count-Workflows "127.0.0.1:$TestPort"
+                $st.restored_readable = $rc.ok; $st.workflows_restored_by_ns = $rc.by_ns; $st.workflows_restored = $rc.total; $st.count_errors += $rc.errors
+                Check "Đọc được số Workflow trên bản khôi phục" $rc.ok $(if ($rc.ok) { (($rc.by_ns.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ", ") } else { "không đọc được: " + ($rc.errors -join "; ") }) "serve"
+                if ($rc.ok -and $st.live_readable) {
+                    $bad = @()
+                    foreach ($k in $st.workflows_live_by_ns.Keys) {
+                        if (-not $rc.by_ns.Contains($k)) { $bad += "$k thiếu" }
+                        elseif ($rc.by_ns[$k] -lt $st.workflows_live_by_ns[$k]) { $bad += "$k khôi phục $($rc.by_ns[$k]) < đang chạy $($st.workflows_live_by_ns[$k])" }
+                    }
+                    $st.restored_ge_live = ($bad.Count -eq 0)
+                    Check "Bản khôi phục đủ namespace và không ít Workflow hơn Temporal đang chạy lúc sao lưu" $st.restored_ge_live $(if ($bad.Count) { $bad -join "; " } else { "tổng khôi phục $($rc.total) ≥ đang chạy $($st.workflows_live)" }) "serve"
+                }
+                $la = Count-Workflows $LiveAddress   # chỉ để tham khảo: Workflow mới sau lúc sao lưu không có trên bản sao là bình thường
+                $st.workflows_live_after_by_ns = $la.by_ns
             }
         } catch { Check "Chạy thử Temporal trên bản khôi phục" $false $_.Exception.Message "serve" }
         finally {
@@ -151,6 +189,8 @@ else {
                 $still = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $ev.live_temporal_pid })
                 $st.live_unaffected = ($still.Count -eq 1)
                 Check "Temporal đang chạy không bị ảnh hưởng" $st.live_unaffected "PID $($ev.live_temporal_pid)"
+            } else {
+                Check "Xác định được PID Temporal đang chạy để chứng minh không bị ảnh hưởng" $false "không tìm thấy tiến trình 'start-dev'" "partial"
             }
         }
     }

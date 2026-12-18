@@ -1,5 +1,8 @@
 {
   "_ghi_chu": "Sao chép thành supervisor.json, hoặc để discover-config.ps1 tự tạo bản nháp từ PID đang chạy. 'match' là biểu thức chính quy so với dòng lệnh tiến trình; phải khớp ĐÚNG tiến trình đang chạy để Supervisor nhận ra Temporal PID 13168 và Worker PID 43948, không khởi động trùng. Trường mới ở v0.2 đều không bắt buộc: depends_on, env (không chứa token/mật khẩu), data_files, backup_dir, start_grace_sec, backup_min_hours.",
+  "level": "SBT",
+  "id_so": "THAY_ID_So_da_co_cua_may_nay",
+  "parent_id_so": null,
   "instance_name": "CFP-Supervisor",
   "state_dir": "C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\supervisor\\state",
   "backup_dir": "C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\backups",

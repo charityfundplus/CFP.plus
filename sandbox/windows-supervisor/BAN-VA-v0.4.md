@@ -1,6 +1,31 @@
-# Bản vá v0.3 cho Supervisor Windows Lenovo (nền: commit 9edf680) • 6776 • SANDBOX
+# Bản vá v0.4 cho Supervisor Windows Lenovo (nền: commit 9edf680) • 6776 • SANDBOX
 
 Nền: commit Supervisor của Claude Code `9edf680` trên `sandbox/cfp-backend-integration`. Trước khi nhánh được viết lại lịch sử (head mới 4d27571) commit này mang mã `6c9265a`; thư mục `sandbox/windows-supervisor` hai bên giống hệt. Bản vá đặt lên head `4d27571`.
+
+## v0.4 (18/12/2026, theo nhận xét của 87783 về v0.3 và đề xuất r6 của 87788)
+87783 cho v0.3 PASS nhưng còn một hở: phần đếm Workflow không so bản khôi phục với Temporal đang chạy, nên khi không đọc được số đang chạy, bản khôi phục đếm 0 vẫn PASS. Đã sửa:
+1. `backup-temporal-db.ps1` (0.4.0, Evidence `cfp-temporal-backup-restore/3`):
+   - Bước 0b đếm Workflow của Temporal đang chạy **trước** khi sao lưu (chỉ đọc, `temporal workflow count`). Không đọc được → `PARTIAL`, cổng đóng.
+   - Đếm trên bản khôi phục. Không đọc được → `FAIL`. Một namespace thiếu, hoặc số khôi phục nhỏ hơn số đang chạy ở bất kỳ namespace nào → `FAIL`.
+   - Đếm không đọc được không bao giờ bị coi là 0: lệnh lỗi, JSON thiếu trường `count`, `count` không phải số, không có namespace đều tính là "không đọc được". (PowerShell tự cho mọi đối tượng thuộc tính `.Count = 1`; đã đọc trường `count` tường minh để tránh.)
+   - PID Temporal đang chạy luôn được tìm, kể cả khi truyền `-TemporalExe`. Không tìm thấy → `PARTIAL`, vì không chứng minh được Temporal đang chạy không bị ảnh hưởng.
+   - `verdict` nay đúng một trong `PASS`, `PARTIAL`, `FAIL`; lời giải thích ở `verdict_note`. Thêm `t_utc` (ISO, Z). `serve_test` thêm `live_readable`, `restored_readable`, `restored_ge_live`, `workflows_live`/`workflows_restored` (tổng, số nguyên), số theo namespace trước và sau, `count_errors`. SHA256 viết chữ thường.
+   - `gate_open` chỉ true khi `verdict` là `PASS` và mọi điều trên đạt.
+2. `test-recovery.ps1 -Scenario Reboot -Phase Before`: đòi thêm `live_readable`, `restored_readable`, `restored_ge_live`, hai tổng khác null và tổng khôi phục ≥ tổng đang chạy; `verdict` phải đúng chữ `PASS`.
+3. `supervisor.ps1` 0.4.0: heartbeat theo lược đồ chung `cfp-selfops-heartbeat/1` của 87788 (r6): `schema`, `t_utc`, `level`, `id_so`, `parent_id_so`, `mode`, `paused`, `interval_sec`, `gateway_write=false`, `self_ack=false`, `components`, `status` (GREEN/YELLOW/RED), `escalations`. Bảng mức trạng thái và việc phải báo người vận hành giống `cfp_selfops.py`. Thứ tự quyết định giống `cfp_selfops.decide` (thêm `restart_limit_hold` trước khi khởi động). Lỗi khởi động ghi `start_failed`; trùng tiến trình ghi `warning=duplicate_no_stop`. Supervisor vẫn không bao giờ dừng tiến trình đang chạy.
+4. `supervisor.example.json` thêm `level`, `id_so`, `parent_id_so` (điền ID Số đã có của máy, không cấp ID mới). `export-status.ps1` ghi mức trạng thái, ID Số và dòng "Cần người vận hành".
+
+Đã thử giả lập (pwsh 7 trên Linux, Temporal CLI giả trả số theo địa chỉ):
+- Bằng nhau 5/5 → PASS, cổng mở. Khôi phục 6 > đang chạy 5 → PASS. 0/0 → PASS.
+- Không đọc được số đang chạy, hoặc JSON đang chạy thiếu `count` → PARTIAL, cổng đóng.
+- Khôi phục 5 < đang chạy 7 → FAIL. Không đọc được bản khôi phục, hoặc JSON thiếu `count` → FAIL. `-NoServeTest` → PARTIAL.
+- Reboot Before nhận Evidence PASS; từ chối Evidence `-NoServeTest`, Evidence sửa tay thành khôi phục ít hơn, thiếu số đang chạy, hoặc `verdict` "PASS • ghi chú" (SHA256 đã tính lại cho khớp, chỉ nội dung bị từ chối).
+- `cfp_selfops.verify_restore_gate` của 87788 mở cổng cho Evidence PASS và đóng cho Evidence `-NoServeTest`. Lệch một chỗ: 0/0 bị lõi Python từ chối vì `(0 or -1) >= 0` sai; đề xuất 87788 sửa thành so khi cả hai khác `None`.
+- Đối chiếu nhịp tim `supervisor.ps1 -Once` với `cfp_selfops.tick` trên cùng quan sát, 7 tình huống (cả hai chạy, Worker trùng, Worker thiếu, cổng bận mà không nhận ra, tạm dừng STOP, heartbeat cũ, cả hai thiếu): 7/7 giống về hành động, cảnh báo, mức trạng thái và việc phải báo. Heartbeat qua được `public_evidence_problems`.
+
+Còn phải kiểm trên Lenovo: cờ dòng lệnh thật của `temporal workflow count` / `operator namespace list` (bản giả lập theo tài liệu CLI).
+
+---
 
 ## v0.3 (18/12/2026, theo nhận xét của 87783 về v0.2: "đạt có điều kiện")
 Lỗi mức trung bình 87783 nêu: chạy `backup-temporal-db.ps1 -NoServeTest` vẫn ra `PASS` và mở cổng thử khởi động lại, dù chưa hề mở Temporal trên bản khôi phục. Đã sửa:
@@ -8,7 +33,7 @@ Lỗi mức trung bình 87783 nêu: chạy `backup-temporal-db.ps1 -NoServeTest`
 2. Evidence (`schema cfp-temporal-backup-restore/2`) có mục `serve_test`: `required`, `ran`, `ok`, `skipped_reason`, `port`, `pid`, `db_file`, `out_log`, `err_log`, `listening`, `workflows_restored`, `workflows_live`, `temp_stopped`, `live_unaffected`; cùng `gate_open`. `LAST_RESTORE_TEST.json` thêm `serve_test_ok`, `gate_open`.
 3. `test-recovery.ps1 -Scenario Reboot -Phase Before`: không tin riêng `LAST_RESTORE_TEST.json`. Đọc lại Evidence gốc, kiểm SHA256 còn khớp, `verdict` PASS, `gate_open` và `serve_test.ok` đều true, trong 24 giờ. Thiếu một điều là dừng.
 4. `export-status.ps1`: dòng sao lưu ghi rõ cổng khởi động lại mở hay đóng.
-5. `supervisor.ps1` không đổi (vẫn 0.2.0).
+5. `supervisor.ps1` không đổi ở v0.3 (vẫn 0.2.0).
 
 Đã thử giả lập trên pwsh 7 (Linux, Temporal giả): `-NoServeTest` ra PARTIAL, `gate_open=false`, Reboot Before từ chối; chạy đủ ra PASS, `gate_open=true`, Reboot Before nhận; Temporal tạm không mở được cổng ra FAIL; tệp LAST sửa tay thành PASS cho Evidence không chạy thử vẫn bị từ chối. Cờ dòng lệnh thật của `temporal server start-dev` chưa kiểm được trên Windows: đây là việc của bước 2 trên Lenovo.
 
