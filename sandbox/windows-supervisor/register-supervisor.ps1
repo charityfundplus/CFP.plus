@@ -39,10 +39,19 @@ Write-Host "Tác vụ  : $TaskName ($Logon, $Mode)"
 Write-Host "Lệnh    : $ps $arg"
 Write-Host "Kích hoạt: AtStartup • AtLogOn • mỗi 5 phút | MultipleInstances=IgnoreNew | ExecutionTimeLimit=0 | RestartCount=999/1 phút"
 if (-not $Apply) { Write-Host "Chưa thay đổi gì. Thêm -Apply để đăng ký."; return }
+# v0.2: trước khi ghi đè (-Force), xuất bản XML của tác vụ cùng tên đang có để có thể quay lại; không xoá gì.
+$old = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($old) {
+    $bkDir = Join-Path $PSScriptRoot "task-backups"; New-Item -ItemType Directory -Force -Path $bkDir | Out-Null
+    $bk = Join-Path $bkDir ("$TaskName-" + (Get-Date).ToUniversalTime().AddHours(7).ToString("yyyyMMdd-HHmmss") + ".xml")
+    Export-ScheduledTask -TaskName $TaskName -TaskPath $old.TaskPath | Set-Content -Path $bk -Encoding UTF8
+    Write-Host "Đã lưu bản cũ: $bk"
+}
 try {
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal `
         -Description "CFP+ 6776 • Supervisor • SANDBOX" -Force -ErrorAction Stop | Out-Null
     Write-Host "Đã đăng ký $TaskName."
+    foreach ($tr in (Get-ScheduledTask -TaskName $TaskName).Triggers) { Write-Host ("  Kích hoạt: {0} • lặp {1} • trong {2}" -f $tr.CimClass.CimClassName, $tr.Repetition.Interval, $(if ($tr.Repetition.Duration) { $tr.Repetition.Duration } else { "vô hạn" })) }
 } catch {
     Write-Host "Đăng ký thất bại: $($_.Exception.Message)"
     if ($Logon -eq "S4U") { Write-Host "S4U và trình kích hoạt AtStartup thường cần PowerShell 'Run as administrator'. Có thể chạy lại bằng quyền quản trị, hoặc dùng -Logon Interactive làm dự phòng (khi đó bỏ AtStartup)." }

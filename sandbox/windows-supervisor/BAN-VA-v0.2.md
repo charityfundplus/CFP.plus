@@ -1,0 +1,47 @@
+# Bản vá v0.2 cho Supervisor Windows Lenovo (nền: commit 6c9265a) • 6776 • SANDBOX
+
+Soạn bởi Claude (Duet), bổ sung cho bộ của Claude Code tại `6c9265a`, không thay thế. Chưa chạy trên Windows: logic đã chạy thử trên pwsh 7 (Linux, giả lập WMI). 87783 kiểm chứng độc lập, 686 lưu Evidence. Không tự ACK.
+
+## Điểm phát hiện khi đối chiếu 6c9265a
+1. **diagnose.ps1 không chạy được trên Windows PowerShell 5.1.** Tệp không có BOM nên 5.1 đọc theo mã ANSI; byte 0x94 trong chữ "Ô" (dòng 51, `KHÔNG`) thành dấu ngoặc kép cong và đóng chuỗi sớm, báo 4 lỗi cú pháp. Sửa: thêm BOM cho mọi `.ps1` (chỉ 3 byte, nội dung giữ nguyên).
+2. **Lỗi tạm thời làm Supervisor chết.** `$ErrorActionPreference = "Stop"` mà vòng lặp không có try/catch: một lần WMI chậm hay tệp heartbeat đang bị đọc là Supervisor thoát, chờ Task Scheduler hồi sinh. Sửa: try/catch mỗi vòng, ghi `TICK_ERROR`.
+3. **Thành phần do Supervisor mở nằm trong job của tác vụ.** `Start-Process` từ tác vụ Task Scheduler: khi tác vụ bị dừng (End task, đăng ký lại), Temporal/Worker do nó mở bị dừng theo. Sửa: mở bằng `Win32_Process.Create` (ngoài job), lỗi thì quay về `Start-Process`.
+4. **Chống trùng.** python trong venv sinh 2 tiến trình cùng dòng lệnh nên báo "TRÙNG" giả; Enforce có thể mở Temporal thứ hai khi `match` sai mà cổng 7233 vẫn có người nghe; Worker có thể được mở khi Temporal chưa lên. Sửa: chỉ đếm tiến trình gốc, `port_busy_no_start`, `depends_on`, `start_grace_sec`.
+5. **Dữ liệu.** Chưa có sao lưu và kiểm khôi phục. Thêm `backup-temporal-db.ps1` (cổng bắt buộc trước khi khởi động lại Windows) và sao lưu `data_files` trước khi mở lại Temporal đã chết.
+
+Evidence anh xác nhận 18/12: Temporal PID 13168 có `--db-filename`, DB `C:\Users\ai69\AppData\Local\CFP-HUB69\Temporal\temporal.db` tồn tại, chỉ nghe nội bộ. Rủi ro "lịch sử chỉ trong bộ nhớ" vì thế đã loại.
+
+## Tệp thêm
+| Tệp | Việc | Thay đổi máy? |
+|---|---|---|
+| `backup-temporal-db.ps1` + `cfp_sqlite_backup.py` | Sao lưu trực tuyến (mở bản gốc chỉ đọc, SQLite Online Backup API), khôi phục thử vào `backups\restore-test\<giờ>`, chạy Temporal tạm trên bản khôi phục ở `127.0.0.1:7299` để đếm Workflow | Chỉ thêm tệp sao lưu; Temporal tạm do script mở rồi dừng đúng nó |
+| `discover-config.ps1` | Tạo `supervisor.json` từ PID 13168 và 43948, tự kiểm mỗi `match` khớp đúng 1 tiến trình gốc | Chỉ ghi tệp cấu hình (không ghi đè, có thì ghi `.draft.json`) |
+| `test-recovery.ps1` | 4 tình huống: Canary (Worker ngừng, mô phỏng), NetworkLoss, SupervisorCrash, Reboot Before/After; WorkerStop thật chỉ khi Human Governance duyệt | Xem từng tình huống |
+| `export-status.ps1` | `status-lenovo.md` để dán Diễn đàn 3374 / Link Mẫu 505, `status-lenovo.json` cho Gateway 3.0 khi có endpoint được duyệt | Chỉ ghi 2 tệp trạng thái |
+
+## Trình tự và ai làm (không gián đoạn Worker PID 43948)
+Codex hoặc Claude Code trên Lenovo chạy trong PowerShell thường, thư mục `sandbox\windows-supervisor`:
+
+| # | Lệnh | Ai | Đạt khi |
+|---|---|---|---|
+| 1 | `diagnose.ps1 -RunPs1 <đường dẫn Run.ps1>` | Codex/Claude Code | Có JSON + SHA256 gửi 686, 87783 |
+| 2 | `backup-temporal-db.ps1` | Codex/Claude Code | `PASS`; nếu bước Temporal tạm lỗi vì cờ dòng lệnh, chạy lại `-NoServeTest` và báo |
+| 3 | `discover-config.ps1 -TemporalPid 13168 -WorkerPid 43948` | Codex/Claude Code | Hai dòng `[ĐẠT]`; sửa `workdir` nếu có LƯU Ý |
+| 4 | `supervisor.ps1 -Once` (Observe) | Codex/Claude Code | `count = 1` cả hai, không có `would_start` |
+| 5 | `test-recovery.ps1 -Scenario Canary` | Codex/Claude Code | `PASS` |
+| 6 | `register-supervisor.ps1 -Apply` (Observe, S4U, AtStartup) | **Anh**: PowerShell "Run as administrator" (quyền quản trị) | In ra 3 kích hoạt, lặp 5 phút vô hạn |
+| 7 | Theo dõi vài giờ, `export-status.ps1` dán lên Diễn đàn 3374 | Codex/Claude Code | Supervisor ĐANG CHẠY, heartbeat < 5 phút |
+| 8 | Tắt (không xoá) tác vụ Run.ps1 cũ, rồi `register-supervisor.ps1 -Mode Enforce -Apply` | **Anh**: quyết định chuyển Enforce + quyền quản trị | Heartbeat ghi `mode: Enforce` |
+| 9 | `test-recovery.ps1 -Scenario SupervisorCrash -Apply` | Codex/Claude Code | Supervisor lên lại ≤ 7 phút, PID Temporal/Worker giữ nguyên |
+| 10 | `test-recovery.ps1 -Scenario NetworkLoss`, tắt Wi-Fi 1-2 phút rồi bật | Codex chạy lệnh, **anh** tắt/bật mạng | Không mở lại gì, Gateway trả 200 lại |
+| 11 | `backup-temporal-db.ps1` lại (nếu bước 2 đã quá 24 giờ), `test-recovery.ps1 -Scenario Reboot -Phase Before` | Codex/Claude Code | Before từ chối nếu chưa có sao lưu PASS trong 24 giờ |
+| 12 | Khởi động lại Windows, chờ 5 phút rồi mới đăng nhập; `-Phase After` | **Anh** khởi động lại; Codex chạy After | Supervisor chạy trước lúc đăng nhập, Temporal/Worker sống, DB và số Workflow không giảm |
+| 13 | `test-recovery.ps1 -Scenario WorkerStop -Apply -AllowWorkerInterruption` | Chỉ khi **anh** duyệt | Worker lên lại, Temporal giữ nguyên |
+
+Tạm dừng khẩn: tạo tệp `STOP` trong `state_dir` (Supervisor chỉ quan sát, không mở gì). Quay lại tác vụ cũ: `Disable-ScheduledTask CFP-Supervisor`, `Enable-ScheduledTask <tác vụ Run.ps1>`; bản XML tác vụ trước khi ghi đè nằm ở `task-backups\`.
+
+## Liên thông
+Supervisor không ghi lên Gateway (`gateway_write: false`), không dùng token, không đặt `CFPQ_HG_TOKEN`, không gọi `execute_approved`. Đẩy `status-lenovo.json` lên Gateway 3.0 cần endpoint do Claude Code đặc tả (phạm vi `cfpq/`) và Human Governance duyệt quyền ghi.
+
+## Nhân rộng cho SBT, Team SBT, Tổng Team SBT
+Giữ công thức của README 6c9265a: một bộ script, mỗi máy một `supervisor.json`. Thêm: `discover-config.ps1` để tạo cấu hình từ tiến trình đang chạy, `backup-temporal-db.ps1` làm cổng bắt buộc trước mọi thử khởi động lại, `test-recovery.ps1` làm bộ nghiệm thu chung, `export-status.ps1` làm định dạng báo cáo chung. Tên tác vụ và `instance_name` theo ID đã có, không cấp ID mới.
