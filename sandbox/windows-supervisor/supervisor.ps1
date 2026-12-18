@@ -63,13 +63,9 @@ $restarts = @{}     # tên → các thời điểm khởi động trong 1 giờ 
 $lastStart = @{}    # tên → thời điểm khởi động gần nhất (để chờ start_grace_sec)
 $lastBackup = @{}   # tên → thời điểm sao lưu gần nhất
 
-function Find-Component($c, $table) {
-    $all = @($table | Where-Object { $_.CommandLine -and $_.CommandLine -match $c.match })
-    $ids = @{}; foreach ($p in $all) { $ids[[int]$p.ProcessId] = $true }
-    # Gốc = tiến trình khớp mà cha của nó không khớp. venv python.exe sinh thêm một python.exe con: chỉ tính là 1.
-    $roots = @($all | Where-Object { -not $ids.ContainsKey([int]$_.ParentProcessId) })
-    return @{ all = $all; roots = $roots }
-}
+# v0.4.2: cùng MỘT luật với bước đối chiếu DB, bước tạo cấu hình và bước sao lưu (nhan-dien-tien-trinh.ps1).
+. (Join-Path $PSScriptRoot "nhan-dien-tien-trinh.ps1")
+function Find-Component($c, $table) { return Find-CfpRoots $table $c.match }
 function Port-Open($port) {
     if (-not $port) { return $null }
     try { $cl = New-Object Net.Sockets.TcpClient; $ok = $cl.ConnectAsync("127.0.0.1", [int]$port).Wait(1500); $cl.Close(); return $ok } catch { return $false }

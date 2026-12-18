@@ -8,8 +8,10 @@ param(
     [int]$WorkerPid = 43948,
     [string]$StateDir = "C:\Users\ai69\AppData\Local\CFP-HUB69\supervisor\state",
     [string]$BackupDir = "C:\Users\ai69\AppData\Local\CFP-HUB69\backups",
-    [string]$Out = (Join-Path $PSScriptRoot "supervisor.json")
+    [string]$Out = (Join-Path $PSScriptRoot "supervisor.json"),
+    [string]$CheckOut = ""   # v0.4.2: ghi kết quả tự kiểm (JSON) để đưa vào Evidence công khai
 )
+. (Join-Path $PSScriptRoot "nhan-dien-tien-trinh.ps1")
 $ErrorActionPreference = "Stop"
 $secret = '(?i)token|secret|password|passwd|api_?key|private'
 $table = @(Get-CimInstance Win32_Process)
@@ -19,10 +21,6 @@ function Split-Cmd($cmd) {
     if ($cmd.StartsWith('"')) { $i = $cmd.IndexOf('"', 1); return @($cmd.Substring(1, $i - 1), $cmd.Substring($i + 1).Trim()) }
     $i = $cmd.IndexOf(' '); if ($i -lt 0) { return @($cmd, "") }; return @($cmd.Substring(0, $i), $cmd.Substring($i + 1).Trim())
 }
-function Roots-Matching($pattern) {
-    $all = @($table | Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern }); $ids = @{}; foreach ($p in $all) { $ids[[int]$p.ProcessId] = $true }
-    return @($all | Where-Object { -not $ids.ContainsKey([int]$_.ParentProcessId) })
-}
 $warn = @()
 
 # Temporal
@@ -30,7 +28,9 @@ $t = Get-P $TemporalPid
 $tParts = Split-Cmd $t.CommandLine
 $tExe = if ($t.ExecutablePath) { $t.ExecutablePath } else { $tParts[0] }
 $tArgs = $tParts[1]
-$tMatch = 'temporal(\.exe)?"?\s+server\s+start-dev'
+# v0.4.2: mẫu neo ở ĐẦU dòng lệnh (chính chương trình là temporal/temporal.exe). Mẫu cũ không neo nên khớp cả vỏ lệnh
+# (cmd/powershell) có chữ "temporal.exe server start-dev" trong dòng lệnh, làm Supervisor thấy 2 tiến trình gốc.
+$tMatch = $CfpTemporalMatch
 $tPort = 7233; if ($tArgs -match '--port[ =](\d+)') { $tPort = [int]$Matches[1] }
 $db = $null; if ($tArgs -match '--db-filename[ =]("([^"]+)"|(\S+))') { $db = if ($Matches[2]) { $Matches[2] } else { $Matches[3] } }
 if (-not $db) { $warn += "Temporal KHÔNG có --db-filename: lịch sử Workflow chỉ nằm trong bộ nhớ. Không khởi động lại Temporal trước khi xử lý." }
@@ -48,10 +48,10 @@ $wParts = Split-Cmd $w.CommandLine
 $wExe = if ($w.ExecutablePath) { $w.ExecutablePath } else { $wParts[0] }
 $wArgs = $wParts[1]
 $wMatch = $null; $wDir = $null
-if ($wArgs -match '(^|\s)-m\s+([\w\.]+)') { $wMatch = 'python(\.exe)?"?\s+(.*\s)?-m\s+' + [regex]::Escape($Matches[2]) + '(\s|$)' }
+if ($wArgs -match '(^|\s)-m\s+([\w\.]+)') { $wMatch = $CfpPythonPrefix + '(.*\s)?-m\s+' + [regex]::Escape($Matches[2]) + '(\s|$)' }
 elseif ($wArgs -match '("([^"]+\.py)"|(\S+\.py))') {
     $script = if ($Matches[2]) { $Matches[2] } else { $Matches[3] }
-    $wMatch = 'python(\.exe)?"?\s+.*' + [regex]::Escape([IO.Path]::GetFileName($script))
+    $wMatch = $CfpPythonPrefix + '.*' + [regex]::Escape([IO.Path]::GetFileName($script))
     if ([IO.Path]::IsPathRooted($script)) { $wDir = Split-Path -Parent $script }
 }
 if (-not $wMatch) { $wMatch = [regex]::Escape($wArgs); $warn += "Không nhận ra mô-đun/tệp .py của Worker; dùng toàn bộ tham số làm mẫu." }
@@ -93,17 +93,23 @@ $cfg = [ordered]@{
     components = @($temporal, $worker)
 }
 
-# Tự kiểm: mỗi mẫu phải khớp đúng 1 tiến trình gốc, và đúng PID đang chạy
-$ok = $true
+# Tự kiểm: mỗi mẫu phải khớp đúng 1 tiến trình gốc, và đúng PID đang chạy. Cùng hàm với Supervisor (Find-CfpRoots).
+# v0.4.2: bản trước trả mảng trần từ hàm; ở PowerShell 5.1 mảng 1 phần tử thành đối tượng đơn không có .Count -> luôn CHƯA ĐẠT.
+$ok = $true; $selfChecks = @()
 foreach ($c in @($temporal, $worker)) {
-    $r = Roots-Matching $c.match
-    $want = if ($c.name -eq "temporal") { $t.ProcessId } else { $w.ProcessId }
-    $hit = ($r.Count -eq 1 -and $r[0].ProcessId -eq $want)
-    if (-not $hit) { $ok = $false }
-    Write-Host ("  [" + $(if ($hit) { "ĐẠT" } else { "CHƯA ĐẠT" }) + "] $($c.name): mẫu khớp $($r.Count) tiến trình gốc (" + (($r | ForEach-Object { $_.ProcessId }) -join ", ") + "), cần đúng PID $want")
+    $want = if ($c.name -eq "temporal") { [int]$t.ProcessId } else { [int]$w.ProcessId }
+    $r = Test-CfpRule $table $c.name $c.match $want
+    $selfChecks += $r
+    if (-not $r.ok) { $ok = $false }
+    Write-Host ("  [" + $(if ($r.ok) { "ĐẠT" } else { "CHƯA ĐẠT" }) + "] $($c.name): mẫu khớp $($r.roots) tiến trình gốc (" + (@($r.root_pids) -join ", ") + "), cần đúng PID $want")
+}
+if ($CheckOut) {
+    [ordered]@{ schema = "cfp-discover-selfcheck/1"; rule = $CfpRuleVersion; t_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); ok = $ok
+        temporal_pid = [int]$t.ProcessId; worker_pid = [int]$w.ProcessId; worker_pid_given = $WorkerPid; checks = $selfChecks; warnings = $warn } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $CheckOut -Encoding UTF8
 }
 if (Test-Path -LiteralPath $Out) { $Out = [IO.Path]::ChangeExtension($Out, ".draft.json"); Write-Host "Đã có supervisor.json, không ghi đè. Ghi bản nháp: $Out" }
 $cfg | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Out -Encoding UTF8
 foreach ($x in $warn) { Write-Host "  LƯU Ý: $x" }
 Write-Host "Đã ghi: $Out"
 Write-Host $(if ($ok) { "Mẫu nhận diện đúng. Bước tiếp: supervisor.ps1 -Config `"$Out`" -Once (Observe)." } else { "Mẫu chưa đúng: KHÔNG dùng Enforce cho tới khi sửa." })
+if (-not $ok) { exit 1 }

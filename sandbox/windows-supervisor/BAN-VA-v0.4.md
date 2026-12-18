@@ -1,6 +1,27 @@
-# Bản vá v0.4 cho Supervisor Windows Lenovo (nền: commit 9edf680) • 6776 • SANDBOX
+# Bản vá v0.4.x cho Supervisor Windows Lenovo (nền: commit 9edf680) • 6776 • SANDBOX
 
 Nền: commit Supervisor của Claude Code `9edf680` trên `sandbox/cfp-backend-integration`. Trước khi nhánh được viết lại lịch sử (head mới 4d27571) commit này mang mã `6c9265a`; thư mục `sandbox/windows-supervisor` hai bên giống hệt. Bản vá đặt lên head `4d27571`.
+
+## v0.4.2 (18/12/2026, theo Evidence thật trên Lenovo lúc 14:07 UTC+7, luật chung số Workflow bản 3 của 87783 và observe_status 87788 r8.1/r8.4)
+Lần chạy gói bb2cddf trên Lenovo: 14/14 SHA khớp, Temporal PID 13168 và Worker PID 43948 không bị đụng, đối chiếu DB PASS, sao lưu + khôi phục toàn vẹn 48/48 bảng, Temporal thử ở 7299 chạy được. Tổng thể FAIL (cổng giữ đúng) vì hai lỗi, cộng một chỗ không nhất quán:
+
+**Nguyên nhân gốc (đã tái hiện bằng giả lập PowerShell 5.1):**
+1. Bước 3 in "mẫu khớp  tiến trình gốc" với số trống. Trong Windows PowerShell 5.1, hàm trả `@(...)` một phần tử bị trải thành đối tượng đơn, và một `CimInstance` đơn không có `.Count`, nên số đếm là `$null` và phép so `-eq 1` sai. Đã tái hiện y hệt màn hình Lenovo với e4309d3 và bb2cddf.
+2. Observe vẫn GREEN vì heartbeat chỉ nhìn tiến trình còn sống, không nhìn kết quả bước 3 hay sao lưu; và bước 5–6 vẫn chạy với cấu hình chưa kiểm.
+3. Số Workflow: Temporal CLI 1.x với `-o json` in JSON nhiều dòng (có thụt lề), bộ lọc cũ chỉ giữ dòng có `{` nên phần còn lại hỏng; khi 0 Workflow CLI in `{}` (không có trường `count`); số int64 có thể là chuỗi. Cả hai trường hợp đều thành "không đọc được".
+
+**Sửa:**
+1. `nhan-dien-tien-trinh.ps1` (mới, `cfp-process-rule/1`): một luật nhận diện chung cho bước 1, bước 3, sao lưu và Supervisor. Hàm trả bảng băm chứa mảng (không trải được), gói `@()` khi đếm. Chuỗi khớp Temporal neo `temporal(.exe) … server start-dev`; cặp cha/con của venv Python tính là một gốc.
+2. `discover-config.ps1 -CheckOut`: tự kiểm bằng luật chung, ghi `cfp-discover-selfcheck/1` (từng mục: tên, đạt, số gốc, PID gốc, PID mong đợi); không đạt thì thoát 1. `CHAY-GIAO-VIEC.ps1`: bước 3 ĐẠT chỉ khi tự kiểm đạt và mã thoát 0; `supervisor.json` có sẵn được kiểm lại bằng cùng luật; tệp cũ sai chỉ được thay khi chạy `-DungCauHinhMoi` (đổi tên, không xóa). Bước 5–6 chỉ chạy khi có cấu hình đã kiểm ĐẠT trong lần chạy này.
+3. `backup-temporal-db.ps1` 0.4.2 theo `LUAT_CHUNG_SO_WORKFLOW_87783` bản 3: toàn bộ stdout (bỏ BOM, khoảng trắng) phải đúng một đối tượng JSON, `count` là số nguyên ≥ 0 (cho phép dạng chuỗi). `{}` chỉ tính 0 khi `workflow list --limit 1 -o json` thoát 0 và stdout đúng là mảng rỗng; stdout rỗng, dòng rác, `[` lẻ, mảng có phần tử đều là "không đọc được". Lệnh chữ bắt buộc: thoát 0, đúng một dòng `Total: N`, N khớp (đã đối chiếu mã nguồn temporalio/cli v1.0.0, v1.1.0, v1.3.0 và main: dòng này là `Total: %v`). Tên namespace chỉ nhận `^[A-Za-z0-9][A-Za-z0-9._-]*\z` (so phân biệt hoa thường bằng `-cmatch`; `\z` để tên có xuống dòng cuối không lọt); tên khác là "không đọc được". Chỉ bỏ đúng `temporal-system` (`-ceq`); `Temporal-System`, `TEMPORAL-SYSTEM`… là "không đọc được", không bỏ, không tính. Danh sách namespace: chỉ rơi về `-o json` khi `-o jsonl` thoát khác 0 (CLI cũ); jsonl thoát 0 mà có dòng không phải đối tượng JSON là "không đọc được". Mọi phép so số dùng `[0-9]` thay `\d` (chặn chữ số không phải ASCII). Lỗi không bao giờ tính là 0. Evidence ghi `count_detail` từng namespace (trạng thái JSON, lệnh list, lệnh chữ) và `zero_confirmed`.
+4. Bước 6b `observe_status` (87788 r8.1): GREEN chỉ khi Temporal và Worker đều nhận diện ĐẠT, cấu hình kiểm ĐẠT trong lần chạy này, số Workflow hợp lệ ở cả 7233 và 7299 (tên hợp lệ theo bản 3, `by_ns` không rỗng sau khi bỏ đúng `temporal-system`, số nguyên ≥ 0, tổng bằng tổng các phần) và sao lưu PASS. Sao lưu FAIL → RED. Còn lại tối đa YELLOW kèm lý do. Trần áp lên `status-lenovo.json/.md` và heartbeat công khai. 0 Workflow hợp lệ nhưng ghi rõ "0 Workflow".
+5. `cong-khai/chan-doan-temporal-cli.json`: phiên bản CLI, từng lệnh, mã thoát, stdout/stderr đã che. `buoc-3-tu-kiem.json`: kết quả từng mục bước 3.
+6. Bộ lọc công khai che chuỗi trong tệp thay vì chuyển cả tệp sang `rieng`. Tệp gộp `.txt` không cắt khoảng trắng cuối, mỗi phần ghi số byte và SHA256; `giao-lenovo/kiem-tep-gop.py` tách và đối chiếu.
+7. Mã thoát 0 chỉ khi: đối chiếu DB PASS, bước 3 ĐẠT, sao lưu PASS, Evidence thuộc lần chạy này, Temporal/Worker không bị đụng, `observe_status` tối đa GREEN.
+
+**Giả lập (pwsh 7 trên Linux, chế độ mô phỏng `.Count` của PowerShell 5.1, Temporal CLI giả):** kết quả ma trận ở thư mục giao trong project files (`ma-tran-v0.4.2.txt`, so với bản cũ ở `ma-tran-ban-cu.txt`). Bản cũ e4309d3/bb2cddf tái hiện đúng màn hình Lenovo (bước 3 số trống, Observe GREEN, không đọc được số ở cả hai cổng).
+
+Vẫn không: dừng Temporal/Worker, Enforce, khởi động lại Windows, nới cổng kiểm.
 
 ## v0.4 (18/12/2026, theo nhận xét của 87783 về v0.3 và đề xuất r6 của 87788)
 87783 cho v0.3 PASS nhưng còn một hở: phần đếm Workflow không so bản khôi phục với Temporal đang chạy, nên khi không đọc được số đang chạy, bản khôi phục đếm 0 vẫn PASS. Đã sửa:

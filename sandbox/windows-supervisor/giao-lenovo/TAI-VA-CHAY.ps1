@@ -1,4 +1,4 @@
-﻿# CFP+ • Tải gói Supervisor v0.4 theo đúng một commit rồi chạy CHAY-GIAO-VIEC.ps1
+﻿# CFP+ • Tải gói Supervisor v0.4.2 theo đúng một commit rồi chạy CHAY-GIAO-VIEC.ps1
 # 6776 • SANDBOX. Chỉ đọc kho công khai charityfundplus/cfp.plus tại commit được ghim; kiểm SHA256 từng tệp trước khi chạy.
 # KHÔNG: dừng Worker hay Temporal, khởi động lại Windows, đăng ký Task Scheduler, chuyển Enforce, đẩy gì lên mạng.
 # Dùng: powershell -NoProfile -ExecutionPolicy Bypass -File TAI-VA-CHAY.ps1 -Commit <SHA 40 ký tự> -ExpectSelfSha256 <SHA256 tệp này>
@@ -7,7 +7,8 @@ param(
     [string]$Dest = "",
     [string]$Root = "C:\Users\ai69\AppData\Local\CFP-HUB69",
     [string]$BaseUrl = "",   # chỉ để dùng bản sao khác; SHA256 vẫn bắt buộc khớp
-    [string]$ExpectSelfSha256 = ""   # SHA256 của chính tệp này, lấy từ tin giao việc; lệch thì dừng
+    [string]$ExpectSelfSha256 = "",   # SHA256 của chính tệp này, lấy từ tin giao việc; lệch thì dừng
+    [switch]$DungCauHinhMoi   # chuyển cho CHAY-GIAO-VIEC.ps1: chỉ dùng khi lần chạy trước báo supervisor.json có sẵn có mẫu sai
 )
 $ErrorActionPreference = "Stop"
 if ($Commit -notmatch '^[0-9a-f]{40}$') { throw "Commit phải là SHA đầy đủ 40 ký tự thường (không dùng tên nhánh, để mọi lần chạy dùng cùng một mã)." }
@@ -21,20 +22,21 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 $base = if ($BaseUrl) { $BaseUrl.TrimEnd("/") } else { "https://raw.githubusercontent.com/charityfundplus/cfp.plus/$Commit/sandbox/windows-supervisor" }
 # Đường dẫn tương đối → SHA256 mong đợi (sinh lúc đóng gói; tệp nào lệch là dừng)
 $Files = [ordered]@{
-    "BAN-VA-v0.4.md" = "557f6cf0f26aa2247a76286f80850993a0738bd50f9046fa8aaa7083e63cec3f"
+    "BAN-VA-v0.4.md" = "1c9f84320a1d29f2f562e32602894b31bbae39f5041e5626cb90784d08cdb76c"
     "README.md" = "6749a61994d6b043609ab5854cd79eb500803b64255dcf54d086afb9a69dd008"
-    "backup-temporal-db.ps1" = "491b7863e88acc7c9e1956a55bea1444fb204268e4def3bd508de9170e40731f"
+    "backup-temporal-db.ps1" = "54511d16b3dd6edf0653f61b30c4314e4628cc1a561c40e4d2012b46fef4814c"
     "cfp_sqlite_backup.py" = "4411b85e247556eb1b97d4499ae60af750ddfbbc88ee25f365b168ae0cd49c4f"
     "diagnose.ps1" = "cb181a60d1de305ca3d60888cd842e3404dffcd37db5ee6cb65a4e450b19fd58"
-    "discover-config.ps1" = "ad1cb9f60e3a1eaac8f2bc5bd3aec06439995e19606939a25225b8b62b3da274"
+    "discover-config.ps1" = "a8cae0d037e4b2fd249195d814ac2d741564147ea9b7e10b4972887e8b1f2455"
     "export-status.ps1" = "87a4aff6efbb0f9a2b1518a923a2e349e56774304c79c1198b7dbbcf40b0b543"
     "register-supervisor.ps1" = "fcb2d6225ff3493e91e41407b4f247df01f05b89c89840109a227112b5ca6c00"
-    "supervisor.example.json" = "32b3e5c92fabf08e08335e150413e7e70117939012b9b8edbcf9b577cf0cc685"
-    "supervisor.ps1" = "9ba289a6d3a2780f70c84a52c419e860bfd83be861b41b5ce4502fca7faf4590"
+    "supervisor.example.json" = "2dccf2f7e6a8a053481df876ad7117513fbcb36a8ff040ef0aacd22b2d4d144a"
+    "supervisor.ps1" = "0b26965e63137f84a5164b6a0691d0903ba7cd021123d2c920fb0cf2f84fcfd9"
     "test-recovery.ps1" = "b5d9d8dee98a23e41fee9b51735aaba3369e51d6a176173bc2d0008678222ea9"
-    "giao-lenovo/kiem-db-dang-chay.ps1" = "1db401700225c2dafac6af72d4ab1b1b57cde154a860124daf630a5548e44294"
-    "giao-lenovo/CHAY-GIAO-VIEC.ps1" = "b7e7d922c398832015acded1c4919f6c21c70542fa6305545dd87f6697e71fd8"
-    "giao-lenovo/GIAO-VIEC.md" = "13c232aa92dd88026403f4395d0a6a1715103fbd09447123d56b7f48549c93b6"
+    "nhan-dien-tien-trinh.ps1" = "c8c028379022d0336e03f6b9be6e1748a8bf18e10d7c2efdc33c18fa63abc6da"
+    "giao-lenovo/kiem-db-dang-chay.ps1" = "d3166b7c516c25cbe63d7a43713419b35eefe3d81a1cf2c2b44b87bfe30781ea"
+    "giao-lenovo/CHAY-GIAO-VIEC.ps1" = "7bf4d0bb70d8c71025486b8d722bfb16b19e1f3a7c2b268f2355991c56b499c1"
+    "giao-lenovo/GIAO-VIEC.md" = "24e1a71e44cc8281dcb1d6091c497bc278ee90d97ce12f89cda9e28283141c63"
 }
 $wc = New-Object Net.WebClient
 $bad = @()
@@ -54,5 +56,5 @@ foreach ($rel in $Files.Keys) {
 if ($bad.Count) { Write-Host "DỪNG: tệp tải về không khớp SHA256, không chạy gì:"; $bad | ForEach-Object { Write-Host "  $_" }; exit 2 }
 $pkg = Join-Path $Dest "windows-supervisor"
 Write-Host "Gói ở: $pkg"
-& (Join-Path (Join-Path $pkg "giao-lenovo") "CHAY-GIAO-VIEC.ps1") -Root $Root -Commit $Commit
+& (Join-Path (Join-Path $pkg "giao-lenovo") "CHAY-GIAO-VIEC.ps1") -Root $Root -Commit $Commit -DungCauHinhMoi:$DungCauHinhMoi
 exit $LASTEXITCODE

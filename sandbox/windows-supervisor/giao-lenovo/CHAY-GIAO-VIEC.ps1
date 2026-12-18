@@ -1,5 +1,5 @@
 ﻿# CFP+ • Chạy một lệnh trên Lenovo: đối chiếu DB → chẩn đoán → cấu hình → sao lưu + khôi phục thử → Observe → trạng thái
-# 6776 • v0.4 • SANDBOX. Dành cho người hoặc Codex/Claude Code ngồi ở máy Lenovo.
+# 6776 • v0.4.2 • SANDBOX. Dành cho người hoặc Codex/Claude Code ngồi ở máy Lenovo.
 # KHÔNG: dừng Worker hay Temporal, khởi động lại Windows, đăng ký Task Scheduler, chuyển Enforce, đẩy gì lên mạng.
 # Sao lưu luôn có bước chạy thử Temporal tạm trên bản khôi phục (không có tùy chọn bỏ qua).
 # Kết quả: <Root>\giao-lenovo-evidence\<giờ UTC+7>\cong-khai (để 87783 đọc) và \rieng (chỉ giữ trên máy).
@@ -9,11 +9,12 @@ param(
     [string]$Python = "",
     [int]$TemporalPid = 13168,
     [int]$WorkerPid = 43948,
-    [string]$LiveAddress = "127.0.0.1:7233",
-    [string]$Commit = ""
+    [string]$LiveAddress = "",   # trống: lấy cổng từ dòng lệnh Temporal đang chạy (bước 1), không có --port thì 7233
+    [string]$Commit = "",
+    [switch]$DungCauHinhMoi   # chỉ khi supervisor.json có sẵn bị bước 3 báo mẫu sai: đổi tên tệp cũ (không xóa) và dùng bản nháp đã kiểm ĐẠT
 )
 $ErrorActionPreference = "Continue"
-$RunnerVersion = "0.4.1"
+$RunnerVersion = "0.4.2"
 $RunStartUtc = (Get-Date).ToUniversalTime(); $RunStartUtc = $RunStartUtc.AddTicks(-($RunStartUtc.Ticks % [TimeSpan]::TicksPerSecond))   # làm tròn xuống giây, như t_utc của Evidence
 $Sup = Split-Path -Parent $PSScriptRoot
 if (-not $DbPath) { $DbPath = Join-Path $Root "Temporal\temporal.db" }
@@ -39,11 +40,8 @@ function Step($name, [scriptblock]$body) {
     $script:sum.steps += $rec
     return $rec
 }
-function Roots($pattern) {
-    $tb = @(Get-CimInstance Win32_Process)
-    $all = @($tb | Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern }); $ids = @{}; foreach ($p in $all) { $ids[[int]$p.ProcessId] = $true }
-    return @($all | Where-Object { -not $ids.ContainsKey([int]$_.ParentProcessId) })
-}
+. (Join-Path $Sup "nhan-dien-tien-trinh.ps1")   # MỘT luật nhận diện cho mọi bước (v0.4.2)
+function Roots($pattern) { return @((Find-CfpRoots @(Get-CimInstance Win32_Process) $pattern).roots) }
 function Alive($id) { return [bool](@(Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$id)").Count) }
 function ReadJson($p) { if ($p -and (Test-Path -LiteralPath $p)) { try { return Get-Content -Raw -Encoding UTF8 -LiteralPath $p | ConvertFrom-Json } catch { return $null } }; return $null }
 
@@ -54,25 +52,71 @@ $pre = ReadJson $preFile
 $sum.precheck_verdict = if ($pre) { $pre.verdict } else { "KHÔNG CÓ" }
 $livePid = if ($pre -and $pre.live_temporal_pid) { [int]$pre.live_temporal_pid } else { $null }
 # Worker: PID anh xác nhận nếu còn chạy; không thì tìm 1 tiến trình python gốc có 'worker' trong dòng lệnh
-$wPid = if (Alive $WorkerPid) { $WorkerPid } else { $c = @(Roots 'python(\.exe)?"?\s+.*worker'); if ($c.Count -eq 1) { [int]$c[0].ProcessId } else { $null } }
+$wPid = if (Alive $WorkerPid) { $WorkerPid } else { $c = @(Roots ($CfpPythonPrefix + '.*worker')); if ($c.Count -eq 1) { [int]$c[0].ProcessId } else { $null } }
 $sum.pids_before = [ordered]@{ temporal = $livePid; worker = $wPid }
+# Địa chỉ đọc Workflow của Temporal đang chạy: theo dòng lệnh của chính tiến trình đó (bước 1), không đoán.
+if ($LiveAddress) { $sum.live_address_source = "tham-so" }
+elseif ($pre -and $pre.live_temporal_cmd) {
+    $lc = [string]$pre.live_temporal_cmd
+    $lport = if ($lc -match '--port(?:=|\s+)"?(\d+)') { $Matches[1] } else { "7233" }
+    $lip = if ($lc -match '--ip(?:=|\s+)"?([0-9.]+)') { $Matches[1] } else { "127.0.0.1" }
+    if ($lip -eq "0.0.0.0") { $lip = "127.0.0.1" }
+    $LiveAddress = "$($lip):$lport"; $sum.live_address_source = "dong-lenh-temporal"
+} else { $LiveAddress = "127.0.0.1:7233"; $sum.live_address_source = "mac-dinh" }
+$sum.live_address = $LiveAddress
 if (-not $wPid) { $sum.notes += "Không xác định được đúng 1 Worker: bỏ bước tạo cấu hình và Observe." }
 
 # 2. Chẩn đoán (chỉ đọc; xuất XML tác vụ vào phần riêng)
 Step "2-chan-doan" { & (Join-Path $Sup "diagnose.ps1") -Out (Join-Path $Prv "diagnose") } | Out-Null
 
 # 3. Cấu hình supervisor.json từ PID đang chạy (không ghi đè tệp có sẵn)
-$cfgFile = Join-Path $Sup "supervisor.json"
+# v0.4.2 (87783): bước 5–6 chỉ chạy bằng cấu hình đã kiểm ĐẠT trong CHÍNH lần chạy này, bằng CÙNG hàm Test-CfpRule.
+# Có supervisor.json sẵn: bước 3 ghi bản nháp, rồi kiểm lại tệp có sẵn bằng cùng hàm; tệp có sẵn sai thì không Observe.
+$cfgFile = Join-Path $Sup "supervisor.json"; $draftFile = Join-Path $Sup "supervisor.draft.json"
+$hadCfg = Test-Path -LiteralPath $cfgFile
 if ($livePid -and $wPid) {
-    Step "3-tao-cau-hinh" { & (Join-Path $Sup "discover-config.ps1") -TemporalPid $livePid -WorkerPid $wPid -StateDir (Join-Path $Root "supervisor\state") -BackupDir $BackupRoot -Out $cfgFile } | Out-Null
-}
-$cfg = ReadJson $cfgFile
+    $selfFile = Join-Path $Pub "buoc-3-tu-kiem.json"
+    $r3 = Step "3-tao-cau-hinh" { & (Join-Path $Sup "discover-config.ps1") -TemporalPid $livePid -WorkerPid $wPid -StateDir (Join-Path $Root "supervisor\state") -BackupDir $BackupRoot -Out $cfgFile -CheckOut $selfFile }
+    $sc = ReadJson $selfFile
+    $sum.step3 = [ordered]@{ ok = [bool]($sc -and $sc.ok -eq $true -and $r3.exit_code -eq 0); exit_code = $r3.exit_code; rule = $(if ($sc) { $sc.rule } else { $null })
+        checks = @($(if ($sc) { $sc.checks | ForEach-Object { [ordered]@{ name = $_.name; ok = $_.ok; roots = $_.roots; root_pids = $_.root_pids; expect_pid = $_.expect_pid } } }))
+        config_used = $null; existing_config = $null }
+    if ($hadCfg) {
+        $table = @(Get-CimInstance Win32_Process)
+        $old = ReadJson $cfgFile
+        $want = @{ temporal = [int]$livePid; worker = [int]$wPid }
+        $oc = @(); $oldOk = [bool]$old
+        foreach ($n in @("temporal", "worker")) {
+            $c = if ($old) { @($old.components | Where-Object { $_.name -eq $n }) } else { @() }
+            if ($c.Count -ne 1 -or -not $c[0].match) { $oc += [ordered]@{ name = $n; ok = $false; note = "không có đúng 1 thành phần '$n' có mẫu match" }; $oldOk = $false; continue }
+            $t = Test-CfpRule $table $n ([string]$c[0].match) $want[$n]
+            $oc += [ordered]@{ name = $t.name; ok = $t.ok; roots = $t.roots; root_pids = $t.root_pids; expect_pid = $t.expect_pid }
+            if (-not $t.ok) { $oldOk = $false }
+        }
+        $sum.step3.existing_config = [ordered]@{ file = "supervisor.json (có sẵn trước lần chạy)"; ok = $oldOk; checks = $oc }
+        Write-Host "  Kiểm lại supervisor.json có sẵn bằng cùng luật: $(if ($oldOk) { 'ĐẠT' } else { 'CHƯA ĐẠT' }) • $(($oc | ForEach-Object { $_.name + ' ' + $(if ($_.ok) { 'đạt' } else { 'chưa đạt' }) + ' (' + (@($_.root_pids) -join ',') + '/' + $_.expect_pid + ')' }) -join ' • ')"
+        if ($oldOk) { $sum.step3.config_used = "supervisor.json (có sẵn, đã kiểm lại ĐẠT)" }
+        elseif ($sum.step3.ok -and $DungCauHinhMoi -and (Test-Path -LiteralPath $draftFile)) {
+            $bak = Join-Path $Sup ("supervisor.cu-" + $stamp + ".json")
+            Move-Item -LiteralPath $cfgFile -Destination $bak; Copy-Item -LiteralPath $draftFile -Destination $cfgFile
+            $sum.step3.config_used = "supervisor.json mới (bản nháp đã kiểm ĐẠT); tệp cũ đổi tên thành $(Split-Path -Leaf $bak), không xóa"
+            $sum.notes += "Đã thay supervisor.json bằng bản đã kiểm ĐẠT theo -DungCauHinhMoi; tệp cũ giữ ở $(Split-Path -Leaf $bak)."
+        } else {
+            $sum.step3.ok = $false
+            $sum.notes += "supervisor.json có sẵn có mẫu nhận diện SAI theo cùng luật: không chạy Observe. Bản đã kiểm ĐẠT nằm ở supervisor.draft.json; chạy lại lệnh với -DungCauHinhMoi để dùng nó (tệp cũ được đổi tên, không xóa)."
+        }
+    } elseif ($sum.step3.ok) { $sum.step3.config_used = "supervisor.json (vừa tạo, đã kiểm ĐẠT)" }
+} else { $sum.step3 = [ordered]@{ ok = $false; exit_code = $null; rule = $null; checks = @(); skipped = "thiếu PID Temporal hoặc Worker"; config_used = $null; existing_config = $null } }
+# Bước 3 chưa đạt thì KHÔNG chạy Observe: Supervisor không được báo GREEN khi luật nhận diện chưa khớp đúng PID (chỉ đạo 18/12).
+$cfg = if ($sum.step3.ok) { ReadJson $cfgFile } else { $null }
+if (-not $sum.step3.ok) { $sum.notes += "Bước 3 nhận diện CHƯA ĐẠT: không chạy Observe; trạng thái ghi YELLOW kèm lý do (xem buoc-3-tu-kiem.json)." }
 
 # 4. Sao lưu trực tuyến + khôi phục thử + chạy thử Temporal tạm trên bản khôi phục (chỉ khi bước 1 PASS)
 if ($sum.precheck_verdict -eq "PASS") {
     $bArgs = @{ DbPath = $DbPath; BackupRoot = $BackupRoot; LiveAddress = $LiveAddress }
     if ($Python) { $bArgs.Python = $Python }
     if ($pre.live_temporal_exe) { $bArgs.TemporalExe = [string]$pre.live_temporal_exe }
+    if ($livePid) { $bArgs.LiveTemporalPid = [int]$livePid }   # cùng PID bước 1 đã chứng minh dùng đúng tệp DB
     Step "4-sao-luu-khoi-phuc-thu" { & (Join-Path $Sup "backup-temporal-db.ps1") @bArgs } | Out-Null
 } else { $sum.notes += "Bước 1 chưa PASS: KHÔNG sao lưu, vì chưa chứng minh được Temporal đang chạy dùng đúng tệp DB." }
 $last = ReadJson (Join-Path $BackupRoot "LAST_RESTORE_TEST.json")
@@ -84,12 +128,59 @@ $fresh = [bool]($last -and $bt -and $bt -ge $RunStartUtc)
 $sum.backup = [ordered]@{ verdict = $(if ($bev) { $bev.verdict } else { $null }); verdict_note = $(if ($bev) { $bev.verdict_note } else { $null }); gate_open = $(if ($bev) { $bev.gate_open } else { $null })
     from_this_run = [bool]$fresh; evidence_sha256 = $(if ($last) { $last.sha256 } else { $null })
     workflows_live = $(if ($bev) { $bev.serve_test.workflows_live } else { $null }); workflows_restored = $(if ($bev) { $bev.serve_test.workflows_restored } else { $null })
-    count_errors = [object[]]@($(if ($bev) { $bev.serve_test.count_errors }) | Where-Object { $_ }) }
+    workflows_live_by_ns = $(if ($bev) { $bev.serve_test.workflows_live_by_ns } else { $null }); workflows_restored_by_ns = $(if ($bev) { $bev.serve_test.workflows_restored_by_ns } else { $null })
+    count_errors = [object[]]@($(if ($bev) { $bev.serve_test.count_errors }) | Where-Object { $_ })
+    zero_confirmed = [object[]]@($(if ($bev) { $bev.serve_test.zero_confirmed }) | Where-Object { $_ })
+    temporal_cli_version = $(if ($bev -and $bev.cli) { $bev.cli.version } else { $null })
+    live_temporal_pid_backup = $(if ($bev) { $bev.live_temporal_pid } else { $null }); live_temporal_pid_source = $(if ($bev) { $bev.live_temporal_pid_source } else { $null })
+    pid_match_precheck = $(if ($bev -and $livePid) { [bool]([int]"$($bev.live_temporal_pid)" -eq [int]$livePid) } else { $null }) }
 
 # 5. Supervisor một nhịp, chế độ Observe (không khởi động, không dừng gì)
 if ($cfg) { Step "5-supervisor-observe-1-nhip" { & (Join-Path $Sup "supervisor.ps1") -Config $cfgFile -Mode Observe -Once } | Out-Null }
 # 6. Trạng thái cho Diễn đàn 3374 / Link Mẫu 505 (ghi tệp, không gửi)
 if ($cfg) { Step "6-xuat-trang-thai" { & (Join-Path $Sup "export-status.ps1") -Config $cfgFile -BackupRoot $BackupRoot } | Out-Null }
+
+# 6b. Trạng thái Observe theo observe_status của 87788 r8.1 (một công thức): GREEN chỉ khi bước 3 nhận diện ĐẠT và cấu hình
+#     được kiểm trong chính lần chạy này, đọc được số Workflow, sao lưu/phục hồi PASS. Thiếu -> tối đa YELLOW; sao lưu FAIL -> RED.
+$red = @(); $yel = @()
+if (-not $sum.step3.ok) { $yel += "nhận diện hoặc cấu hình Observe chưa được kiểm ĐẠT trong lần chạy này (bước 3)" }
+if (-not $sum.backup.verdict) { $yel += "sao lưu/phục hồi chưa có trong lần chạy này" }
+elseif ($sum.backup.verdict -ceq "FAIL") { $red += "sao lưu/phục hồi FAIL" }
+elseif ($sum.backup.verdict -cne "PASS") { $yel += "sao lưu/phục hồi $($sum.backup.verdict)" }
+# counts hợp lệ theo LUAT_CHUNG_SO_WORKFLOW_87783 bản 3, mục 2 và 2a: tên hợp lệ; chỉ bỏ đúng temporal-system (khác hoa thường = không hợp lệ); by_ns không rỗng sau khi bỏ, mỗi giá trị nguyên ≥ 0, total = tổng by_ns.
+function Counts-Valid($total, $byNs) {
+    if ($null -eq $total -or $null -eq $byNs) { return $false }
+    $all = @($byNs.PSObject.Properties)
+    if (@($all | Where-Object { ($_.Name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\z') -or (($_.Name -ieq "temporal-system") -and ($_.Name -cne "temporal-system")) }).Count) { return $false }   # luật chung bản 3, mục 2a
+    $props = @($all | Where-Object { $_.Name -cne "temporal-system" })   # -cne: chỉ bỏ đúng chữ thường
+    if ($props.Count -eq 0) { return $false }
+    $t = [long]0
+    foreach ($p in $props) { $v = $p.Value; if ($v -is [bool] -or "$v" -cnotmatch '^[0-9]+\z') { return $false }; $t += [long]$v }
+    return [bool]($t -eq [long]$total)
+}
+$sum.backup.counts_valid_live = Counts-Valid $sum.backup.workflows_live $sum.backup.workflows_live_by_ns
+$sum.backup.counts_valid_restored = Counts-Valid $sum.backup.workflows_restored $sum.backup.workflows_restored_by_ns
+if (-not ($sum.backup.counts_valid_live -and $sum.backup.counts_valid_restored)) { $yel += "không đọc được số Workflow hợp lệ theo từng namespace" }
+if (-not $sum.backup.from_this_run) { $yel += "Evidence sao lưu không thuộc lần chạy này" }
+$capMax = if ($red.Count) { "RED" } elseif ($yel.Count) { "YELLOW" } else { "GREEN" }
+$sum.observe_status = [ordered]@{ rule = "87788 r8.4 observe_status + LUAT_CHUNG_SO_WORKFLOW_87783 ban 3"; max = $capMax; reasons = @($red + $yel)
+    ghi_ro_0_workflow = [bool]($sum.backup.workflows_live -eq 0 -and $null -ne $sum.backup.workflows_live) }
+$rank = @{ GREEN = 0; YELLOW = 1; RED = 2 }
+function Cap-Status($file, [string]$field) {
+    $j = ReadJson $file; if (-not $j) { return }
+    $orig = [string]$j.$field
+    $final = if ($rank.ContainsKey($orig) -and $rank[$orig] -ge $rank[$capMax]) { $orig } else { $capMax }
+    $j | Add-Member -Force -NotePropertyName "${field}_supervisor" -NotePropertyValue $orig
+    $j | Add-Member -Force -NotePropertyName $field -NotePropertyValue $final
+    $j | Add-Member -Force -NotePropertyName "status_cap" -NotePropertyValue $sum.observe_status
+    $j | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $file -Encoding UTF8
+}
+if ($cfg) {
+    $sdir = [string]$cfg.state_dir
+    Cap-Status (Join-Path $sdir "status-lenovo.json") "unit_status"
+    $md = Join-Path $sdir "status-lenovo.md"
+    if (Test-Path -LiteralPath $md) { Add-Content -LiteralPath $md -Encoding UTF8 -Value ("`n**Trạng thái sau đối chiếu (87788 r8.1): tối đa $capMax**" + $(if ($sum.observe_status.reasons.Count) { " • " + ($sum.observe_status.reasons -join " • ") } else { "" }) + $(if ($sum.observe_status.ghi_ro_0_workflow) { " • 0 Workflow (chưa chứng minh lịch sử Workflow)" } else { "" })) }
+}
 
 # 7. Temporal và Worker vẫn là đúng tiến trình lúc đầu
 $sum.pids_after = [ordered]@{ temporal_alive = $(if ($livePid) { Alive $livePid } else { $null }); worker_alive = $(if ($wPid) { Alive $wPid } else { $null }) }
@@ -104,46 +195,117 @@ if ($last) {
     CopyTo $last.evidence $Pub (Split-Path -Leaf $last.evidence) | Out-Null
     if ($bev -and $bev.serve_test.err_log -and (Test-Path -LiteralPath $bev.serve_test.err_log)) {
         Get-Content -LiteralPath $bev.serve_test.err_log -Tail 200 | Set-Content -LiteralPath (Join-Path $Pub "serve.err.tail200.txt") -Encoding UTF8 }
+    # Chẩn đoán Temporal CLI cho 87783 (v0.4.2): phiên bản, từng lệnh đã chạy, mã thoát, stdout/stderr đầu ra (đã che trong script sao lưu).
+    if ($bev) {
+        [ordered]@{ schema = "cfp-lenovo-cli-diag/1"; runner_version = $RunnerVersion; package_commit = $Commit; ps_version = $sum.ps_version; ps_edition = $sum.ps_edition
+            live_address = $sum.live_address; live_address_source = $sum.live_address_source
+            precheck_temporal_pid = $livePid; backup_temporal_pid = $bev.live_temporal_pid; backup_pid_source = $bev.live_temporal_pid_source; pid_match_precheck = $sum.backup.pid_match_precheck
+            live_port_from_cmd = $bev.live_port_from_cmd; temporal_candidates = $bev.live_temporal_candidates
+            temporal_cli = $bev.cli; count_errors = $sum.backup.count_errors; zero_confirmed = $sum.backup.zero_confirmed
+            count_detail_live = $bev.serve_test.count_detail_live; count_detail_restored = $bev.serve_test.count_detail_restored
+            native_stderr = $bev.serve_test.native_stderr } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "chan-doan-temporal-cli.json") -Encoding UTF8
+    }
+}
+if (-not $cfg) {
+    # Không chép heartbeat/status cũ: trạng thái của lần chạy này là "nhận diện CHƯA ĐẠT", tối đa YELLOW (87783, điều kiện 3).
+    [ordered]@{ schema = "cfp-lenovo-status/1"; generated_utc7 = (Get-Date).ToUniversalTime().AddHours(7).ToString("yyyy-MM-dd HH:mm"); mode = "Observe"
+        unit_status = $capMax; reason = "nhận diện CHƯA ĐẠT ở bước 3: không chạy Observe trong lần chạy này"; observe_ran = $false
+        status_cap = $sum.observe_status; step3 = $sum.step3 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "status-lenovo.json") -Encoding UTF8
 }
 if ($cfg) {
     $sd = [string]$cfg.state_dir
     CopyTo (Join-Path $sd "supervisor-heartbeat.json") $Pub "supervisor-heartbeat.json" | Out-Null
+    Cap-Status (Join-Path $Pub "supervisor-heartbeat.json") "status"   # bản công khai mang mức trần r8.1; tệp gốc của Supervisor giữ nguyên
     CopyTo (Join-Path $sd "status-lenovo.json") $Pub "status-lenovo.json" | Out-Null
     CopyTo (Join-Path $sd "status-lenovo.md") $Pub "status-lenovo.md" | Out-Null
     CopyTo $cfgFile $Prv "supervisor.json" | Out-Null   # có dòng lệnh Worker: giữ riêng
 }
 # Quét trước khi công khai (cùng quy tắc public_evidence_problems của 87788): email, chuỗi dài giống token, trường đăng nhập.
+# v0.4.2: email và chuỗi dài giống token được CHE ngay trong bản công khai (bản gốc giữ ở rieng, ghi cả hai SHA256);
+# chỉ tệp có trường đăng nhập mới bị chuyển cả tệp sang rieng. Lần chạy 18/12 14:07 mất Evidence sao lưu vì cả tệp bị chuyển.
 $sum.t_utc_end = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 $sum | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "tong-ket.json") -Encoding UTF8
-$moved = @()
-foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File)) {
-    $txt = Get-Content -Raw -Encoding UTF8 -LiteralPath $f.FullName
-    $why = @()
-    if ($txt -match '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}') { $why += "email" }
-    foreach ($m in [regex]::Matches($txt, '\b[A-Za-z0-9_\-]{40,}\b')) { if ($m.Value -cnotmatch '^([0-9a-f]{40}|[0-9a-f]{64})$') { $why += "chuỗi dài giống token"; break } }
-    if ($txt -match '"(password|access_token|refresh_token|set-cookie|authorization)"\s*:') { $why += "trường đăng nhập" }
-    if ($why.Count) { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $Prv $f.Name) -Force; $moved += [ordered]@{ file = $f.Name; why = ($why -join ", ") } }
+$moved = @(); $masked = @()
+$reMail = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'; $reTok = '\b[A-Za-z0-9_\-]{40,}\b'
+function Scan-Public($txt) {
+    $w = @()
+    if ($txt -match $reMail) { $w += "email" }
+    foreach ($m in [regex]::Matches($txt, $reTok)) { if ($m.Value -cnotmatch '^([0-9a-f]{40}|[0-9a-f]{64})$') { $w += "chuỗi dài giống token"; break } }
+    if ($txt -match '"(password|access_token|refresh_token|set-cookie|authorization)"\s*:') { $w += "trường đăng nhập" }
+    return ,$w
 }
-if ($moved.Count) { $sum.moved_to_private = $moved; $sum | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "tong-ket.json") -Encoding UTF8 }
+# Trả về: $null (sạch), hoặc bản ghi { kind = "masked" | "moved", ... }.
+function Clean-Public($f) {
+    $txt = Get-Content -Raw -Encoding UTF8 -LiteralPath $f.FullName
+    $why = Scan-Public $txt
+    if (-not $why.Count) { return $null }
+    if ($why -contains "trường đăng nhập") { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $Prv $f.Name) -Force; return [ordered]@{ kind = "moved"; file = $f.Name; why = ($why -join ", ") } }
+    $shaOrig = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $Prv $f.Name) -Force   # bản gốc chỉ giữ trên máy
+    $cnt = @{ n = 0 }
+    # Ngữ cảnh (24 ký tự đứng TRƯỚC mỗi chỗ che, tối đa 3) để 87783 biết trường nào bị che mà không lộ chuỗi.
+    $ctx = @(foreach ($m in @([regex]::Matches($txt, $reTok) | Where-Object { $_.Value -cnotmatch '^([0-9a-f]{40}|[0-9a-f]{64})$' } | Select-Object -First 3)) {
+        $a = [Math]::Max(0, $m.Index - 24); ($txt.Substring($a, $m.Index - $a) -replace $reMail, "[email]" -replace '\s+', ' ') + "<che " + $m.Length + " ký tự>" })
+    $txt2 = [regex]::Replace($txt, $reMail, [Text.RegularExpressions.MatchEvaluator] { param($m) $cnt.n++; "[email]" })
+    $txt2 = [regex]::Replace($txt2, $reTok, [Text.RegularExpressions.MatchEvaluator] { param($m) if ($m.Value -cmatch '^([0-9a-f]{40}|[0-9a-f]{64})$') { $m.Value } else { $cnt.n++; "[chuoi-dai-da-che]" } })
+    Set-Content -LiteralPath $f.FullName -Value $txt2 -Encoding UTF8 -NoNewline
+    $left = Scan-Public $txt2
+    if ($left.Count) { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $Prv ($f.Name + ".da-che")) -Force; return [ordered]@{ kind = "moved"; file = $f.Name; why = "che chưa sạch: " + ($left -join ", ") } }
+    return [ordered]@{ kind = "masked"; file = $f.Name; why = ($why -join ", "); replaced = $cnt.n; context = $ctx; sha256_original_in_rieng = $shaOrig }
+}
+foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File)) {
+    $r = Clean-Public $f
+    if ($r -and $r.kind -eq "moved") { $moved += $r } elseif ($r) { $masked += $r }
+}
+if ($masked.Count) { $sum.masked_in_public = $masked }
+if ($moved.Count) { $sum.moved_to_private = $moved }
+if ($masked.Count -or $moved.Count) {
+    $tk = Join-Path $Pub "tong-ket.json"
+    $sum | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $tk -Encoding UTF8
+    $r = Clean-Public (Get-Item -LiteralPath $tk)   # tổng kết viết lại từ dữ liệu gốc: che lần nữa
+    if ($r -and $r.kind -eq "moved") { Write-Host "  tong-ket.json không che sạch được, đã chuyển sang rieng" }
+}
 $lines = foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File | Where-Object { $_.Name -ne "SHA256SUMS" } | Sort-Object Name)) { (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + "  " + $f.Name }
 [IO.File]::WriteAllText((Join-Path $Pub "SHA256SUMS"), (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
 # Một tệp văn bản gộp mọi tệp công khai, để đính kèm khi ứng dụng không nhận .zip. Mỗi phần có SHA256 để đối chiếu với SHA256SUMS.
 $gop = Join-Path $OutDir "evidence-lenovo-$stamp.txt"
-$parts = @("CFP+ • Evidence Lenovo • $stamp (UTC+7) • gói $Commit", "Mỗi phần nằm giữa ===== BẮT ĐẦU tên ===== và ===== KẾT THÚC tên =====; SHA256 tính trên tệp gốc trong cong-khai.", "")
+# v0.4.2 (ghi chú 87783): nội dung mỗi phần giữ NGUYÊN từng byte (không cắt dòng cuối). Dòng BẮT ĐẦU ghi bom=0|1 và bytes=N
+# (số byte sau BOM); dựng lại tệp = (EF BB BF nếu bom=1) + N byte UTF-8 ngay sau dòng BẮT ĐẦU, rồi so với sha256.
+# Tệp không phải UTF-8 hợp lệ thì ghi ma=base64 (nội dung là base64 của cả tệp).
+$utf8 = New-Object Text.UTF8Encoding($false, $true)
+$sb = New-Object Text.StringBuilder
+[void]$sb.Append("CFP+ • Evidence Lenovo • $stamp (UTC+7) • gói $Commit`n")
+[void]$sb.Append("Mỗi phần: dòng ===== BẮT ĐẦU tên • sha256 … • bom=0|1 • bytes=N • ma=utf8|base64 =====, rồi đúng N byte nội dung, rồi xuống dòng và ===== KẾT THÚC tên =====.`n`n")
 foreach ($f in @(Get-ChildItem -LiteralPath $Pub -File | Sort-Object { if ($_.Name -eq "SHA256SUMS") { 0 } else { 1 } }, Name)) {
-    $parts += "===== BẮT ĐẦU $($f.Name) • sha256 $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) ====="
-    $parts += ([IO.File]::ReadAllText($f.FullName)).TrimEnd()
-    $parts += "===== KẾT THÚC $($f.Name) ====="; $parts += ""
+    $raw = [IO.File]::ReadAllBytes($f.FullName)
+    $bom = ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF)
+    $off = if ($bom) { 3 } else { 0 }
+    $body = New-Object byte[] ($raw.Length - $off); [Array]::Copy($raw, $off, $body, 0, $raw.Length - $off)
+    $txt = $null; try { $txt = $utf8.GetString($body) } catch { $txt = $null }
+    $hx = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($null -ne $txt) {
+        [void]$sb.Append("===== BẮT ĐẦU $($f.Name) • sha256 $hx • bom=$([int]$bom) • bytes=$($body.Length) • ma=utf8 =====`n"); [void]$sb.Append($txt)
+    } else {
+        $b64 = [Convert]::ToBase64String($raw)
+        [void]$sb.Append("===== BẮT ĐẦU $($f.Name) • sha256 $hx • bom=0 • bytes=$($b64.Length) • ma=base64 =====`n"); [void]$sb.Append($b64)
+    }
+    [void]$sb.Append("`n===== KẾT THÚC $($f.Name) =====`n`n")
 }
-[IO.File]::WriteAllText($gop, ($parts -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText($gop, $sb.ToString(), (New-Object Text.UTF8Encoding($false)))
 $zip = Join-Path $OutDir "evidence-lenovo-$stamp.zip"
 try { Compress-Archive -Path (Join-Path $Pub "*") -DestinationPath $zip -Force } catch { Write-Host "  Không nén được: $($_.Exception.Message)" }
 
 Hdr "KẾT QUẢ"
 Write-Host "  Đối chiếu DB      : $($sum.precheck_verdict)"
 Write-Host "  Sao lưu + khôi phục: $($sum.backup.verdict) • cổng thử khởi động lại: $(if ($sum.backup.gate_open -eq $true) { 'MỞ khi 87783 xác nhận' } else { 'ĐÓNG' }) • Workflow khôi phục/đang chạy: $($sum.backup.workflows_restored)/$($sum.backup.workflows_live)"
+Write-Host "  Bước 3 nhận diện   : $(if ($sum.step3.ok) { 'ĐẠT' } else { 'CHƯA ĐẠT (không chạy Observe)' }) • $((@($sum.step3.checks) | ForEach-Object { $_.name + ' ' + $(if ($_.ok) { 'đạt' } else { 'chưa đạt' }) + ' (' + (@($_.root_pids) -join ',') + '/' + $_.expect_pid + ')' }) -join ' • ')"
+if ($sum.step3.existing_config) { Write-Host "  supervisor.json sẵn : $(if ($sum.step3.existing_config.ok) { 'kiểm lại ĐẠT' } else { 'mẫu SAI theo cùng luật' }) • dùng cho Observe: $(if ($sum.step3.config_used) { $sum.step3.config_used } else { 'không (không chạy Observe)' })" }
+Write-Host "  Trạng thái Observe  : tối đa $($sum.observe_status.max)$(if ($sum.observe_status.reasons.Count) { ' • ' + ($sum.observe_status.reasons -join ' • ') })$(if ($sum.observe_status.ghi_ro_0_workflow) { ' • 0 Workflow (chưa chứng minh lịch sử Workflow)' })"
+Write-Host "  Temporal CLI       : $($sum.backup.temporal_cli_version) • đọc Workflow tại $($sum.live_address) ($($sum.live_address_source))"
+Write-Host "  PID Temporal       : bước 1 = $livePid • sao lưu dùng = $($sum.backup.live_temporal_pid_backup) • khớp: $($sum.backup.pid_match_precheck)"
 if (@($sum.backup.count_errors).Count) { Write-Host "  count_errors       : $(@($sum.backup.count_errors) -join ' | ')  (KHÔNG tự nới cổng; gửi 87783)" }
 Write-Host "  Temporal/Worker    : $(if ($sum.live_untouched) { 'vẫn chạy, không bị đụng' } else { 'CẦN XEM NGAY' })"
+if ($masked.Count) { Write-Host "  Đã che trong bản công khai: $(($masked | ForEach-Object { $_.file + ' (' + $_.why + ', ' + $_.replaced + ' chỗ)' }) -join '; ') • bản gốc ở rieng" }
 if ($moved.Count) { Write-Host "  Chuyển sang riêng  : $(($moved | ForEach-Object { $_.file + ' (' + $_.why + ')' }) -join '; ')" }
 Write-Host "  Evidence công khai : $Pub"
 Write-Host "  Tệp văn bản gộp    : $gop"
@@ -151,5 +313,5 @@ Write-Host ("  SHA256 tệp gộp     : " + (Get-FileHash -LiteralPath $gop -Alg
 if (Test-Path -LiteralPath $zip) { Write-Host "  Tệp nén            : $zip"; Write-Host ("  SHA256 tệp nén     : " + (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()) }
 Write-Host "  KHÔNG khởi động lại Windows. Chờ 87783 xác nhận Evidence."
 try { Stop-Transcript | Out-Null } catch {}
-# Mã thoát: 0 khi đối chiếu DB PASS, sao lưu + khôi phục PASS và Temporal/Worker không bị đụng; 1 cho mọi trường hợp khác.
-exit $(if ($sum.precheck_verdict -eq "PASS" -and $sum.backup.verdict -ceq "PASS" -and $sum.backup.from_this_run -and $sum.live_untouched) { 0 } else { 1 })
+# Mã thoát: 0 khi đối chiếu DB PASS, bước 3 nhận diện ĐẠT, sao lưu + khôi phục PASS và Temporal/Worker không bị đụng; 1 cho mọi trường hợp khác.
+exit $(if ($sum.precheck_verdict -eq "PASS" -and $sum.step3.ok -and $sum.backup.verdict -ceq "PASS" -and $sum.backup.from_this_run -and $sum.live_untouched -and $sum.observe_status.max -eq "GREEN") { 0 } else { 1 })

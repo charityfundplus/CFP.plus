@@ -13,7 +13,7 @@
   "components": [
     {
       "name": "temporal",
-      "match": "temporal(\\.exe)?\"?\\s+server\\s+start-dev",
+      "match": "^\\s*(?:\"(?:[^\"]*[\\\\/])?temporal(?:\\.exe)?\"|(?:[^\\s\"]*[\\\\/])?temporal(?:\\.exe)?)\\s+server\\s+start-dev",
       "exe": "THAY_duong_dan_temporal.exe_lay_tu_PID_13168",
       "args": "server start-dev --db-filename C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\Temporal\\temporal.db --ip 127.0.0.1",
       "workdir": "C:\\Users\\ai69\\AppData\\Local\\CFP-HUB69\\Temporal",
@@ -22,7 +22,7 @@
     },
     {
       "name": "worker",
-      "match": "python(\\.exe)?\"?\\s+.*worker",
+      "match": "^\\s*(?:\"(?:[^\"]*[\\\\/])?python[\\w.]*?(?:\\.exe)?\"|(?:[^\\s\"]*[\\\\/])?python[\\w.]*?(?:\\.exe)?)\\s+.*worker",
       "exe": "THAY_duong_dan_python.exe_lay_tu_PID_43948",
       "args": "THAY_tham_so_lay_tu_PID_43948",
       "workdir": "THAY_thu_muc_worker",

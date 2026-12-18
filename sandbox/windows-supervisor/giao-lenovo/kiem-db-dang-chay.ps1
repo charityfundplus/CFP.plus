@@ -1,4 +1,4 @@
-﻿# CFP+ • Đối chiếu Temporal đang chạy dùng đúng tệp temporal.db sẽ được sao lưu • CHỈ ĐỌC • 6776 • v0.4
+﻿# CFP+ • Đối chiếu Temporal đang chạy dùng đúng tệp temporal.db sẽ được sao lưu • CHỈ ĐỌC • 6776 • v0.4.2
 # Lưu ý 3 của 87783: trước khi sao lưu, chứng minh tiến trình Temporal đang chạy mở đúng tệp DbPath.
 # Không dừng, không khởi động, không ghi gì ngoài một tệp Evidence JSON.
 param(
@@ -18,9 +18,10 @@ function Check($name, [bool]$ok, $detail, $part = "core") {
 function Norm($p) { try { return [IO.Path]::GetFullPath($p).TrimEnd('\', '/') } catch { return $null } }
 $table = @(Get-CimInstance Win32_Process)
 # Chỉ tính tiến trình mà chính chương trình là temporal(.exe); một vỏ lệnh có chữ "server start-dev" trong dòng lệnh không tính.
-$tAll = @($table | Where-Object { $_.CommandLine -and $_.CommandLine -match '^\s*"?[^"]*?temporal(\.exe)?"?\s+server\s+start-dev' -and "$($_.Name)" -match '^temporal(\.exe)?$' })
-$ids = @{}; foreach ($p in $tAll) { $ids[[int]$p.ProcessId] = $true }
-$tRoots = @($tAll | Where-Object { -not $ids.ContainsKey([int]$_.ParentProcessId) })
+# v0.4.2: cùng MỘT luật với bước tạo cấu hình, bước sao lưu và Supervisor (nhan-dien-tien-trinh.ps1).
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "nhan-dien-tien-trinh.ps1")
+$ev.process_rule = $CfpRuleVersion
+$tRoots = @((Find-CfpRoots $table $CfpTemporalMatch).roots)
 $ev.temporal_pids = @($tRoots | ForEach-Object { [int]$_.ProcessId })
 Check "Đúng 1 Temporal đang chạy (server start-dev)" ($tRoots.Count -eq 1) ("tìm thấy " + $tRoots.Count + ": " + (($ev.temporal_pids) -join ", "))
 if ($tRoots.Count -eq 1) {
@@ -38,6 +39,7 @@ if ($tRoots.Count -eq 1) {
         $ev.db_same_file = [bool]$same
         Check "Temporal đang chạy dùng ĐÚNG tệp sẽ sao lưu" $same "đang chạy: $db • sẽ sao lưu: $DbPath"
     }
+    $ev.live_port = if ($t.CommandLine -match '--port(?:=|\s+)"?(\d+)') { [int]$Matches[1] } else { 7233 }
     Check "Temporal chỉ nghe 127.0.0.1" ($t.CommandLine -match '--ip(?:=|\s+)"?127\.0\.0\.1') "theo dòng lệnh" "info"
 }
 $exists = Test-Path -LiteralPath $DbPath
