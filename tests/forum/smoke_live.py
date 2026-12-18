@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import sys
 import time
 from datetime import datetime, timezone
@@ -248,7 +249,7 @@ def run(base: str, allow_http: bool, public_only: bool = False, user_only: bool 
         x["gov"] = login(gov, gov_email, pw)["id"]
         x["rev"] = login(rev, rev_email, pw)["id"]
         r = lead.post("/api/auth/register", headers=H, json={
-            "email": f"smoke-{tag}-lead@example.org", "password": f"smoke-{tag}-pw", "name": f"Smoke Lead {tag}"})
+            "email": f"smoke-{tag}-lead@example.org", "password": secrets.token_urlsafe(24), "name": f"Smoke Lead {tag}"})
         x["lead"] = expect(r, 200, 201)["id"]
         cookie = r.headers.get("set-cookie", "").lower()
         flags = {f: f in cookie for f in ("httponly", "samesite=strict", "secure")}
@@ -452,7 +453,7 @@ def user_flow(s: Smoke, base: str, tag: str, guest: httpx.Client) -> None:
 
     def account():
         r = u.post("/api/auth/register", headers=H, json={
-            "email": f"smoke-{tag}-user@example.org", "password": f"smoke-{tag}-pw-u", "name": f"Smoke User {tag}"})
+            "email": f"smoke-{tag}-user@example.org", "password": secrets.token_urlsafe(24), "name": f"Smoke User {tag}"})
         x["user"] = expect(r, 200, 201)["id"]
         cookie = r.headers.get("set-cookie", "").lower()
         flags = {f: f in cookie for f in ("httponly", "samesite=strict", "secure")}
