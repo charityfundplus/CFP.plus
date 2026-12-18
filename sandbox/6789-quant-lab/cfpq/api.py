@@ -52,7 +52,9 @@ class Gw3TaskIn(BaseModel):
 
 class Gw3ResultIn(BaseModel):
     worker_id: str
-    fence: int | None = Field(default=None, ge=1)   # bắt buộc: số nhận từ /claim (P0 F1); thiếu -> 422 + ghi kiểm toán
+    # bắt buộc: số nguyên >= 1 nhận từ /claim (P0 F1). Kiểu được kiểm trong handler để mọi giá trị sai
+    # (thiếu, 0, âm, chữ, số thực) đều 422 và có dòng kiểm toán (87783, 18/12, ghi chú thấp).
+    fence: Any = None
     result: dict[str, Any] | None = None
     error: str | None = Field(default=None, max_length=2000)
 
@@ -265,19 +267,25 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     @app.post("/gw3/tasks/{task_id}/result")
     def gw3_result(task_id: str, body: Gw3ResultIn, p=Depends(who("execute_approved"))) -> dict:
         # Mọi lần nộp bị từ chối với việc có thật đều để lại dấu trong chuỗi kiểm toán (87783, 18/12).
+        f = body.fence
+        valid = isinstance(f, int) and not isinstance(f, bool) and f >= 1
+        logged = f if valid else None                  # không ghi giá trị lạ vào nhật ký (có thể là bất cứ chuỗi nào)
         try:
             _same(p, body.worker_id)
         except HTTPException:
-            gw.record_rejected_result(task_id, p.agent, "TOKEN_NOT_FOR_WORKER", body.fence)
+            gw.record_rejected_result(task_id, p.agent, "TOKEN_NOT_FOR_WORKER", logged)
             raise
         try:
             _role_on_task(p, "executor", task_id)
         except HTTPException:
-            gw.record_rejected_result(task_id, body.worker_id, "NOT_TASK_EXECUTOR", body.fence)
+            gw.record_rejected_result(task_id, body.worker_id, "NOT_TASK_EXECUTOR", logged)
             raise
-        if body.fence is None:
+        if f is None:
             gw.record_rejected_result(task_id, body.worker_id, "MISSING_FENCE")
             raise HTTPException(422, "Thiếu fence: gửi số fence nhận từ /claim")
+        if not valid:
+            gw.record_rejected_result(task_id, body.worker_id, "INVALID_FENCE")
+            raise HTTPException(422, "fence phải là số nguyên >= 1 nhận từ /claim")
         if body.error is not None:
             return {"status": _g(gw.fail, task_id, body.worker_id, body.error, fence=body.fence)}
         _g(gw.complete, task_id, body.worker_id, body.result or {}, fence=body.fence)

@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS reviews(
 CREATE TABLE IF NOT EXISTS audit(
   seq INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, event TEXT NOT NULL, task_id TEXT,
   data TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS audit_by_task_event ON audit(task_id, event, ts);
 """
 
 
@@ -69,6 +70,13 @@ class _NotLeaseHolder(Exception):
 
 
 class Gateway3:
+    # Giới hạn dòng kiểm toán "nộp bị từ chối" cho cùng một việc (87783, 18/12, ghi chú thấp):
+    # trong mỗi cửa sổ, quá REJECT_MAX dòng thì ghi một dòng REJECTIONS_THROTTLED rồi bỏ qua tới hết cửa sổ.
+    # Lần nộp vẫn bị từ chối như cũ; chỉ số dòng ghi bị chặn.
+    REJECT_WINDOW_S = 60.0
+    REJECT_MAX = 10
+    _REJECT_EVENTS = ("RESULT_REJECTED", "STALE_RESULT_REJECTED")
+
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
                  known_ids: Callable[[str], bool] | None = None):
@@ -230,8 +238,14 @@ class Gateway3:
     def _reject_stale(self, task_id: str, worker_id: str, fence, current: int) -> None:
         """Ghi lại lần nộp bị từ chối (giao dịch riêng, sau ROLLBACK) để Evidence thấy được."""
         self._tx()
-        self._audit("STALE_RESULT_REJECTED", task_id, {"worker_id": worker_id, "fence": fence, "current": current})
-        self.db.execute("COMMIT")
+        try:
+            if self._rejection_slot(task_id):
+                self._audit("STALE_RESULT_REJECTED", task_id,
+                            {"worker_id": worker_id, "fence": fence, "current": current})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
         raise GatewayError(f"STALE_FENCE: fence {fence!r} không phải lần giao hiện tại — từ chối kết quả cũ")
 
     def record_rejected_result(self, task_id: str, worker_id: str, reason: str, fence=None) -> bool:
@@ -243,12 +257,26 @@ class Gateway3:
             if not self.db.execute("SELECT 1 FROM tasks WHERE task_id=?", (task_id,)).fetchone():
                 self.db.execute("ROLLBACK")
                 return False
-            self._audit("RESULT_REJECTED", task_id, {"worker_id": worker_id, "reason": reason, "fence": fence})
+            ok = self._rejection_slot(task_id)
+            if ok:
+                self._audit("RESULT_REJECTED", task_id, {"worker_id": worker_id, "reason": reason, "fence": fence})
             self.db.execute("COMMIT")
         except Exception:
             self.db.execute("ROLLBACK")
             raise
-        return True
+        return ok
+
+    def _rejection_slot(self, task_id: str) -> bool:
+        """Trong giao dịch đang mở: còn được ghi dòng từ chối cho việc này không (giới hạn theo cửa sổ)."""
+        since = self.clock() - self.REJECT_WINDOW_S
+        n = self.db.execute("SELECT COUNT(*) FROM audit WHERE task_id=? AND event IN (?,?) AND ts>=?",
+                            (task_id, *self._REJECT_EVENTS, since)).fetchone()[0]
+        if n < self.REJECT_MAX:
+            return True
+        if not self.db.execute("SELECT 1 FROM audit WHERE task_id=? AND event='REJECTIONS_THROTTLED' AND ts>=?",
+                               (task_id, since)).fetchone():
+            self._audit("REJECTIONS_THROTTLED", task_id, {"window_s": self.REJECT_WINDOW_S, "max": self.REJECT_MAX})
+        return False
 
     def _reject_not_holder(self, task_id: str, worker_id: str, fence, reason: str) -> None:
         self.record_rejected_result(task_id, worker_id, reason, fence)
