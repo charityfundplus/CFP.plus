@@ -398,6 +398,16 @@ class Gateway3:
         sql += " ORDER BY t.created DESC, t.task_id LIMIT ?"
         return [dict(r) for r in self.db.execute(sql, args + (limit,))]
 
+    def audit_for(self, task_ids: list[str], limit: int = 200) -> list[dict]:
+        """Chỉ đọc: dòng kiểm toán của các việc cho trước (mới nhất trước), làm Evidence cho Văn Phòng SBT."""
+        ids = list(dict.fromkeys(task_ids))[:1000]
+        if not ids:
+            return []
+        q = ",".join("?" * len(ids))
+        rows = self.db.execute(f"SELECT seq, ts, event, task_id, data, hash FROM audit WHERE task_id IN ({q})"
+                               " ORDER BY seq DESC LIMIT ?", (*ids, max(1, min(int(limit), 1000))))
+        return [{**dict(r), "data": json.loads(r["data"])} for r in rows]
+
     # ---------- sao lưu / khôi phục ----------
     def backup(self, dest: str | pathlib.Path) -> dict:
         dest = pathlib.Path(dest)

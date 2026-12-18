@@ -146,6 +146,26 @@ class Vote(Base):
     ts: Mapped[float] = mapped_column(Float)
 
 
+class OfficeEntry(Base):
+    """Một mục trong 10 Link Con chức năng của Văn Phòng Làm Việc Siêu Bộ Tam (chỉ thêm, không sửa, không xoá)."""
+    __tablename__ = "sbt_office_entry"
+    pk: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    sbt_id: Mapped[str] = mapped_column(ForeignKey("sbt.id"), index=True)
+    slot: Mapped[int] = mapped_column(Integer)                               # 0–9
+    title: Mapped[str] = mapped_column(String(256))
+    body: Mapped[str] = mapped_column(Text)
+    ref: Mapped[str] = mapped_column(String(512), default="")
+    mission_key: Mapped[str] = mapped_column(String(36), default="")
+    author: Mapped[str] = mapped_column(String(128))
+    author_sbt: Mapped[str] = mapped_column(String(256))
+    branch: Mapped[str] = mapped_column(String(4))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    review_of: Mapped[int | None] = mapped_column(ForeignKey("sbt_office_entry.pk"), nullable=True)
+    verdict: Mapped[str] = mapped_column(String(8), default="")              # PASS | FAIL (chỉ mục kiểm tra chéo)
+    supersedes: Mapped[int | None] = mapped_column(ForeignKey("sbt_office_entry.pk"), nullable=True)
+    created: Mapped[float] = mapped_column(Float)
+
+
 class AuditHead(Base):
     __tablename__ = "sbt_audit_head"
     one: Mapped[int] = mapped_column(Integer, primary_key=True)

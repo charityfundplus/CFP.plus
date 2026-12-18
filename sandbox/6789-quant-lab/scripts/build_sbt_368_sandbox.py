@@ -95,12 +95,41 @@ def main(out: pathlib.Path) -> dict:
                                                      "idem_key": "sandbox-368-1"}, headers=tok["6789"]))
     hg = c.post("/auth/hg-grants", json={"credential_id": "x", "scope": "execute_approved", "hg_ref": "x"})
 
+    # 4b. Văn Phòng Làm Việc: 10 Link Con chạy trên Backend (Notion/Canva là nguồn phụ).
+    #     Chỉ ghi dữ kiện kiểm được (đường dẫn, nguồn, module); KHÔNG tự kiểm tra chéo (Link Con 7 để trống cho
+    #     tác nhân thật), nên mọi mục ở trạng thái "CHƯA KIỂM TRA CHÉO".
+    from cfpq import __version__
+    office = [
+        (0, "6776", "Phiên bản Backend", f"cfpq {__version__} • mã nguồn và lịch sử thay đổi theo Git",
+         "sandbox/6789-quant-lab", ""),
+        (1, "6788", "Kho tri thức chung", "Dùng chung kho CFP.plus (registry/, docs/), không tạo kho trùng",
+         "registry/", ""),
+        (2, "6788", f"Nguồn của ID {HOST}", "; ".join(cat[HOST]["sources"]) or "chưa có nguồn", "", ""),
+        (3, "6789", "Hướng nghiên cứu Gateway 3.0",
+         "Fencing lần giao • lùi lại có jitter • neo chuỗi kiểm toán • ngưỡng người kiểm duyệt", "", ""),
+        (4, "6776", "Module Gateway 3.0", ", ".join(sorted(KINDS)), "/sbt/{ID}/office/4", ""),
+        (5, "6789", "Điều phối nhiệm vụ mẫu", "Giao qua Gateway 3.0; nhận việc cần execute_approved do HG cấp",
+         task["task_id"], mission["mission_key"]),
+        (6, "6776", "Bộ kiểm thử", "python -m pytest tests (đặt CFPQ_TEST_PG_URL để chạy thêm PostgreSQL)",
+         "sandbox/6789-quant-lab/tests", ""),
+        (8, "6789", f"Báo cáo tự động {HOST}", "Báo cáo chỉ đọc từ Backend; kết quả đạt vẫn chờ Human Governance",
+         f"/sbt/{HOST}/report", ""),
+        (9, "6788", "Diễn Đàn và hỗ trợ", "Phối hợp qua Diễn Đàn trên cùng dịch vụ Sandbox", "/_internal/forum/", ""),
+    ]
+    for slot, b, title, body, ref, mk in office:
+        ok(c.post(f"/sbt/{HOST}/office/{slot}", json={"title": title, "body": body, "ref": ref, "mission_key": mk},
+                  headers=tok[b]), 201)
+
     # 5. Kiểm tra, báo cáo, Website
     inv, audit = ok(c.get("/sbt/invariants", headers=OP)), ok(c.get("/sbt/audit/verify", headers=OP))
     report = ok(c.get(f"/sbt/{HOST}/report", headers=OP))
     (out / "site" / HOST).mkdir(parents=True)
     (out / "site" / HOST / "index.html").write_text(c.get(f"/sbt/{HOST}/page", headers=OP).text, encoding="utf-8")
     (out / "site" / HOST / "board.html").write_text(c.get(f"/sbt/{HOST}/board", headers=OP).text, encoding="utf-8")
+    (out / "site" / HOST / "office.html").write_text(c.get(f"/sbt/{HOST}/office/page", headers=OP).text,
+                                                     encoding="utf-8")
+    prof = ok(c.get(f"/sbt/{HOST}/office", headers=OP))
+    (out / "office_368.json").write_text(json.dumps(prof, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "report_368.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     handoff = ok(c.get(f"/sbt/{HOST}/handoff", headers=OP))      # chưa có việc kiểm chứng thì gói bàn giao trống
     (out / "handoff_368.json").write_text(json.dumps(handoff, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -118,6 +147,8 @@ def main(out: pathlib.Path) -> dict:
         "scale_frames": [{k: f[k] for k in ("kind", "capacity", "count", "status", "dry_run", "grid")} for f in scale],
         "gw3_task": {"task_id": task["task_id"], "status": task["status"], "kind": kind},
         "hg_gate_when_closed": hg.status_code, "handoff_items": len(handoff["items"]),
+        "office_link_con": {x["so"]: x["muc"] for x in prof["link_con"]},
+        "office_note": "10 Link Con chạy trên Backend; Link Con 7 chờ tác nhân thật kiểm tra chéo",
         "invariants_ok": inv["ok"], "audit_ok": audit["ok"], "sbt_total": 1 + len(members),
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")

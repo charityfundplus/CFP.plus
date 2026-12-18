@@ -119,6 +119,19 @@ def make_actor(auth: Callable, authz=None, legacy_shared_token: bool = False) ->
     return actor
 
 
+class OfficeEntryIn(BaseModel):
+    title: str = Field(min_length=1, max_length=256)
+    body: str = Field(default="", max_length=8000)
+    ref: str = Field(default="", max_length=512)
+    mission_key: str = Field(default="", max_length=36)
+    supersedes: int | None = Field(default=None, ge=1)
+
+
+class OfficeReviewIn(BaseModel):
+    verdict: str = Field(pattern="^(PASS|FAIL)$")
+    note: str = Field(default="", max_length=4000)
+
+
 def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = None, authz=None,
                  legacy_shared_token: bool = False) -> APIRouter:
     r = APIRouter(prefix="/sbt", tags=["Siêu Bộ Tam"])
@@ -214,6 +227,45 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
     @r.get("/formations/{kind}/{host_team}")
     def formation_get(kind: str, host_team: str, a=Depends(actor("read"))) -> dict:
         return call(store.formation, kind, host_team)
+
+    # ---------- Văn Phòng Làm Việc • 10 Link Con chức năng (chạy trên Backend, Notion/Canva là nguồn phụ) ----------
+    from .office import SLOT_NAME, Office, render_office
+    office = Office(store, authz, gw, kinds)
+
+    def agent_only(a) -> Any:
+        if a[1] is None:
+            raise HTTPException(403, "Ghi vào Văn Phòng cần token riêng của tác nhân (operator chỉ đọc)")
+        return a[1]
+
+    @r.get("/{sbt_id}/office")
+    def office_profile(sbt_id: str, a=Depends(actor("read", operator_ok=True))) -> dict:
+        return call(office.profile, sbt_id)
+
+    @r.get("/{sbt_id}/office/page", response_class=HTMLResponse)
+    def office_page(sbt_id: str, a=Depends(actor("read", operator_ok=True))) -> HTMLResponse:
+        prof = call(office.profile, sbt_id)
+        return HTMLResponse(render_office(prof, {n: office.entries(sbt_id, n, 10) for n in SLOT_NAME}))
+
+    @r.get("/{sbt_id}/office/{slot}")
+    def office_slot(sbt_id: str, slot: int, a=Depends(actor("read", operator_ok=True))) -> dict:
+        if slot not in SLOT_NAME:
+            raise HTTPException(404, "Link Con phải trong 0–9")
+        d = call(store.get_sbt, sbt_id)
+        return {"sbt_id": sbt_id, "so": slot, "ten": SLOT_NAME[slot], "entries": office.entries(sbt_id, slot),
+                "live": office.slot_live(sbt_id, slot, d)}
+
+    @r.post("/{sbt_id}/office/{slot}", status_code=201)
+    def office_add(sbt_id: str, slot: int, body: OfficeEntryIn, a=Depends(actor("propose"))) -> dict:
+        p = agent_only(a)
+        own(p, sbt_id)
+        return call(office.add, sbt_id, slot, body.title, body.body, author=p.agent, author_sbt=p.sbt_id,
+                    branch=p.branch, ref=body.ref, mission_key=body.mission_key, supersedes=body.supersedes)
+
+    @r.post("/{sbt_id}/office/entries/{pk}/review", status_code=201)
+    def office_review(sbt_id: str, pk: int, body: OfficeReviewIn, a=Depends(actor("propose"))) -> dict:
+        p = agent_only(a)                                  # người kiểm có thể thuộc Siêu Bộ Tam khác (kiểm chéo)
+        return call(office.review, sbt_id, pk, body.verdict, body.note, reviewer=p.agent, reviewer_sbt=p.sbt_id,
+                    branch=p.branch)
 
     # ---------- cầu nối Gateway 3.0 ----------
     if gw is not None:
