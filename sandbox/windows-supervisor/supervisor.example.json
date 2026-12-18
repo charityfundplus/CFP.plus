@@ -1,0 +1,26 @@
+{
+  "_ghi_chu": "Sao chép thành supervisor.json và sửa đường dẫn theo máy. 'match' là biểu thức chính quy so với dòng lệnh tiến trình; phải khớp ĐÚNG tiến trình đang chạy (xem diagnose.ps1 mục processes) để Supervisor nhận ra Temporal PID 13168 và Worker PID 43948, không khởi động trùng.",
+  "instance_name": "CFP-Supervisor",
+  "state_dir": "C:\\CFP\\supervisor\\state",
+  "interval_sec": 30,
+  "max_restarts_per_hour": 6,
+  "components": [
+    {
+      "name": "temporal",
+      "match": "temporal(\\.exe)?\"?\\s+server\\s+start-dev",
+      "exe": "C:\\CFP\\bin\\temporal.exe",
+      "args": "server start-dev --db-filename C:\\CFP\\temporal\\cfp-temporal.db --ip 127.0.0.1 --port 7233 --ui-port 8233",
+      "workdir": "C:\\CFP\\temporal",
+      "port": 7233
+    },
+    {
+      "name": "worker",
+      "match": "python(\\.exe)?\"?\\s+.*worker",
+      "exe": "C:\\CFP\\venv\\Scripts\\python.exe",
+      "args": "-m cfp_worker",
+      "workdir": "C:\\CFP\\worker",
+      "heartbeat_file": "C:\\CFP\\worker\\heartbeat.json",
+      "heartbeat_max_age_sec": 180
+    }
+  ]
+}
