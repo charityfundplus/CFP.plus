@@ -1,0 +1,57 @@
+name: Diễn đàn 3374 • Chu trình 01d trên Render sandbox (Cách 1)
+
+# Cách 1 (Human Governance chọn 18/12/2026 05:46Z): dùng đúng tài khoản smoke governance + reviewer đã có vai trò,
+# KHÔNG cấp quyền mới (không gọi /maintainers), không dùng /sbt-api, không execute_approved, không CFPQ_HG_TOKEN.
+# Thông tin đăng nhập chỉ nằm trong Actions secrets SMOKE_* (không in, không lưu ra Evidence).
+# Không deploy, không đổi cấu hình Render. Dữ liệu chu trình gắn tiền tố [ct01d-<giờ>] và nằm lại trong sandbox.
+on:
+  push:
+    branches: ['sandbox/forum-3374-office']
+    paths:
+      - '.github/workflows/forum_3374_chu_trinh_01d.yml'
+      - 'scripts/forum_3374_chu_trinh_01d.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forum-3374-chu-trinh-01d
+  cancel-in-progress: false
+
+jobs:
+  chu_trinh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE: https://cfp-forum-office-sandbox-p0.onrender.com
+      SMOKE_GOV_EMAIL: ${{ secrets.SMOKE_GOV_EMAIL }}
+      SMOKE_REVIEWER_EMAIL: ${{ secrets.SMOKE_REVIEWER_EMAIL }}
+      SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install httpx==0.28.1
+      - name: Có đủ 3 secrets (chỉ in có/thiếu)
+        run: |
+          n=0; for v in SMOKE_GOV_EMAIL SMOKE_REVIEWER_EMAIL SMOKE_PASSWORD; do
+            if [ -n "${!v}" ]; then echo "$v: có"; n=$((n+1)); else echo "$v: THIẾU"; fi
+          done
+          [ "$n" = 3 ] || { echo "::error::Thiếu secrets SMOKE_* ($n/3)"; exit 1; }
+      - name: Chu trình 01d
+        run: |
+          set -o pipefail
+          python scripts/forum_3374_chu_trinh_01d.py --base "$BASE" --out ct01d | tee ct01d-console.log
+      - name: SHA256 Evidence
+        if: always()
+        run: |
+          [ -d ct01d ] && (cd ct01d && sha256sum * > SHA256SUMS && cat SHA256SUMS) || echo "không có thư mục ct01d"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forum-3374-chu-trinh-01d
+          path: |
+            ct01d
+            ct01d-console.log
+          if-no-files-found: warn
