@@ -103,7 +103,14 @@ def w(tmp_path_factory):
     setup_h, setup_cid = issue("SI-6788@368", "368", "6788", scopes=("read", "propose"))   # chỉ để tạo nhiệm vụ
 
     def mission(title):
+        """Chuẩn bị: tạo nhiệm vụ chỉ qua cổng HG (THIET-KE điểm 1, cách A của 87783). Token tác nhân không có
+        write_noncanonical thì nhận 403; cấp tạm qua cổng HG, tạo, rồi thu hồi ngay."""
+        assert g.post("/sbt/368/missions", json={"title": title}, headers=setup_h).status_code == 403
+        gr = g.post("/auth/hg-grants", json={"credential_id": setup_cid, "scope": "write_noncanonical",
+                                             "hg_ref": "HG-THU-CUC-BO-T15"}, headers=HG)
+        assert gr.status_code == 200, gr.text
         r = g.post("/sbt/368/missions", json={"title": title}, headers=setup_h)
+        assert g.post(f"/auth/hg-grants/{gr.json()['grant_id']}/revoke", headers=HG).status_code == 200
         assert r.status_code == 201, r.text
         return r.json()["mission_key"]
 
