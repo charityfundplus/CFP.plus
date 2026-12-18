@@ -142,6 +142,9 @@ function Count-Workflows($addr) {
         # Chỉ bỏ đúng "temporal-system" (so -ceq). Tên chỉ khác ở chữ hoa (Temporal-System, TEMPORAL-SYSTEM...) -> không đọc được, không bỏ, không tính.
         $badNs = @($names | Where-Object { ("$_" -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\z') -or (("$_" -ieq "temporal-system") -and ("$_" -cne "temporal-system")) })
         if ($badNs.Count) { $res.errors += "tên namespace ngoài danh sách trắng ký tự ($addr): " + (($badNs | ForEach-Object { Mask ("$_" -replace '[^\x21-\x7E]', '?') }) -join ", "); return $res }
+        # v0.4.2.1 (87783 ghi chú m2): hai tên chỉ khác hoa thường (hoặc trùng hẳn) sẽ gộp làm một khóa by_ns -> không đọc được.
+        $dupNs = @($names | Group-Object { "$_".ToLowerInvariant() } | Where-Object { @($_.Group).Count -gt 1 } | ForEach-Object { @($_.Group) -join "/" })
+        if ($dupNs.Count) { $res.errors += "tên namespace trùng khi không phân biệt hoa thường ($addr): " + (($dupNs | ForEach-Object { Mask "$_" }) -join ", "); return $res }
         # start-dev luôn tạo namespace "default"; không thấy nghĩa là đọc sai máy chủ hoặc sai định dạng -> không đọc được.
         if (-not ($names -ccontains "default")) { $res.errors += "không thấy namespace default trong danh sách ($addr): " + ($names -join ", ") }
         foreach ($name in $names) {

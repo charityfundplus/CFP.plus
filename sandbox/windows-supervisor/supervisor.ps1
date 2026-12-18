@@ -20,13 +20,15 @@
 #  - Mỗi thành phần luôn có action (thêm "ok" khi chạy bình thường). warning là mã (duplicate_no_stop), lời giải thích ở warning_text.
 #  - Khởi động lỗi cả hai cách (WMI và Start-Process) ghi action "start_failed" thay vì làm hỏng cả nhịp.
 #  - level, id_so, parent_id_so lấy từ supervisor.json (ID Số đã có; công cụ không cấp ID).
+# v0.4.2.1 (bản vá 0012, 87783 điểm d): chạy -Once mà Supervisor khác đang giữ khóa -> thoát 3 (trước đây 0);
+#   -Once mà nhịp lỗi -> thoát 4. Chạy nền (không -Once) vẫn thoát 0 khi gặp khóa, để Task Scheduler không báo lỗi.
 param(
     [string]$Config = (Join-Path $PSScriptRoot "supervisor.json"),
     [ValidateSet("Observe", "Enforce")][string]$Mode = "Observe",
     [switch]$Once
 )
 $ErrorActionPreference = "Stop"
-$Version = "0.4.0"
+$Version = "0.4.2.1"
 
 # Không để Ctrl+C trong console (nếu có) ngắt Supervisor. Khi chạy ẩn qua Task Scheduler thì không có console; bỏ qua lỗi.
 try { [Console]::TreatControlCAsInput = $true } catch {}
@@ -55,7 +57,7 @@ function Log($event, $data) {
 $mutex = $null
 $inst = if ($cfg.instance_name) { $cfg.instance_name } else { "CFP-Supervisor" }
 foreach ($name in @("Global\$inst", "Local\$inst")) {
-    try { $created = $false; $mutex = New-Object System.Threading.Mutex($true, $name, [ref]$created); if ($created) { break } else { $mutex.Dispose(); $mutex = $null; Log "DUPLICATE_SUPERVISOR_EXIT" @{ mutex = $name }; exit 0 } } catch { $mutex = $null }
+    try { $created = $false; $mutex = New-Object System.Threading.Mutex($true, $name, [ref]$created); if ($created) { break } else { $mutex.Dispose(); $mutex = $null; Log "DUPLICATE_SUPERVISOR_EXIT" @{ mutex = $name; once = [bool]$Once }; if ($Once) { exit 3 }; exit 0 } } catch { $mutex = $null }
 }
 Log "SUPERVISOR_START" @{ pid = $PID; version = $Version; config = $Config }
 
@@ -137,6 +139,7 @@ function Write-Atomic($path, $text) {
     Move-Item -Path $tmp -Destination $path -Force
 }
 
+$tickFailed = $false
 do {
     try {
         $paused = Test-Path (Join-Path $stateDir "STOP")
@@ -187,9 +190,12 @@ do {
         Log "TICK" $status
     } catch {
         Log "TICK_ERROR" @{ error = $_.Exception.Message; line = $_.InvocationInfo.ScriptLineNumber }
+        $tickFailed = $true
     }
     if ($Once) { break }
     Start-Sleep -Seconds $intervalSec
 } while ($true)
 
 if ($mutex) { $mutex.ReleaseMutex(); $mutex.Dispose() }
+# v0.4.2.1 (87783 điểm d): -Once mà nhịp lỗi (chưa ghi heartbeat của nhịp này) thì thoát 4, không thoát 0.
+if ($Once -and $tickFailed) { exit 4 }

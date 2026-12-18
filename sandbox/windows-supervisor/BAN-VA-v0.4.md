@@ -2,6 +2,26 @@
 
 Nền: commit Supervisor của Claude Code `9edf680` trên `sandbox/cfp-backend-integration`. Trước khi nhánh được viết lại lịch sử (head mới 4d27571) commit này mang mã `6c9265a`; thư mục `sandbox/windows-supervisor` hai bên giống hệt. Bản vá đặt lên head `4d27571`.
 
+## v0.4.2.1 (18/12/2026, bản vá 0012 trên 5aaacf2, theo báo cáo 87783 về v0.4.2: điểm d chưa đạt)
+87783 xác nhận v0.4.2 đạt (a) dòng Total bắt buộc, (b) by_ns và danh sách trắng tên, (c) `@()` của PowerShell 5.1, nhưng **chưa đạt (d)**: Observe không chạy trong lần này vẫn có thể ra GREEN và mã 0.
+
+**Nguyên nhân gốc (đã tái hiện trên 5aaacf2 bằng giả lập):**
+1. `supervisor.ps1 -Once` gặp khóa do Supervisor khác giữ thì thoát `0` mà không ghi heartbeat; nhịp lỗi (TICK_ERROR) cũng thoát `0`.
+2. `CHAY-GIAO-VIEC.ps1` bỏ qua mã thoát bước 5, rồi chép `supervisor-heartbeat.json` và `status-lenovo.json` có sẵn trong `state_dir` (dùng chung giữa các commit) làm trạng thái của lần chạy này. Heartbeat GREEN cũ (ví dụ của lần 14:07) vì vậy thành GREEN mới.
+3. `Cap-Status` giữ nguyên trạng thái gốc lạ hoặc trống thành mức trần, và mã thoát chỉ nhìn trần `observe_status`, nên Supervisor báo YELLOW mà trần GREEN vẫn thoát 0.
+
+**Sửa:**
+1. `supervisor.ps1` 0.4.2.1: `-Once` gặp khóa đang giữ → thoát `3`; `-Once` mà nhịp lỗi → thoát `4`. Chạy nền không `-Once` vẫn thoát 0 khi gặp khóa.
+2. Bước 5 chạy Supervisor trong tiến trình PowerShell riêng (cùng tệp powershell đang chạy lệnh), lấy mã thoát. `observe_check.ran` chỉ đúng khi đủ: mã `0`; heartbeat có `t_utc` không sớm hơn lúc lần chạy bắt đầu; `version` khớp `^0\.4\.2(\.[0-9]+)*\z`; `supervisor_pid` là số, khác PID lệnh chính và tiến trình đó đã kết thúc. Thiếu thì thêm lý do YELLOW, không chạy bước 6, không áp trần lên tệp trong `state_dir`, **không chép heartbeat/status cũ**, ghi `status-lenovo.json` công khai như nhánh không có cấu hình (`observe_ran = false`, kèm `observe_check`).
+3. `Cap-Status`: trạng thái gốc trống hoặc không đúng `GREEN`/`YELLOW`/`RED` (so phân biệt hoa thường) → `RED`.
+4. Mã thoát 0 cần thêm: `observe_check.ran`, heartbeat công khai sau áp trần `-ceq "GREEN"` và `status-lenovo.json` công khai `-ceq "GREEN"`. Tổng kết ghi `observe_check` và `public_status`; màn hình KẾT QUẢ có hai dòng "Observe lần này" và "Trạng thái công khai".
+5. Lệnh một dòng mặc định dùng mẫu mới đã kiểm ĐẠT (tương đương `-DungCauHinhMoi` cũ). `supervisor.json` có sẵn khác bản mới thì đổi tên `supervisor.cu-<giờ>.json`, không xóa. `-GiuCauHinhCu` để giữ tệp cũ nếu kiểm lại ĐẠT. `-DungCauHinhMoi` vẫn nhận để lệnh cũ không lỗi.
+6. Ghi chú m2: hai tên namespace chỉ khác hoa thường (hoặc trùng hẳn) → "không đọc được", vì `by_ns` không phân biệt hoa thường. Ghi chú m3: `kiem-tep-gop.py` bắt buộc có phần `SHA256SUMS` và báo phần không có dòng trong `SHA256SUMS`.
+
+**Giả lập:** ma trận 34 ca (28 ca cũ, thêm `cfg-cu-sai-giu`, `ns-trung-hoa-thuong` và 4 ca điểm d). Ba ca 87783 yêu cầu: heartbeat GREEN cũ + khóa đang giữ (thoát 3), Supervisor lỗi trước khi ghi heartbeat (thoát 4), Supervisor báo YELLOW khi trần GREEN; cả ba ra mã 1 và không GREEN. Cùng các ca đó trên 5aaacf2 ra GREEN và mã 0. Thêm ca heartbeat cũ + khóa giữ trong chế độ PowerShell 5.1.
+
+Vẫn không: dừng Temporal/Worker, Enforce, khởi động lại Windows, nới cổng kiểm, xóa tệp.
+
 ## v0.4.2 (18/12/2026, theo Evidence thật trên Lenovo lúc 14:07 UTC+7, luật chung số Workflow bản 3 của 87783 và observe_status 87788 r8.1/r8.4)
 Lần chạy gói bb2cddf trên Lenovo: 14/14 SHA khớp, Temporal PID 13168 và Worker PID 43948 không bị đụng, đối chiếu DB PASS, sao lưu + khôi phục toàn vẹn 48/48 bảng, Temporal thử ở 7299 chạy được. Tổng thể FAIL (cổng giữ đúng) vì hai lỗi, cộng một chỗ không nhất quán:
 

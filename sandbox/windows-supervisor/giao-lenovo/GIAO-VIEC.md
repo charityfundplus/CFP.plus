@@ -1,7 +1,7 @@
-# Giao việc • Supervisor v0.4.2 trên Windows Lenovo (6776 • SANDBOX)
+# Giao việc • Supervisor v0.4.2.1 trên Windows Lenovo (6776 • SANDBOX)
 
 Dành cho người hoặc Claude Code / Codex đang ngồi ở máy Lenovo của anh Diệm.
-87783 đã kiểm chứng độc lập Supervisor v0.4 (báo cáo `BAO_CAO_87783_supervisor_v0.4.md`, SHA 28/28) và v0.4.1. v0.4.2 sửa hai lỗi lần chạy thật trên Lenovo (18/12 14:07 UTC+7) chỉ ra: bước 3 nhận diện tiến trình báo CHƯA ĐẠT trong khi Observe báo GREEN, và không đọc được số Workflow ở cổng 7233/7299. Chi tiết ở `BAN-VA-v0.4.md`, mục v0.4.2.
+87783 đã kiểm chứng độc lập Supervisor v0.4 (báo cáo `BAO_CAO_87783_supervisor_v0.4.md`, SHA 28/28) và v0.4.1. v0.4.2 sửa hai lỗi lần chạy thật trên Lenovo (18/12 14:07 UTC+7) chỉ ra: bước 3 nhận diện tiến trình báo CHƯA ĐẠT trong khi Observe báo GREEN, và không đọc được số Workflow ở cổng 7233/7299. Chi tiết ở `BAN-VA-v0.4.md`, mục v0.4.2. v0.4.2.1 (bản vá 0012) sửa điểm (d) 87783 nêu với v0.4.2: Observe không chạy trong lần này (khóa đang bị giữ, nhịp lỗi) vẫn có thể ra GREEN và mã 0 nhờ heartbeat cũ. Chi tiết ở mục v0.4.2.1.
 Lần chạy này chỉ để lấy Evidence. 87783 sẽ đọc Evidence trước khi có bất kỳ bước nào tiếp theo.
 
 ## 1. Lệnh duy nhất cần chạy
@@ -20,7 +20,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\sandbox\windows-supervisor
 
 `TAI-VA-CHAY.ps1` tải đúng 15 tệp của gói ở commit đã ghim (thêm `nhan-dien-tien-trinh.ps1` là luật nhận diện chung). Nó kiểm SHA256 từng tệp, và dừng mà không chạy gì nếu có tệp lệch. Sau đó nó gọi `CHAY-GIAO-VIEC.ps1`.
 
-Mã thoát `0` nghĩa là cả sáu điều kiện cùng đạt: đối chiếu DB PASS, bước 3 tự kiểm nhận diện ĐẠT, sao lưu + khôi phục PASS, Evidence sao lưu thuộc lần chạy này, Temporal/Worker không bị đụng, và trạng thái Observe tối đa là GREEN. Mọi trường hợp khác là `1`. Mã `2` là có tệp tải về lệch SHA256, mã `3` là chính `TAI-VA-CHAY.ps1` lệch SHA256; cả hai trường hợp đều không chạy bước nào. Mã `0` còn đòi Evidence sao lưu có giờ không sớm hơn lúc lần chạy bắt đầu.
+Lệnh này mặc định dùng **mẫu nhận diện mới** vừa kiểm ĐẠT (trước đây phải thêm `-DungCauHinhMoi`, nay không cần). Nếu thư mục gói đã có `supervisor.json` khác bản mới, tệp cũ được đổi tên thành `supervisor.cu-<giờ>.json` và giữ lại làm bản sao lưu, **không xóa**. Lệnh không đụng Temporal hay Worker. Ai muốn giữ tệp cũ thì thêm `-GiuCauHinhCu`: tệp cũ chỉ được dùng nếu kiểm lại ĐẠT, sai thì không chạy Observe.
+
+Mã thoát `0` nghĩa là cả tám điều kiện cùng đạt: đối chiếu DB PASS, bước 3 tự kiểm nhận diện ĐẠT, sao lưu + khôi phục PASS, Evidence sao lưu thuộc lần chạy này, Temporal/Worker không bị đụng, trần `observe_status` là GREEN, Observe **đã chạy trọn trong lần này** (`observe_check.ran`), và trạng thái công khai sau áp trần (heartbeat và `status-lenovo.json`) đúng là GREEN. Mọi trường hợp khác là `1`. Mã `2` là có tệp tải về lệch SHA256, mã `3` là chính `TAI-VA-CHAY.ps1` lệch SHA256; cả hai trường hợp đều không chạy bước nào. Mã `0` còn đòi Evidence sao lưu có giờ không sớm hơn lúc lần chạy bắt đầu.
 
 ## 2. Lệnh đó làm gì, theo thứ tự
 
@@ -28,10 +30,10 @@ Mã thoát `0` nghĩa là cả sáu điều kiện cùng đạt: đối chiếu 
 |---|---|---|
 | 1 | `kiem-db-dang-chay.ps1`: đối chiếu Temporal đang chạy với tệp DB | Chỉ đọc. Cần đúng 1 tiến trình gốc `temporal … server start-dev`. Đọc `--db-filename`, và tệp đó phải là `C:\Users\ai69\AppData\Local\CFP-HUB69\Temporal\temporal.db`. Ghi `live_temporal_pid`, `live_temporal_cmd`, `live_temporal_exe`, `db_same_file` |
 | 2 | `diagnose.ps1` | Chỉ đọc: tiến trình, Task Scheduler, nhật ký sự kiện quanh lỗi 0xC000013A |
-| 3 | `discover-config.ps1` → `supervisor.json` | Tạo cấu hình từ PID đang chạy, rồi tự kiểm bằng **đúng luật nhận diện mà bước 1 và Supervisor dùng** (`nhan-dien-tien-trinh.ps1`): mỗi chuỗi khớp phải ra đúng 1 tiến trình gốc và đúng PID đang chạy. Kết quả từng mục ghi ở `buoc-3-tu-kiem.json`. Không đạt thì thoát khác 0. Không ghi đè: nếu đã có `supervisor.json`, ghi `.draft.json` và kiểm lại tệp cũ bằng cùng luật; tệp cũ không đạt thì bước 3 CHƯA ĐẠT, trừ khi chạy với `-DungCauHinhMoi` (đổi tên tệp cũ thành `supervisor.cu-<giờ>.json`, không xóa, rồi dùng bản mới đã kiểm). Mỗi commit tải về thư mục riêng, nên chỉ chạy lại cùng commit mới gặp tệp cũ |
+| 3 | `discover-config.ps1` → `supervisor.json` | Tạo cấu hình từ PID đang chạy, rồi tự kiểm bằng **đúng luật nhận diện mà bước 1 và Supervisor dùng** (`nhan-dien-tien-trinh.ps1`): mỗi chuỗi khớp phải ra đúng 1 tiến trình gốc và đúng PID đang chạy. Kết quả từng mục ghi ở `buoc-3-tu-kiem.json`. Không đạt thì thoát khác 0. Không ghi đè: nếu đã có `supervisor.json`, ghi `.draft.json` và kiểm lại tệp cũ bằng cùng luật; từ v0.4.2.1 mặc định dùng bản mới đã kiểm; tệp cũ khác bản mới thì đổi tên thành `supervisor.cu-<giờ>.json` (không xóa). Với `-GiuCauHinhCu`: tệp cũ kiểm lại ĐẠT thì dùng, sai thì bước 3 CHƯA ĐẠT. Mỗi commit tải về thư mục riêng, nên chỉ chạy lại cùng commit mới gặp tệp cũ |
 | 4 | `backup-temporal-db.ps1` | **Chỉ chạy khi bước 1 PASS.** Sao lưu trực tuyến bằng SQLite Online Backup, kiểm toàn vẹn, khôi phục thử ra tệp riêng, rồi chạy thử một Temporal tạm trên bản khôi phục ở `127.0.0.1:7299`. So số Workflow từng namespace với bản đang chạy theo luật chung của 87783 (bản 3): toàn bộ stdout phải là đúng một đối tượng JSON; `{}` chỉ tính là 0 khi `workflow list --limit 1` trả mảng rỗng; dòng `Total: N` của lệnh chữ phải khớp; tên namespace chỉ gồm chữ ASCII, số, `.`, `_`, `-`; chỉ bỏ đúng `temporal-system` chữ thường, dạng khác hoa thường là không đọc được. Lỗi không bao giờ tính là 0. Không có tùy chọn bỏ qua bước chạy thử |
-| 5 | `supervisor.ps1 -Mode Observe -Once` | Chỉ chạy khi có cấu hình đã kiểm ĐẠT trong lần chạy này. Một nhịp quan sát, ghi heartbeat theo chuẩn 87788 r6. Không khởi động, không dừng gì |
-| 6 | `export-status.ps1` | Ghi trạng thái cho Diễn đàn 3374 và Link Mẫu 505 thành tệp. Không gửi đi đâu. Bước 6b áp trần `observe_status` theo 87788 r8.1: GREEN chỉ khi bước 3 ĐẠT, số Workflow hợp lệ ở cả hai cổng và sao lưu PASS; sao lưu FAIL thì RED; còn lại tối đa YELLOW kèm lý do. 0 Workflow là hợp lệ nhưng ghi rõ "0 Workflow" |
+| 5 | `supervisor.ps1 -Mode Observe -Once` | Chỉ chạy khi có cấu hình đã kiểm ĐẠT trong lần chạy này. Chạy trong **tiến trình PowerShell riêng**. Một nhịp quan sát, ghi heartbeat theo chuẩn 87788 r6. Không khởi động, không dừng gì. Supervisor khác đang giữ khóa thì thoát `3`; nhịp lỗi thì thoát `4`. Observe chỉ tính là đã chạy (`observe_check.ran`) khi đủ: mã thoát `0`, heartbeat ghi không sớm hơn lúc lần chạy bắt đầu, phiên bản trong heartbeat là `0.4.2` hoặc `0.4.2.x`, và PID ghi heartbeat là tiến trình con đã kết thúc. Thiếu điều kiện nào thì trạng thái tối đa YELLOW kèm lý do, **không chép heartbeat hay status cũ** vào Evidence công khai, không chạy bước 6 |
+| 6 | `export-status.ps1` | Ghi trạng thái cho Diễn đàn 3374 và Link Mẫu 505 thành tệp. Không gửi đi đâu. Bước 6b áp trần `observe_status` theo 87788 r8.1: GREEN chỉ khi bước 3 ĐẠT, số Workflow hợp lệ ở cả hai cổng và sao lưu PASS; sao lưu FAIL thì RED; còn lại tối đa YELLOW kèm lý do. 0 Workflow là hợp lệ nhưng ghi rõ "0 Workflow". Chỉ chạy khi Observe đã chạy trọn ở bước 5. Trạng thái gốc trống hoặc không đúng GREEN/YELLOW/RED (phân biệt hoa thường) thành RED |
 | 7 | Kiểm lại PID Temporal và Worker | Phải vẫn sống: `live_untouched = true` |
 | 8 | Gom Evidence, che thông tin, SHA256SUMS, nén zip, tệp gộp | Email, chuỗi giống token và trường đăng nhập được che ngay trong tệp công khai (`masked` trong tong-ket); chỉ tệp không che được mới chuyển sang `rieng` (`moved_to_private`). Tệp gộp `.txt` giữ nguyên từng phần, đối chiếu được với SHA256 của phần đó (`kiem-tep-gop.py`) |
 
@@ -78,9 +80,9 @@ $d=Get-ChildItem "$env:LOCALAPPDATA\CFP-HUB69\giao-lenovo-evidence" -Directory |
 Tin báo kèm (mẫu):
 
 ```
-Lenovo • Supervisor v0.4.2 • lần chạy <giờ UTC+7>
+Lenovo • Supervisor v0.4.2.1 • lần chạy <giờ UTC+7>
 Gói commit: <COMMIT>   Mã thoát: <0/1/2/3>
-Đối chiếu DB: <PASS/FAIL>   Bước 3: <ĐẠT/CHƯA ĐẠT>   Observe tối đa: <GREEN/YELLOW/RED>   Sao lưu + khôi phục: <PASS/PARTIAL/FAIL>   Workflow khôi phục/đang chạy: <x>/<y>
+Đối chiếu DB: <PASS/FAIL>   Bước 3: <ĐẠT/CHƯA ĐẠT>   Observe lần này: <ĐÃ CHẠY / KHÔNG tính + lý do>   Observe tối đa: <GREEN/YELLOW/RED>   Sao lưu + khôi phục: <PASS/PARTIAL/FAIL>   Workflow khôi phục/đang chạy: <x>/<y>
 Temporal/Worker: <vẫn chạy / CẦN XEM>   PowerShell: <ps_version>
 Evidence: <đường dẫn nhánh hoặc "tệp gộp chờ anh đính kèm">   SHA256 tệp gộp: <...>
 Nhờ 87783 kiểm chứng. Chưa khởi động lại Windows.

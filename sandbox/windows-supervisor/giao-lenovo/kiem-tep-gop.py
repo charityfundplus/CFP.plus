@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tách tệp văn bản gộp Evidence Lenovo (v0.4.2) và đối chiếu SHA256 từng phần.
+"""Tách tệp văn bản gộp Evidence Lenovo (v0.4.2, kiểm chặt từ v0.4.2.1) và đối chiếu SHA256 từng phần.
 Dùng: python3 kiem-tep-gop.py evidence-lenovo-<giờ>.txt [thư-mục-ghi-ra]
 Mỗi phần: dòng '===== BẮT ĐẦU <tên> • sha256 <hex> • bom=0|1 • bytes=N • ma=utf8|base64 =====',
 rồi đúng N byte nội dung, rồi '\\n===== KẾT THÚC <tên> ====='."""
@@ -27,7 +27,11 @@ while True:
         if safe != name or safe in ('', '.', '..'): print(f"BỎ GHI (tên lạ)  {name}"); ok = False
         else: os.makedirs(out, exist_ok=True); open(os.path.join(out, safe), 'wb').write(raw)
     pos = m.end() + size
+# v0.4.2.1 (87783 ghi chú m3): bắt buộc có phần SHA256SUMS; mọi phần khác phải có dòng trong SHA256SUMS và ngược lại.
+if 'SHA256SUMS' not in got: print("THIẾU phần SHA256SUMS"); ok = False
 for nm, hh in sums.items():
     if got.get(nm) != hh: print(f"LỆCH SHA256SUMS  {nm}"); ok = False
+for nm in got:
+    if nm != 'SHA256SUMS' and nm not in sums: print(f"KHÔNG CÓ TRONG SHA256SUMS  {nm}"); ok = False
 print(f"{n} phần, {len(sums)} dòng SHA256SUMS: " + ("TẤT CẢ KHỚP" if ok and n else "CÓ LỆCH"))
 sys.exit(0 if ok and n else 1)

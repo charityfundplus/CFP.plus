@@ -1,5 +1,5 @@
 ﻿# CFP+ • Chạy một lệnh trên Lenovo: đối chiếu DB → chẩn đoán → cấu hình → sao lưu + khôi phục thử → Observe → trạng thái
-# 6776 • v0.4.2 • SANDBOX. Dành cho người hoặc Codex/Claude Code ngồi ở máy Lenovo.
+# 6776 • v0.4.2.1 (bản vá 0012) • SANDBOX. Dành cho người hoặc Codex/Claude Code ngồi ở máy Lenovo.
 # KHÔNG: dừng Worker hay Temporal, khởi động lại Windows, đăng ký Task Scheduler, chuyển Enforce, đẩy gì lên mạng.
 # Sao lưu luôn có bước chạy thử Temporal tạm trên bản khôi phục (không có tùy chọn bỏ qua).
 # Kết quả: <Root>\giao-lenovo-evidence\<giờ UTC+7>\cong-khai (để 87783 đọc) và \rieng (chỉ giữ trên máy).
@@ -11,10 +11,11 @@ param(
     [int]$WorkerPid = 43948,
     [string]$LiveAddress = "",   # trống: lấy cổng từ dòng lệnh Temporal đang chạy (bước 1), không có --port thì 7233
     [string]$Commit = "",
-    [switch]$DungCauHinhMoi   # chỉ khi supervisor.json có sẵn bị bước 3 báo mẫu sai: đổi tên tệp cũ (không xóa) và dùng bản nháp đã kiểm ĐẠT
+    [switch]$DungCauHinhMoi,  # giữ để tương thích lệnh cũ; từ v0.4.2.1 đây là MẶC ĐỊNH (không cần ghi)
+    [switch]$GiuCauHinhCu     # chỉ khi muốn giữ supervisor.json có sẵn: dùng nó nếu kiểm lại ĐẠT, sai thì không chạy Observe
 )
 $ErrorActionPreference = "Continue"
-$RunnerVersion = "0.4.2"
+$RunnerVersion = "0.4.2.1"
 $RunStartUtc = (Get-Date).ToUniversalTime(); $RunStartUtc = $RunStartUtc.AddTicks(-($RunStartUtc.Ticks % [TimeSpan]::TicksPerSecond))   # làm tròn xuống giây, như t_utc của Evidence
 $Sup = Split-Path -Parent $PSScriptRoot
 if (-not $DbPath) { $DbPath = Join-Path $Root "Temporal\temporal.db" }
@@ -95,15 +96,27 @@ if ($livePid -and $wPid) {
         }
         $sum.step3.existing_config = [ordered]@{ file = "supervisor.json (có sẵn trước lần chạy)"; ok = $oldOk; checks = $oc }
         Write-Host "  Kiểm lại supervisor.json có sẵn bằng cùng luật: $(if ($oldOk) { 'ĐẠT' } else { 'CHƯA ĐẠT' }) • $(($oc | ForEach-Object { $_.name + ' ' + $(if ($_.ok) { 'đạt' } else { 'chưa đạt' }) + ' (' + (@($_.root_pids) -join ',') + '/' + $_.expect_pid + ')' }) -join ' • ')"
-        if ($oldOk) { $sum.step3.config_used = "supervisor.json (có sẵn, đã kiểm lại ĐẠT)" }
-        elseif ($sum.step3.ok -and $DungCauHinhMoi -and (Test-Path -LiteralPath $draftFile)) {
-            $bak = Join-Path $Sup ("supervisor.cu-" + $stamp + ".json")
-            Move-Item -LiteralPath $cfgFile -Destination $bak; Copy-Item -LiteralPath $draftFile -Destination $cfgFile
-            $sum.step3.config_used = "supervisor.json mới (bản nháp đã kiểm ĐẠT); tệp cũ đổi tên thành $(Split-Path -Leaf $bak), không xóa"
-            $sum.notes += "Đã thay supervisor.json bằng bản đã kiểm ĐẠT theo -DungCauHinhMoi; tệp cũ giữ ở $(Split-Path -Leaf $bak)."
-        } else {
+        # v0.4.2.1 (87783): MẶC ĐỊNH dùng mẫu mới vừa kiểm ĐẠT (như -DungCauHinhMoi cũ). Tệp cũ khác bản mới thì đổi tên
+        # thành supervisor.cu-<giờ>.json làm bản sao lưu, KHÔNG xóa. -GiuCauHinhCu: giữ tệp cũ nếu kiểm lại ĐẠT.
+        if ($GiuCauHinhCu) {
+            if ($oldOk) { $sum.step3.config_used = "supervisor.json (có sẵn, đã kiểm lại ĐẠT, giữ theo -GiuCauHinhCu)" }
+            else {
+                $sum.step3.ok = $false
+                $sum.notes += "supervisor.json có sẵn có mẫu nhận diện SAI theo cùng luật và lệnh có -GiuCauHinhCu: không chạy Observe. Chạy lại lệnh không có -GiuCauHinhCu để dùng bản đã kiểm ĐẠT (tệp cũ được đổi tên, không xóa)."
+            }
+        } elseif ($sum.step3.ok -and (Test-Path -LiteralPath $draftFile)) {
+            $same = ((Get-FileHash -LiteralPath $cfgFile -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $draftFile -Algorithm SHA256).Hash)
+            if ($same) { $sum.step3.config_used = "supervisor.json (trùng từng byte với bản vừa kiểm ĐẠT)" }
+            else {
+                $bak = Join-Path $Sup ("supervisor.cu-" + $stamp + ".json")
+                Move-Item -LiteralPath $cfgFile -Destination $bak; Copy-Item -LiteralPath $draftFile -Destination $cfgFile
+                $sum.step3.config_used = "supervisor.json mới (mẫu mới, đã kiểm ĐẠT); tệp cũ đổi tên thành $(Split-Path -Leaf $bak), không xóa"
+                $sum.step3.existing_config.backup_file = (Split-Path -Leaf $bak)
+                $sum.notes += "Đã dùng supervisor.json mẫu mới đã kiểm ĐẠT (mặc định từ v0.4.2.1); tệp cũ giữ ở $(Split-Path -Leaf $bak), không xóa."
+            }
+        } elseif ($sum.step3.ok) {
             $sum.step3.ok = $false
-            $sum.notes += "supervisor.json có sẵn có mẫu nhận diện SAI theo cùng luật: không chạy Observe. Bản đã kiểm ĐẠT nằm ở supervisor.draft.json; chạy lại lệnh với -DungCauHinhMoi để dùng nó (tệp cũ được đổi tên, không xóa)."
+            $sum.notes += "Không thấy supervisor.draft.json sau bước 3: không chạy Observe."
         }
     } elseif ($sum.step3.ok) { $sum.step3.config_used = "supervisor.json (vừa tạo, đã kiểm ĐẠT)" }
 } else { $sum.step3 = [ordered]@{ ok = $false; exit_code = $null; rule = $null; checks = @(); skipped = "thiếu PID Temporal hoặc Worker"; config_used = $null; existing_config = $null } }
@@ -136,9 +149,43 @@ $sum.backup = [ordered]@{ verdict = $(if ($bev) { $bev.verdict } else { $null })
     pid_match_precheck = $(if ($bev -and $livePid) { [bool]([int]"$($bev.live_temporal_pid)" -eq [int]$livePid) } else { $null }) }
 
 # 5. Supervisor một nhịp, chế độ Observe (không khởi động, không dừng gì)
-if ($cfg) { Step "5-supervisor-observe-1-nhip" { & (Join-Path $Sup "supervisor.ps1") -Config $cfgFile -Mode Observe -Once } | Out-Null }
-# 6. Trạng thái cho Diễn đàn 3374 / Link Mẫu 505 (ghi tệp, không gửi)
-if ($cfg) { Step "6-xuat-trang-thai" { & (Join-Path $Sup "export-status.ps1") -Config $cfgFile -BackupRoot $BackupRoot } | Out-Null }
+# v0.4.2.1 (87783 điểm d): Supervisor chạy trong TIẾN TRÌNH RIÊNG (cùng powershell đang chạy lệnh này), để biết chắc
+#   tiến trình ghi heartbeat đã kết thúc. Observe chỉ tính là ĐÃ CHẠY trong lần này khi đủ cả 5 điều kiện ở observe_check.
+$observeRan = $false
+$sum.observe_check = [ordered]@{ ran = $false; step5_exit_code = $null; hb_t_utc = $null; hb_after_run_start = $false; hb_version = $null; hb_version_ok = $false
+    hb_supervisor_pid = $null; hb_pid_is_child = $false; hb_pid_exited = $false; hb_status_supervisor = $null; reasons = @() }
+if ($cfg) {
+    $sdir0 = [string]$cfg.state_dir
+    $hbFile = if ($sdir0) { Join-Path $sdir0 "supervisor-heartbeat.json" } else { $null }
+    $psExe = $null; try { $psExe = (Get-Process -Id $PID).Path } catch {}
+    if (-not $psExe) { $psExe = Join-Path $PSHOME "powershell.exe" }
+    $supPs1 = Join-Path $Sup "supervisor.ps1"
+    $r5 = Step "5-supervisor-observe-1-nhip" { & $psExe -NoProfile -ExecutionPolicy Bypass -File $supPs1 -Config $cfgFile -Mode Observe -Once }
+    $oc = $sum.observe_check
+    $oc.step5_exit_code = $r5.exit_code
+    $hb = if ($hbFile) { ReadJson $hbFile } else { $null }
+    if ($r5.exit_code -ne 0) { $oc.reasons += "bước 5 thoát mã $(if ($null -eq $r5.exit_code) { 'không có' } else { $r5.exit_code })$(if ($r5.exit_code -eq 3) { ' (Supervisor khác đang giữ khóa)' } elseif ($r5.exit_code -eq 4) { ' (nhịp Observe lỗi)' })" }
+    if (-not $hb) { $oc.reasons += "không đọc được supervisor-heartbeat.json" }
+    else {
+        $ht = UtcOf $hb.t_utc
+        $oc.hb_t_utc = $(if ($ht) { $ht.ToString("yyyy-MM-ddTHH:mm:ssZ") } else { [string]$hb.t_utc })
+        $oc.hb_after_run_start = [bool]($ht -and $ht -ge $RunStartUtc)
+        if (-not $oc.hb_after_run_start) { $oc.reasons += "heartbeat không được ghi trong lần chạy này" }
+        $oc.hb_version = [string]$hb.version
+        $oc.hb_version_ok = [bool]($oc.hb_version -cmatch '^0\.4\.2(\.[0-9]+)*\z')
+        if (-not $oc.hb_version_ok) { $oc.reasons += "phiên bản Supervisor trong heartbeat không phải 0.4.2(.x)" }
+        $oc.hb_supervisor_pid = $hb.supervisor_pid
+        $hp = 0; $pidOk = [int]::TryParse([string]$hb.supervisor_pid, [ref]$hp) -and $hp -gt 0
+        $oc.hb_pid_is_child = [bool]($pidOk -and $hp -ne $PID)
+        $oc.hb_pid_exited = [bool]($pidOk -and -not (Alive $hp))
+        if (-not ($oc.hb_pid_is_child -and $oc.hb_pid_exited)) { $oc.reasons += "tiến trình ghi heartbeat không phải tiến trình Observe vừa chạy và đã kết thúc" }
+        $oc.hb_status_supervisor = [string]$hb.status
+    }
+    $observeRan = ($oc.reasons.Count -eq 0)
+    $oc.ran = $observeRan
+}
+# 6. Trạng thái cho Diễn đàn 3374 / Link Mẫu 505 (ghi tệp, không gửi). Chỉ khi Observe đã chạy trong lần này.
+if ($observeRan) { Step "6-xuat-trang-thai" { & (Join-Path $Sup "export-status.ps1") -Config $cfgFile -BackupRoot $BackupRoot } | Out-Null }
 
 # 6b. Trạng thái Observe theo observe_status của 87788 r8.1 (một công thức): GREEN chỉ khi bước 3 nhận diện ĐẠT và cấu hình
 #     được kiểm trong chính lần chạy này, đọc được số Workflow, sao lưu/phục hồi PASS. Thiếu -> tối đa YELLOW; sao lưu FAIL -> RED.
@@ -162,6 +209,7 @@ $sum.backup.counts_valid_live = Counts-Valid $sum.backup.workflows_live $sum.bac
 $sum.backup.counts_valid_restored = Counts-Valid $sum.backup.workflows_restored $sum.backup.workflows_restored_by_ns
 if (-not ($sum.backup.counts_valid_live -and $sum.backup.counts_valid_restored)) { $yel += "không đọc được số Workflow hợp lệ theo từng namespace" }
 if (-not $sum.backup.from_this_run) { $yel += "Evidence sao lưu không thuộc lần chạy này" }
+if ($cfg -and -not $observeRan) { $yel += "Observe không chạy trọn trong lần này: " + ($sum.observe_check.reasons -join "; ") }
 $capMax = if ($red.Count) { "RED" } elseif ($yel.Count) { "YELLOW" } else { "GREEN" }
 $sum.observe_status = [ordered]@{ rule = "87788 r8.4 observe_status + LUAT_CHUNG_SO_WORKFLOW_87783 ban 3"; max = $capMax; reasons = @($red + $yel)
     ghi_ro_0_workflow = [bool]($sum.backup.workflows_live -eq 0 -and $null -ne $sum.backup.workflows_live) }
@@ -169,13 +217,15 @@ $rank = @{ GREEN = 0; YELLOW = 1; RED = 2 }
 function Cap-Status($file, [string]$field) {
     $j = ReadJson $file; if (-not $j) { return }
     $orig = [string]$j.$field
-    $final = if ($rank.ContainsKey($orig) -and $rank[$orig] -ge $rank[$capMax]) { $orig } else { $capMax }
+    # v0.4.2.1: trạng thái gốc trống hoặc không phải đúng GREEN/YELLOW/RED (so phân biệt hoa thường) -> RED.
+    $known = [bool]($orig -ceq "GREEN" -or $orig -ceq "YELLOW" -or $orig -ceq "RED")
+    $final = if (-not $known) { "RED" } elseif ($rank[$orig] -ge $rank[$capMax]) { $orig } else { $capMax }
     $j | Add-Member -Force -NotePropertyName "${field}_supervisor" -NotePropertyValue $orig
     $j | Add-Member -Force -NotePropertyName $field -NotePropertyValue $final
     $j | Add-Member -Force -NotePropertyName "status_cap" -NotePropertyValue $sum.observe_status
     $j | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $file -Encoding UTF8
 }
-if ($cfg) {
+if ($observeRan) {
     $sdir = [string]$cfg.state_dir
     Cap-Status (Join-Path $sdir "status-lenovo.json") "unit_status"
     $md = Join-Path $sdir "status-lenovo.md"
@@ -206,20 +256,27 @@ if ($last) {
             native_stderr = $bev.serve_test.native_stderr } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "chan-doan-temporal-cli.json") -Encoding UTF8
     }
 }
-if (-not $cfg) {
-    # Không chép heartbeat/status cũ: trạng thái của lần chạy này là "nhận diện CHƯA ĐẠT", tối đa YELLOW (87783, điều kiện 3).
+if (-not $observeRan) {
+    # Không chép heartbeat/status cũ: Observe không chạy trọn trong lần này (bước 3 chưa đạt, hoặc bước 5 không qua
+    # observe_check). Trạng thái tối đa YELLOW, kèm lý do (87783, điều kiện 3 và điểm d).
     [ordered]@{ schema = "cfp-lenovo-status/1"; generated_utc7 = (Get-Date).ToUniversalTime().AddHours(7).ToString("yyyy-MM-dd HH:mm"); mode = "Observe"
-        unit_status = $capMax; reason = "nhận diện CHƯA ĐẠT ở bước 3: không chạy Observe trong lần chạy này"; observe_ran = $false
-        status_cap = $sum.observe_status; step3 = $sum.step3 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "status-lenovo.json") -Encoding UTF8
+        unit_status = $capMax; reason = $(if (-not $cfg) { "nhận diện CHƯA ĐẠT ở bước 3: không chạy Observe trong lần chạy này" } else { "Observe không chạy trọn trong lần này: " + ($sum.observe_check.reasons -join "; ") }); observe_ran = $false
+        observe_check = $sum.observe_check; status_cap = $sum.observe_status; step3 = $sum.step3 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Pub "status-lenovo.json") -Encoding UTF8
 }
-if ($cfg) {
+if ($cfg) { CopyTo $cfgFile $Prv "supervisor.json" | Out-Null }   # có dòng lệnh Worker: giữ riêng
+if ($observeRan) {
     $sd = [string]$cfg.state_dir
     CopyTo (Join-Path $sd "supervisor-heartbeat.json") $Pub "supervisor-heartbeat.json" | Out-Null
     Cap-Status (Join-Path $Pub "supervisor-heartbeat.json") "status"   # bản công khai mang mức trần r8.1; tệp gốc của Supervisor giữ nguyên
     CopyTo (Join-Path $sd "status-lenovo.json") $Pub "status-lenovo.json" | Out-Null
     CopyTo (Join-Path $sd "status-lenovo.md") $Pub "status-lenovo.md" | Out-Null
-    CopyTo $cfgFile $Prv "supervisor.json" | Out-Null   # có dòng lệnh Worker: giữ riêng
 }
+# Trạng thái công khai sau áp trần (dùng cho mã thoát): heartbeat và status-lenovo của lần chạy này.
+$pubHb = ReadJson (Join-Path $Pub "supervisor-heartbeat.json"); $pubSt = ReadJson (Join-Path $Pub "status-lenovo.json")
+$sum.public_status = [ordered]@{ observe_ran = [bool]$observeRan
+    heartbeat_status = $(if ($observeRan -and $pubHb) { [string]$pubHb.status } else { $null })
+    heartbeat_status_supervisor = $(if ($observeRan -and $pubHb) { [string]$pubHb.status_supervisor } else { $null })
+    unit_status = $(if ($pubSt) { [string]$pubSt.unit_status } else { $null }) }
 # Quét trước khi công khai (cùng quy tắc public_evidence_problems của 87788): email, chuỗi dài giống token, trường đăng nhập.
 # v0.4.2: email và chuỗi dài giống token được CHE ngay trong bản công khai (bản gốc giữ ở rieng, ghi cả hai SHA256);
 # chỉ tệp có trường đăng nhập mới bị chuyển cả tệp sang rieng. Lần chạy 18/12 14:07 mất Evidence sao lưu vì cả tệp bị chuyển.
@@ -300,6 +357,8 @@ Write-Host "  Đối chiếu DB      : $($sum.precheck_verdict)"
 Write-Host "  Sao lưu + khôi phục: $($sum.backup.verdict) • cổng thử khởi động lại: $(if ($sum.backup.gate_open -eq $true) { 'MỞ khi 87783 xác nhận' } else { 'ĐÓNG' }) • Workflow khôi phục/đang chạy: $($sum.backup.workflows_restored)/$($sum.backup.workflows_live)"
 Write-Host "  Bước 3 nhận diện   : $(if ($sum.step3.ok) { 'ĐẠT' } else { 'CHƯA ĐẠT (không chạy Observe)' }) • $((@($sum.step3.checks) | ForEach-Object { $_.name + ' ' + $(if ($_.ok) { 'đạt' } else { 'chưa đạt' }) + ' (' + (@($_.root_pids) -join ',') + '/' + $_.expect_pid + ')' }) -join ' • ')"
 if ($sum.step3.existing_config) { Write-Host "  supervisor.json sẵn : $(if ($sum.step3.existing_config.ok) { 'kiểm lại ĐẠT' } else { 'mẫu SAI theo cùng luật' }) • dùng cho Observe: $(if ($sum.step3.config_used) { $sum.step3.config_used } else { 'không (không chạy Observe)' })" }
+Write-Host "  Observe lần này    : $(if ($observeRan) { 'ĐÃ CHẠY (bước 5 mã 0, heartbeat mới, phiên bản ' + $sum.observe_check.hb_version + ', tiến trình đã kết thúc)' } elseif (-not $cfg) { 'KHÔNG chạy (bước 3)' } else { 'KHÔNG tính: ' + ($sum.observe_check.reasons -join '; ') })"
+Write-Host "  Trạng thái công khai: heartbeat $(if ($sum.public_status.heartbeat_status) { $sum.public_status.heartbeat_status + ' (Supervisor báo ' + $sum.public_status.heartbeat_status_supervisor + ')' } else { 'không chép (Observe không chạy trọn)' }) • status-lenovo $($sum.public_status.unit_status)"
 Write-Host "  Trạng thái Observe  : tối đa $($sum.observe_status.max)$(if ($sum.observe_status.reasons.Count) { ' • ' + ($sum.observe_status.reasons -join ' • ') })$(if ($sum.observe_status.ghi_ro_0_workflow) { ' • 0 Workflow (chưa chứng minh lịch sử Workflow)' })"
 Write-Host "  Temporal CLI       : $($sum.backup.temporal_cli_version) • đọc Workflow tại $($sum.live_address) ($($sum.live_address_source))"
 Write-Host "  PID Temporal       : bước 1 = $livePid • sao lưu dùng = $($sum.backup.live_temporal_pid_backup) • khớp: $($sum.backup.pid_match_precheck)"
@@ -313,5 +372,7 @@ Write-Host ("  SHA256 tệp gộp     : " + (Get-FileHash -LiteralPath $gop -Alg
 if (Test-Path -LiteralPath $zip) { Write-Host "  Tệp nén            : $zip"; Write-Host ("  SHA256 tệp nén     : " + (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()) }
 Write-Host "  KHÔNG khởi động lại Windows. Chờ 87783 xác nhận Evidence."
 try { Stop-Transcript | Out-Null } catch {}
-# Mã thoát: 0 khi đối chiếu DB PASS, bước 3 nhận diện ĐẠT, sao lưu + khôi phục PASS và Temporal/Worker không bị đụng; 1 cho mọi trường hợp khác.
-exit $(if ($sum.precheck_verdict -eq "PASS" -and $sum.step3.ok -and $sum.backup.verdict -ceq "PASS" -and $sum.backup.from_this_run -and $sum.live_untouched -and $sum.observe_status.max -eq "GREEN") { 0 } else { 1 })
+# Mã thoát: 0 khi đối chiếu DB PASS, bước 3 nhận diện ĐẠT, sao lưu + khôi phục PASS của lần này, Temporal/Worker không bị đụng,
+# trần observe_status GREEN, Observe ĐÃ CHẠY trọn trong lần này, và trạng thái công khai sau áp trần (heartbeat + status-lenovo)
+# đúng GREEN (v0.4.2.1, 87783 điểm d). 1 cho mọi trường hợp khác.
+exit $(if ($sum.precheck_verdict -eq "PASS" -and $sum.step3.ok -and $sum.backup.verdict -ceq "PASS" -and $sum.backup.from_this_run -and $sum.live_untouched -and $sum.observe_status.max -ceq "GREEN" -and $observeRan -and $sum.public_status.heartbeat_status -ceq "GREEN" -and $sum.public_status.unit_status -ceq "GREEN") { 0 } else { 1 })
