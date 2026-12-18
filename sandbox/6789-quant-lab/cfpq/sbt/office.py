@@ -276,7 +276,7 @@ def render_office(prof: dict, slots: dict[int, list[dict]]) -> str:
     return f"""<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>{i} • Văn Phòng Làm Việc • Siêu Bộ Tam • CFP+ (Sandbox)</title>
-<link rel="stylesheet" href="/styles.css"></head><body><main>
+<link rel="stylesheet" href="../styles.css"></head><body><main>
 <section class="hero" data-testid="office-hero"><p class="eyebrow">{_e(NOTE)}</p>
 <h1>{i} • Văn Phòng Làm Việc Siêu Bộ Tam</h1>
 <p>Siêu Lượng Tử ⚛ 6789 • Siêu Trí Tuệ 🤖 6788 • Siêu Phần Mềm ⚙ 6776</p>

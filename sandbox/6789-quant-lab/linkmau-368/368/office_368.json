@@ -1,0 +1,344 @@
+{
+ "id": "368",
+ "ho_so": {
+  "id": "368",
+  "status": "SANDBOX_DRAFT",
+  "chapter": null,
+  "chapter_by_first_digit": "3",
+  "group_by_first_digit": "135",
+  "link_mau": "https://cfp.plus/368",
+  "website": "https://cfp.plus/368",
+  "sources": [
+   "PR #261 (sandbox/sbt-sync-20261204 @ bac74d2) AGENTS.md / docs/CFP-SBT-CONTENT.md — 368 • Dot, điều phối chung / Team chủ nhà"
+  ],
+  "has_registry_page": false
+ },
+ "team_chu_nha": {
+  "host_team": "368",
+  "branches": {
+   "6776": "Chưa chỉ định • trưởng nhánh 6776",
+   "6788": "Chưa chỉ định • trưởng nhánh 6788",
+   "6789": "Chưa chỉ định • trưởng nhánh 6789"
+  },
+  "team": {
+   "6776": [
+    {
+     "agent": "Chưa chỉ định • 6776 • vị trí 1",
+     "role": "vị trí trống, chờ chỉ định"
+    },
+    {
+     "agent": "Chưa chỉ định • 6776 • vị trí 2",
+     "role": "vị trí trống, chờ chỉ định"
+    }
+   ],
+   "6788": [
+    {
+     "agent": "Chưa chỉ định • 6788 • vị trí 1",
+     "role": "vị trí trống, chờ chỉ định"
+    },
+    {
+     "agent": "Chưa chỉ định • 6788 • vị trí 2",
+     "role": "vị trí trống, chờ chỉ định"
+    }
+   ],
+   "6789": [
+    {
+     "agent": "Chưa chỉ định • 6789 • vị trí 1",
+     "role": "vị trí trống, chờ chỉ định"
+    },
+    {
+     "agent": "Chưa chỉ định • 6789 • vị trí 2",
+     "role": "vị trí trống, chờ chỉ định"
+    }
+   ]
+  }
+ },
+ "nhiem_vu": {
+  "missions": [
+   {
+    "mission_key": "c2beb7bb-4d94-4d7d-9e2e-884ffb147e3d",
+    "title": "Website và Link Mẫu 368 (mẫu)",
+    "cloned_from": ""
+   }
+  ],
+  "gateway3_tasks": 1,
+  "by_status": {
+   "QUEUED": 1
+  }
+ },
+ "quyen_han": [
+  {
+   "credential_id": "3f960fd5-03c1-40ae-9679-bc7e09c1e197",
+   "agent": "Chưa chỉ định • trưởng nhánh 6789",
+   "branch": "6789",
+   "scopes": [
+    "propose",
+    "read"
+   ],
+   "active": true,
+   "expires": 1797557425.214554,
+   "hg_grants": []
+  },
+  {
+   "credential_id": "11458991-2a6f-4f8b-95d1-3aa7df411532",
+   "agent": "Chưa chỉ định • trưởng nhánh 6788",
+   "branch": "6788",
+   "scopes": [
+    "propose",
+    "read"
+   ],
+   "active": true,
+   "expires": 1797557425.2228925,
+   "hg_grants": []
+  },
+  {
+   "credential_id": "eef26bf9-ce2b-4cf7-97af-78625fae9b60",
+   "agent": "Chưa chỉ định • trưởng nhánh 6776",
+   "branch": "6776",
+   "scopes": [
+    "propose",
+    "read"
+   ],
+   "active": true,
+   "expires": 1797557425.2298498,
+   "hg_grants": []
+  }
+ ],
+ "tri_thuc": [
+  {
+   "pk": 2,
+   "slot": 1,
+   "link_con": "Tri Thức • Giáo Trình • Thư Viện",
+   "title": "Kho tri thức chung",
+   "body": "Dùng chung kho CFP.plus (registry/, docs/), không tạo kho trùng",
+   "ref": "registry/",
+   "mission_key": "",
+   "author": "Chưa chỉ định • trưởng nhánh 6788",
+   "author_sbt": "368",
+   "branch": "6788",
+   "content_sha256": "497ae5008343fa0a8a1ef6f4f0f0a107b0b04f3f844c760806614f4186b8f478",
+   "review_of": null,
+   "verdict": "",
+   "supersedes": null,
+   "created": 1797553826.226654,
+   "reviews": [],
+   "state": "CHƯA KIỂM TRA CHÉO"
+  }
+ ],
+ "san_pham": [
+  {
+   "pk": 8,
+   "slot": 8,
+   "link_con": "Thành Quả • Sản Phẩm • Báo Cáo",
+   "title": "Báo cáo tự động 368",
+   "body": "Báo cáo chỉ đọc từ Backend; kết quả đạt vẫn chờ Human Governance",
+   "ref": "/sbt/368/report",
+   "mission_key": "",
+   "author": "Chưa chỉ định • trưởng nhánh 6789",
+   "author_sbt": "368",
+   "branch": "6789",
+   "content_sha256": "35e606ac148e2c540ad095e62538e3e0fe5bbb12d595c286cc99d02547ec6a77",
+   "review_of": null,
+   "verdict": "",
+   "supersedes": null,
+   "created": 1797553826.2756763,
+   "reviews": [],
+   "state": "CHƯA KIỂM TRA CHÉO"
+  }
+ ],
+ "evidence": {
+  "office_reviews": 0,
+  "sbt_audit": {
+   "ok": true,
+   "entries": 131,
+   "head": "3869e7135eef334f867a982d0c2409bbc8c6c6b557cef9f40c65d872b92c9d9d",
+   "head_matches": true
+  },
+  "gateway3_audit_ok": true
+ },
+ "link_con": [
+  {
+   "so": 0,
+   "key": "NANG_CAP",
+   "ten": "Nâng Cấp • Cập Nhật • Phát Triển",
+   "muc": 1,
+   "api": "/sbt/368/office/0"
+  },
+  {
+   "so": 1,
+   "key": "TRI_THUC",
+   "ten": "Tri Thức • Giáo Trình • Thư Viện",
+   "muc": 1,
+   "api": "/sbt/368/office/1"
+  },
+  {
+   "so": 2,
+   "key": "TIM_KIEM",
+   "ten": "Tìm Kiếm • Nguồn Thông Tin",
+   "muc": 1,
+   "api": "/sbt/368/office/2"
+  },
+  {
+   "so": 3,
+   "key": "NGHIEN_CUU",
+   "ten": "Nghiên Cứu • Học Hỏi",
+   "muc": 1,
+   "api": "/sbt/368/office/3"
+  },
+  {
+   "so": 4,
+   "key": "CONG_CU",
+   "ten": "Công Cụ • Phần Mềm • API",
+   "muc": 1,
+   "api": "/sbt/368/office/4"
+  },
+  {
+   "so": 5,
+   "key": "CONG_VIEC",
+   "ten": "Công Việc • Nhiệm Vụ • Điều Phối",
+   "muc": 1,
+   "api": "/sbt/368/office/5"
+  },
+  {
+   "so": 6,
+   "key": "THUC_HANH",
+   "ten": "Thực Hành • Kiểm Thử",
+   "muc": 1,
+   "api": "/sbt/368/office/6"
+  },
+  {
+   "so": 7,
+   "key": "KIEM_TRA_CHEO",
+   "ten": "Kiểm Tra Chéo • An Toàn • Evidence",
+   "muc": 0,
+   "api": "/sbt/368/office/7"
+  },
+  {
+   "so": 8,
+   "key": "THANH_QUA",
+   "ten": "Thành Quả • Sản Phẩm • Báo Cáo",
+   "muc": 1,
+   "api": "/sbt/368/office/8"
+  },
+  {
+   "so": 9,
+   "key": "PHOI_HOP",
+   "ten": "Phối Hợp • Diễn Đàn • Hỗ Trợ",
+   "muc": 1,
+   "api": "/sbt/368/office/9"
+  }
+ ],
+ "formations": [
+  {
+   "kind": "DU_AN_GOC_200",
+   "host_team": "368",
+   "name": "DU_AN_GOC_200 (khung, DRY-RUN)",
+   "capacity": 200,
+   "count": 0,
+   "dry_run": true,
+   "status": "DANG_LAP",
+   "coverage_by_first_digit": {
+    "by_chapter": {
+     "0": 0,
+     "1": 0,
+     "2": 0,
+     "3": 0,
+     "4": 0,
+     "5": 0,
+     "6": 0,
+     "7": 0,
+     "8": 0,
+     "9": 0
+    },
+    "by_group": {}
+   },
+   "grid": null
+  },
+  {
+   "kind": "LUOI_249x10x10",
+   "host_team": "368",
+   "name": "LUOI_249x10x10 (khung, DRY-RUN)",
+   "capacity": 24900,
+   "count": 0,
+   "dry_run": true,
+   "status": "DANG_LAP",
+   "coverage_by_first_digit": {
+    "by_chapter": {
+     "0": 0,
+     "1": 0,
+     "2": 0,
+     "3": 0,
+     "4": 0,
+     "5": 0,
+     "6": 0,
+     "7": 0,
+     "8": 0,
+     "9": 0
+    },
+    "by_group": {}
+   },
+   "grid": [
+    249,
+    10,
+    10
+   ]
+  },
+  {
+   "kind": "TEAM_NGAY_366",
+   "host_team": "368",
+   "name": "TEAM_NGAY_366 (khung, DRY-RUN)",
+   "capacity": 366,
+   "count": 0,
+   "dry_run": true,
+   "status": "DANG_LAP",
+   "coverage_by_first_digit": {
+    "by_chapter": {
+     "0": 0,
+     "1": 0,
+     "2": 0,
+     "3": 0,
+     "4": 0,
+     "5": 0,
+     "6": 0,
+     "7": 0,
+     "8": 0,
+     "9": 0
+    },
+    "by_group": {}
+   },
+   "grid": null
+  },
+  {
+   "kind": "TONG_TEAM_111",
+   "host_team": "368",
+   "name": "Tổng Team 111 Siêu Bộ Tam (DRY-RUN)",
+   "capacity": 111,
+   "count": 111,
+   "dry_run": true,
+   "status": "DU_SUC_CHUA_CHO_HUMAN_GOVERNANCE",
+   "coverage_by_first_digit": {
+    "by_chapter": {
+     "0": 5,
+     "1": 1,
+     "2": 4,
+     "3": 14,
+     "4": 2,
+     "5": 1,
+     "6": 63,
+     "7": 1,
+     "8": 12,
+     "9": 8
+    },
+    "by_group": {
+     "000": 5,
+     "135": 16,
+     "246": 69,
+     "789": 21
+    }
+   },
+   "grid": null
+  }
+ ],
+ "nguon_phu": "Notion và Canva là nguồn phụ; Văn Phòng không phụ thuộc hai nguồn này",
+ "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO • không ACK, không tự nghiệm thu"
+}

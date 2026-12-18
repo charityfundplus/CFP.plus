@@ -1,0 +1,66 @@
+{
+ "sbt_id": "368",
+ "host_team": "368",
+ "link_mau": "https://cfp.plus/368",
+ "website": "https://cfp.plus/368",
+ "branches": {
+  "6776": "Chưa chỉ định • trưởng nhánh 6776",
+  "6788": "Chưa chỉ định • trưởng nhánh 6788",
+  "6789": "Chưa chỉ định • trưởng nhánh 6789"
+ },
+ "missions": 1,
+ "tasks_total": 1,
+ "by_stage": {
+  "QUEUED": 1,
+  "LEASED": 0,
+  "REVIEW_REQUIRED": 0,
+  "REVIEWED_PASS": 0,
+  "REVIEWED_FAIL": 0,
+  "BLOCKED": 0
+ },
+ "independent_review_done": 0,
+ "waiting_review": 0,
+ "gateway_audit_ok": true,
+ "self_ack_possible": false,
+ "formations": [
+  {
+   "kind": "DU_AN_GOC_200",
+   "name": "DU_AN_GOC_200 (khung, DRY-RUN)",
+   "count": 0,
+   "capacity": 200,
+   "status": "DANG_LAP",
+   "dry_run": true
+  },
+  {
+   "kind": "LUOI_249x10x10",
+   "name": "LUOI_249x10x10 (khung, DRY-RUN)",
+   "count": 0,
+   "capacity": 24900,
+   "status": "DANG_LAP",
+   "dry_run": true
+  },
+  {
+   "kind": "TEAM_NGAY_366",
+   "name": "TEAM_NGAY_366 (khung, DRY-RUN)",
+   "count": 0,
+   "capacity": 366,
+   "status": "DANG_LAP",
+   "dry_run": true
+  },
+  {
+   "kind": "TONG_TEAM_111",
+   "name": "Tổng Team 111 Siêu Bộ Tam (DRY-RUN)",
+   "count": 111,
+   "capacity": 111,
+   "status": "DU_SUC_CHUA_CHO_HUMAN_GOVERNANCE",
+   "dry_run": true
+  }
+ ],
+ "nhom_5": {
+  "V": "Nhóm V: Public Gateway • trang chủ CFP+ (cổng công khai, không xếp ID theo chữ số đầu)",
+  "so": "0 • 135 • 246 • 789 (đếm theo chữ số đầu trong từng đội hình)"
+ },
+ "human_governance": "Kết quả đạt chỉ là đề xuất; quyết định chính thức chuyển Human Governance.",
+ "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO",
+ "generated_at": 1797553826.3307168
+}

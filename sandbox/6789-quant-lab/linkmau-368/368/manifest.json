@@ -1,0 +1,138 @@
+{
+ "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO • không chứa token",
+ "host": "368",
+ "host_source": [
+  "PR #261 (sandbox/sbt-sync-20261204 @ bac74d2) AGENTS.md / docs/CFP-SBT-CONTENT.md — 368 • Dot, điều phối chung / Team chủ nhà"
+ ],
+ "host_in_registry_page": false,
+ "sbt": {
+  "id": "368",
+  "host_team": "368",
+  "link_mau": "https://cfp.plus/368",
+  "website": "https://cfp.plus/368",
+  "branches": {
+   "6776": "Chưa chỉ định • trưởng nhánh 6776",
+   "6788": "Chưa chỉ định • trưởng nhánh 6788",
+   "6789": "Chưa chỉ định • trưởng nhánh 6789"
+  },
+  "team": {
+   "6776": [
+    {
+     "agent": "Chưa chỉ định • 6776 • vị trí 1",
+     "role": "vị trí trống, chờ chỉ định"
+    },
+    {
+     "agent": "Chưa chỉ định • 6776 • vị trí 2",
+     "role": "vị trí trống, chờ chỉ định"
+    }
+   ],
+   "6788": [
+    {
+     "agent": "Chưa chỉ định • 6788 • vị trí 1",
+     "role": "vị trí trống, chờ chỉ định"
+    },
+    {
+     "agent": "Chưa chỉ định • 6788 • vị trí 2",
+     "role": "vị trí trống, chờ chỉ định"
+    }
+   ],
+   "6789": [
+    {
+     "agent": "Chưa chỉ định • 6789 • vị trí 1",
+     "role": "vị trí trống, chờ chỉ định"
+    },
+    {
+     "agent": "Chưa chỉ định • 6789 • vị trí 2",
+     "role": "vị trí trống, chờ chỉ định"
+    }
+   ]
+  }
+ },
+ "mission": "c2beb7bb-4d94-4d7d-9e2e-884ffb147e3d",
+ "decision": {
+  "key": "75249ef8-e6ec-4978-91ba-99993122c7a6",
+  "outcome": "OPEN",
+  "votes": 0
+ },
+ "acceptance": "chưa nghiệm thu • chờ Human Governance chỉ định tác nhân thật",
+ "actors": "Script dựng Sandbox giữ tạm vị trí trống (read + propose); trưởng nhánh và Team: Chưa chỉ định",
+ "tong_team_111": {
+  "count": 111,
+  "capacity": 111,
+  "status": "DU_SUC_CHUA_CHO_HUMAN_GOVERNANCE",
+  "dry_run": true,
+  "coverage_by_first_digit": {
+   "by_chapter": {
+    "0": 5,
+    "1": 1,
+    "2": 4,
+    "3": 14,
+    "4": 2,
+    "5": 1,
+    "6": 63,
+    "7": 1,
+    "8": 12,
+    "9": 8
+   },
+   "by_group": {
+    "000": 5,
+    "135": 16,
+    "246": 69,
+    "789": 21
+   }
+  }
+ },
+ "scale_frames": [
+  {
+   "kind": "TEAM_NGAY_366",
+   "capacity": 366,
+   "count": 0,
+   "status": "DANG_LAP",
+   "dry_run": true,
+   "grid": null
+  },
+  {
+   "kind": "DU_AN_GOC_200",
+   "capacity": 200,
+   "count": 0,
+   "status": "DANG_LAP",
+   "dry_run": true,
+   "grid": null
+  },
+  {
+   "kind": "LUOI_249x10x10",
+   "capacity": 24900,
+   "count": 0,
+   "status": "DANG_LAP",
+   "dry_run": true,
+   "grid": [
+    249,
+    10,
+    10
+   ]
+  }
+ ],
+ "gw3_task": {
+  "task_id": "T-b45a8535f915a7fd",
+  "status": "QUEUED",
+  "kind": "almgren_chriss"
+ },
+ "hg_gate_when_closed": 503,
+ "handoff_items": 0,
+ "office_link_con": {
+  "0": 1,
+  "1": 1,
+  "2": 1,
+  "3": 1,
+  "4": 1,
+  "5": 1,
+  "6": 1,
+  "7": 0,
+  "8": 1,
+  "9": 1
+ },
+ "office_note": "10 Link Con chạy trên Backend; Link Con 7 chờ tác nhân thật kiểm tra chéo",
+ "invariants_ok": true,
+ "audit_ok": true,
+ "sbt_total": 111
+}

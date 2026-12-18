@@ -51,3 +51,25 @@ def test_mounted_backend_hides_api_schema_like_the_forum(monkeypatch, tmp_path):
         assert c.get(path).status_code == 404, path                     # 87783, 17/12/2026: trước đây trả 200
         assert c.get(path, headers=op).status_code == 404, path
     assert c.get("/sbt-api/health").status_code == 200
+
+
+def test_linkmau_368_snapshot_is_read_only_noindex_and_off_by_default(monkeypatch, tmp_path):
+    import hashlib
+    import pathlib
+
+    off = TestClient(_load(monkeypatch, tmp_path, False))
+    assert off.get("/sbt-view/").status_code == 404                    # mặc định tắt cùng CFPQ_MOUNT
+    c = TestClient(_load(monkeypatch, tmp_path, True))
+    r = c.get("/sbt-view/")                                            # không cần token
+    assert r.status_code == 200 and "Link Mẫu 368" in r.text
+    assert r.headers["x-robots-tag"] == "noindex, nofollow"
+    for page in ("368/index.html", "368/board.html", "368/office.html", "368/office_368.json", "SHA256SUMS"):
+        assert c.get(f"/sbt-view/{page}").status_code == 200
+    assert "KIỂM TRA CHÉO" in c.get("/sbt-view/368/office.html").text
+    assert c.post("/sbt-view/368/office.html").status_code in (404, 405)    # chỉ đọc
+    assert c.get("/sbt-view/../sbt.db").status_code == 404
+    assert c.get("/api/health").status_code == 200                      # Diễn đàn không đổi
+    root = pathlib.Path(__file__).resolve().parents[2] / "sandbox" / "6789-quant-lab" / "linkmau-368"
+    for line in (root / "SHA256SUMS").read_text().splitlines():          # ảnh chụp khớp SHA256SUMS của nó
+        h, name = line.split("  ", 1)
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == h
