@@ -1,4 +1,4 @@
-# CFP+ • Chẩn đoán Supervisor trên Windows • CHỈ ĐỌC
+﻿# CFP+ • Chẩn đoán Supervisor trên Windows • CHỈ ĐỌC
 # Không dừng, không khởi động, không sửa tác vụ hay tiến trình nào. Chỉ thu Evidence vào thư mục -Out.
 # Chạy:  powershell -NoProfile -ExecutionPolicy Bypass -File diagnose.ps1 -RunPs1 "C:\đường\dẫn\Run.ps1"
 param(

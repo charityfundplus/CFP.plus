@@ -1,4 +1,4 @@
-# CFP+ • Đăng ký Supervisor chạy nền bằng Task Scheduler (không cửa sổ, không phụ thuộc PowerShell đang mở)
+﻿# CFP+ • Đăng ký Supervisor chạy nền bằng Task Scheduler (không cửa sổ, không phụ thuộc PowerShell đang mở)
 # Mặc định CHỈ IN kế hoạch. -Apply để đăng ký. -Remove -Apply để gỡ đúng tác vụ này (không xoá dữ liệu).
 # Không đụng tác vụ cũ đang chạy Run.ps1. Tắt tác vụ cũ là bước riêng, do người vận hành làm sau khi Observe ổn định.
 param(
