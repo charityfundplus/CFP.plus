@@ -864,6 +864,26 @@ def create_app(stores: Stores | None = None) -> FastAPI:
                   "create_post": lambda key, d, user: new_post(key, PostIn(**d), user)}
         app.include_router(build_router(st.office, registry, current_user, forums=bridge, catalog=catalog))
 
+        # ---- SI AI bằng token Gateway 3.0 (services/forum/office_agent.py). TẮT mặc định.
+        # Chỉ bật khi Human Governance mở cổng HG: CFP_OFFICE_AGENT=1 và CFP_OFFICE_AGENT_SBT_DB = URL của role chỉ SELECT
+        # đúng các bảng office_agent.READER_TABLES. Thiếu URL thì không gắn gì (đóng). Không đọc CFPQ_HG_TOKEN ở đây.
+        if os.environ.get("CFP_OFFICE_AGENT", "0") == "1":
+            agent_sbt_db = os.environ.get("CFP_OFFICE_AGENT_SBT_DB", "").strip()
+            if agent_sbt_db:
+                import sys
+                gw3_src = os.environ.get("CFPQ_GW3_SRC") or str(Path(__file__).resolve().parents[2] / "sandbox" / "6789-quant-lab")
+                if gw3_src not in sys.path:
+                    sys.path.insert(0, gw3_src)
+                from cfpq.agent_auth import AgentAuth
+                from cfpq.sbt.store import SbtStore
+                from services.forum.office_agent import AgentGate, install as install_office_agent
+                install_office_agent(app, st.office, AgentGate(AgentAuth(SbtStore(agent_sbt_db), None)), current_user)
+                app.state.office_agent = "on"
+            else:
+                app.state.office_agent = "off: thiếu CFP_OFFICE_AGENT_SBT_DB"
+        else:
+            app.state.office_agent = "off"
+
         # ---- Giao diện cho Canva (Diễn Đàn + Văn Phòng). Cùng nguồn: cookie. Nhúng: token (CFP_EMBED_ORIGINS).
         canva_csp = SECURITY_HEADERS["Content-Security-Policy"].replace(
             "frame-ancestors 'none'", f"frame-ancestors {frame_ancestors or chr(39) + 'none' + chr(39)}")
