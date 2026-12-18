@@ -56,7 +56,8 @@ def client() -> httpx.Client:
                         headers={"Origin": BASE})
 
 
-def call(step, actor, c, method, path, body=None, expect=None, headers=H):
+def call(step, actor, c, method, path, body=None, expect=None, headers=H, keep=None):
+    """keep: chỉ ghi các khoá này của phản hồi vào Evidence (Evidence lên artifact của kho công khai)."""
     t0 = now()
     r = c.request(method, path, json=body, headers=headers)
     waited = 0
@@ -71,14 +72,15 @@ def call(step, actor, c, method, path, body=None, expect=None, headers=H):
     ok = expect is None or r.status_code in (expect if isinstance(expect, tuple) else (expect,))
     LOG.append({"n": len(LOG) + 1, "ts": t0, "step": step, "actor": actor, "method": method, "path": path,
                 "request": redact(body), "status": r.status_code, "expected": expect, "ok": ok,
-                "response": redact(out), **({"cho_gioi_han_toc_do": waited} if waited else {})})
+                "response": redact({k: out.get(k) for k in keep} if keep is not None and isinstance(out, dict) else out),
+                **({"cho_gioi_han_toc_do": waited} if waited else {})})
     if not ok:
-        raise SystemExit(f"Bước {step} sai: {r.status_code} {redact(out)}")
+        raise SystemExit(f"Bước {step} sai: {r.status_code} {LOG[-1]['response']}")
     return out
 
 
 def run(gov_email: str, rev_email: str, pw: str) -> dict:
-    tag = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    tag = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S") + "-" + secrets.token_hex(3)  # không trùng khi chạy cùng giây
     pw_thu = "ct-" + secrets.token_urlsafe(24)
     SECRETS.append(pw_thu); PASSWORDS.append(pw_thu)
     anon, GOV, REV, B, B2 = (client() for _ in range(5))
@@ -91,7 +93,7 @@ def run(gov_email: str, rev_email: str, pw: str) -> dict:
          {"email": rev_email, "password": pw}, expect=200)
     rev_id = call("1.4 Danh tính reviewer", "Reviewer smoke", REV, "GET", "/api/auth/me", expect=200)["user"]["id"]
     before = call("1.5 Người duy trì 691121 trước chu trình", "Governance smoke", GOV, "GET",
-                  f"/api/office/offices/{CID}", expect=200).get("maintainers")
+                  f"/api/office/offices/{CID}", expect=200, keep=("maintainers",)).get("maintainers")
     assert isinstance(before, list), "governance phải đọc được danh sách người duy trì"
     b_id = call("2.1 Người thực thi đăng ký", "6789-SBT-0 (thử)", B, "POST", "/api/auth/register",
                 {"email": f"ct01d-{tag}-thuc-thi@example.org", "password": pw_thu,
@@ -100,7 +102,7 @@ def run(gov_email: str, rev_email: str, pw: str) -> dict:
          {"email": f"ct01d-{tag}-thu-chen@example.org", "password": pw_thu,
           "name": f"6789-SBT-1 thử chen 01d {tag}"}, expect=201)
     ovb = call("2.3 Người thực thi không có quyền sửa Văn phòng", "6789-SBT-0 (thử)", B, "GET",
-               f"/api/office/offices/{CID}", expect=200)
+               f"/api/office/offices/{CID}", expect=200, keep=("can_edit",))
     assert ovb["can_edit"] is False
     call("2.4 Người thử chen không lập được Siêu Bộ Đôi", "6789-SBT-1 (thử chen)", B2, "POST", "/api/office/pairs",
          {"canonical_id": CID, "software": f"[ct01d-{tag}] thử chen", "lead_user_id": b_id}, expect=403)
@@ -143,7 +145,7 @@ def run(gov_email: str, rev_email: str, pw: str) -> dict:
          {"note": "Đóng sau Review độc lập"}, expect=200)
     audit = call("8.3 Nhật ký", "Governance smoke", GOV, "GET", f"/api/office/audit?ref=task:{tid}", expect=200)
     after = call("8.4 Người duy trì 691121 sau chu trình", "Governance smoke", GOV, "GET",
-                 f"/api/office/offices/{CID}", expect=200).get("maintainers")
+                 f"/api/office/offices/{CID}", expect=200, keep=("maintainers",)).get("maintainers")
     same = sorted(before) == sorted(after)
     LOG.append({"n": len(LOG) + 1, "ts": now(), "step": "8.5 Không cấp quyền mới: người duy trì trước = sau",
                 "actor": "kiểm", "method": "SO_SÁNH", "path": f"/api/office/offices/{CID}", "request": None,
