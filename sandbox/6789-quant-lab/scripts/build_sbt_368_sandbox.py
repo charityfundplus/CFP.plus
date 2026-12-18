@@ -72,8 +72,12 @@ def main(out: pathlib.Path) -> dict:
                                             "scopes": ["read", "propose"]}, headers=OP), 201)
         tok[b] = {"Authorization": f"Bearer {t['token']}"}
 
-    mission = ok(c.post(f"/sbt/{HOST}/missions", json={"title": "Website và Link Mẫu 368 (mẫu)"},
-                        headers=tok["6789"]), 201)
+    # Tạo nhiệm vụ chỉ qua cổng Human Governance (write_noncanonical). Bản dựng thử chạy với cổng HG đóng,
+    # nên không tạo nhiệm vụ: ghi lại rằng token trưởng nhánh bị từ chối và nhiệm vụ chờ Human Governance.
+    m_try = c.post(f"/sbt/{HOST}/missions", json={"title": "Website và Link Mẫu 368 (mẫu)"}, headers=tok["6789"])
+    if m_try.status_code != 403:
+        raise SystemExit(f"token trưởng nhánh tạo được nhiệm vụ ({m_try.status_code}) — trái THIET-KE điểm 1")
+    mission = {"status": "CHO_HUMAN_GOVERNANCE", "lead_token_http": m_try.status_code}
     dec = ok(c.post(f"/sbt/{HOST}/decisions", json={"subject": "Lập Tổng Team 111 Siêu Bộ Tam trong Sandbox (DRY-RUN)"},
                     headers=tok["6789"]), 201)
     # Không bỏ phiếu: chỉ trưởng nhánh thật do Human Governance chỉ định mới bỏ phiếu.
@@ -91,8 +95,8 @@ def main(out: pathlib.Path) -> dict:
 
     # 4. Giao việc qua Gateway 3.0 (chờ nhận: nhận việc cần execute_approved do Human Governance cấp)
     kind = sorted(KINDS)[0]
-    task = ok(c.post(f"/sbt/{HOST}/gw3/tasks", json={"kind": kind, "seed": 368, "mission_key": mission["mission_key"],
-                                                     "idem_key": "sandbox-368-1"}, headers=tok["6789"]))
+    task = ok(c.post(f"/sbt/{HOST}/gw3/tasks", json={"kind": kind, "seed": 368, "idem_key": "sandbox-368-1"},
+                     headers=tok["6789"]))
     hg = c.post("/auth/hg-grants", json={"credential_id": "x", "scope": "execute_approved", "hg_ref": "x"})
 
     # 4b. Văn Phòng Làm Việc: 10 Link Con chạy trên Backend (Notion/Canva là nguồn phụ).
@@ -109,7 +113,7 @@ def main(out: pathlib.Path) -> dict:
          "Fencing lần giao • lùi lại có jitter • neo chuỗi kiểm toán • ngưỡng người kiểm duyệt", "", ""),
         (4, "6776", "Module Gateway 3.0", ", ".join(sorted(KINDS)), "/sbt/{ID}/office/4", ""),
         (5, "6789", "Điều phối nhiệm vụ mẫu", "Giao qua Gateway 3.0; nhận việc cần execute_approved do HG cấp",
-         task["task_id"], mission["mission_key"]),
+         task["task_id"], ""),
         (6, "6776", "Bộ kiểm thử", "python -m pytest tests (đặt CFPQ_TEST_PG_URL để chạy thêm PostgreSQL)",
          "sandbox/6789-quant-lab/tests", ""),
         (8, "6789", f"Báo cáo tự động {HOST}", "Báo cáo chỉ đọc từ Backend; kết quả đạt vẫn chờ Human Governance",
@@ -139,7 +143,7 @@ def main(out: pathlib.Path) -> dict:
         "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO • không chứa token",
         "host": HOST, "host_source": cat[HOST]["sources"], "host_in_registry_page": cat[HOST]["has_page"],
         "sbt": {k: sbt[k] for k in ("id", "host_team", "link_mau", "website", "branches", "team")},
-        "mission": mission["mission_key"], "decision": {"key": dec["decision_key"], "outcome": dec_now["outcome"],
+        "mission": mission, "decision": {"key": dec["decision_key"], "outcome": dec_now["outcome"],
                                                      "votes": len(dec_now["votes"])},
         "acceptance": "chưa nghiệm thu • chờ Human Governance chỉ định tác nhân thật",
         "actors": f"{TEST_ACTOR} giữ tạm vị trí trống (read + propose); trưởng nhánh và Team: {UNASSIGNED}",

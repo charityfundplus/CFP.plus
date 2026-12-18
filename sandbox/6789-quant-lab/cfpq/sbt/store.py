@@ -208,6 +208,9 @@ class SbtStore:
                  clock: Callable[[], float] = time.time):
         self.engine = make_engine(engine) if isinstance(engine, str) else engine
         self.clock = clock
+        # ADDENDUM-12 điểm 2: hàm gọi lại khi có người rời Team, chạy trong CÙNG giao dịch với lần đổi Team
+        # (AgentAuth đăng ký để thu hồi token và quyền nhiệm vụ của người rời). Chữ ký: (s, sbt_id, scope, removed).
+        self.team_hooks: list[Callable] = []
         Base.metadata.create_all(self.engine)
         self._sm = sessionmaker(self.engine, expire_on_commit=False)
         with self._tx() as s:
@@ -330,7 +333,9 @@ class SbtStore:
         return out
 
     def _write_team(self, s: Session, sbt_id: str, scope: str, support: dict[str, list[Member]]) -> int:
-        TeamSieuBoTam(self._model(s, sbt_id), support).validate()     # đủ 3 nhánh, không trùng, cân bằng ngang quyền
+        # Team gốc: đủ 3 nhánh, không trùng, cân bằng ngang quyền. Team nhiệm vụ (hợp nhất 18/12, chỉ thị P6):
+        # nhân bản theo nhiệm vụ và năng lực thực tế, KHÔNG giới hạn cứng số lượng → bỏ tỷ lệ cân bằng, vẫn đủ 3 nhánh.
+        TeamSieuBoTam(self._model(s, sbt_id), support).validate(balance=(scope == BASE_SCOPE))
         v = self._cur_version(s, sbt_id, scope)
         for old in s.scalars(select(TeamMember).where(TeamMember.sbt_id == sbt_id, TeamMember.scope == scope,
                                                        TeamMember.version == v)):
@@ -340,12 +345,33 @@ class SbtStore:
                 s.add(TeamMember(sbt_id=sbt_id, scope=scope, version=v + 1, branch=b, agent=m.agent, role=m.role))
         return v + 1
 
+    def _removed(self, s: Session, sbt_id: str, scope: str, before: dict[str, list[dict]]) -> set[tuple[str, str]]:
+        """(nhánh, tác nhân) có trong Team trước nhưng không còn trong Team hiện tại; người dẫn dắt không tính."""
+        leads = self._model(s, sbt_id).branches
+        after = self._members(s, sbt_id, scope)
+        out = set()
+        for b, ms in before.items():
+            now_in = {x["agent"] for x in after.get(b, [])}
+            out |= {(b, x["agent"]) for x in ms if x["agent"] not in now_in and x["agent"] != leads.get(b)}
+        return out
+
+    def _after_team_change(self, s: Session, sbt_id: str, scope: str, before: dict[str, list[dict]]) -> list:
+        removed = self._removed(s, sbt_id, scope, before)
+        if removed:
+            for h in self.team_hooks:
+                h(s, sbt_id, scope, removed)
+        return sorted([b, a] for b, a in removed)
+
     def set_team(self, sbt_id: str, support: dict[str, list[Member]], actor_branch: str) -> dict:
         actor = self._actor(actor_branch)
         with self._tx() as s:
+            before = self._members(s, sbt_id, BASE_SCOPE) if s.get(Sbt, sbt_id) is not None else {}
             v = self._write_team(s, sbt_id, BASE_SCOPE, support)
+            s.flush()
+            removed = self._after_team_change(s, sbt_id, BASE_SCOPE, before)
             self._audit(s, "TEAM_SET", sbt_id, actor,
-                        {"version": v, "support": {b: [m.agent for m in ms] for b, ms in support.items()}})
+                        {"version": v, "support": {b: [m.agent for m in ms] for b, ms in support.items()},
+                         "removed": removed})
         return self.get_sbt(sbt_id)
 
     def clone_mission(self, sbt_id: str, title: str, actor_branch: str, from_mission: str = BASE_SCOPE) -> dict:
@@ -377,8 +403,12 @@ class SbtStore:
             mi = s.get(Mission, mission_key)
             if mi is None:
                 raise NotFound("Không có nhiệm vụ này")
+            before = self._members(s, mi.sbt_id, mission_key)
             v = self._write_team(s, mi.sbt_id, mission_key, support)
-            self._audit(s, "MISSION_TEAM_SET", mi.sbt_id, actor, {"mission_key": mission_key, "version": v})
+            s.flush()
+            removed = self._after_team_change(s, mi.sbt_id, mission_key, before)
+            self._audit(s, "MISSION_TEAM_SET", mi.sbt_id, actor,
+                        {"mission_key": mission_key, "version": v, "removed": removed})
         return self.get_mission(mission_key)
 
     def get_mission(self, mission_key: str) -> dict:
@@ -389,11 +419,18 @@ class SbtStore:
             return {"mission_key": mi.mission_key, "sbt_id": mi.sbt_id, "title": mi.title,
                     "cloned_from": mi.cloned_from, "team": self._members(s, mi.sbt_id, mission_key)}
 
+    def _in_branch(self, s: Session, sbt_id: str, branch: str, agent: str, scope: str = BASE_SCOPE) -> bool:
+        m = self._model(s, sbt_id)
+        return m.branches.get(branch) == agent or any(x["agent"] == agent
+                                                      for x in self._members(s, sbt_id, scope).get(branch, []))
+
     def agent_in_branch(self, sbt_id: str, branch: str, agent: str, scope: str = BASE_SCOPE) -> bool:
         with self._sm() as s:
-            m = self._model(s, sbt_id)
-            return m.branches.get(branch) == agent or any(x["agent"] == agent
-                                                          for x in self._members(s, sbt_id, scope).get(branch, []))
+            return self._in_branch(s, sbt_id, branch, agent, scope)
+
+    def branch_lead(self, sbt_id: str, branch: str) -> str | None:
+        with self._sm() as s:
+            return self._model(s, sbt_id).branches.get(branch)
 
     # ---------------- quyết định ngang quyền 3/3 ----------------
     def propose(self, sbt_id: str, subject: str, actor_branch: str) -> dict:

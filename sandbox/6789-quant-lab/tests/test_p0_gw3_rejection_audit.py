@@ -84,18 +84,18 @@ def test_unknown_task_is_not_written_to_audit():
 
 def test_http_rejections_leave_audit_rows(tmp_path):
     from tests.test_p0_gw3_fencing import OP_H
-    from tests.test_p3_agent_auth import bearer, mk, tok
+    from tests.test_p3_agent_auth import bearer, hg_mission, mk, tok
     _, c = mk(tmp_path)
     HG = {"X-HG-Token": "hg-s3cret"}
     sub = bearer(tok(c, "Lead SLT", "368", "6789").json())
-    mk368 = c.post("/sbt/368/missions", json={"title": "Thử kiểm toán"}, headers=sub).json()["mission_key"]
+    mk368 = hg_mission(c, sub, "368", "Thử kiểm toán").json()["mission_key"]
     w = tok(c, "6789-SBT-0", "368", "6789").json()
     other = tok(c, "6789-SBT-1", "368", "6789").json()        # cùng SBT nhưng không có vai trò executor
     g = {"credential_id": w["credential_id"], "scope": "execute_approved", "hg_ref": "HG-505-20261218",
          "role": "executor", "mission_key": mk368}
     assert c.post("/auth/hg-grants", json=g, headers=HG).status_code == 200
-    g2 = {**g, "credential_id": other["credential_id"], "mission_key": c.post(
-        "/sbt/368/missions", json={"title": "Nhiệm vụ khác"}, headers=sub).json()["mission_key"]}
+    g2 = {**g, "credential_id": other["credential_id"],
+          "mission_key": hg_mission(c, sub, "368", "Nhiệm vụ khác").json()["mission_key"]}
     assert c.post("/auth/hg-grants", json=g2, headers=HG).status_code == 200
     body = {"worker_id": "6789-SBT-0", "sbt_id": "368", "branch": "6789", "capabilities": ["selftest"]}
     assert c.post("/gw3/workers", json=body, headers=bearer(w)).status_code == 200

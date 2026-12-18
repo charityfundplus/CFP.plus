@@ -1,0 +1,149 @@
+{
+  "_meta": {
+    "work_order": "WO-6789-QLAB-P1-XV",
+    "status": "DRAFT v3 (hợp nhất 18/12) • CHỜ HUMAN GOVERNANCE XÁC NHẬN • KHÔNG CHỨA TOKEN",
+    "rule": "Token cấp bằng scripts/issue_agent_tokens.py qua AgentAuth (Backend SBT): tác nhân phải đã là thành viên nhánh 'branch' của Siêu Bộ Tam sbt_id; quyền verify:<lớp> → verify_evidence (HG cấp theo lớp, ≤ 7 ngày, cần hg_ref); revoke → revoke_evidence. Chỉ lưu SHA256. Chưa có sbt_id hoặc chưa thuộc Team SBT → bỏ qua, chờ HG.",
+    "independence": "Không tác nhân nào thuộc nhóm xây dựng 6789/6788/6776; người nộp không tự kiểm; lớp ethics và quyền revoke giữ cho 87783/505.",
+    "identity_layers": "sbt_id = ID Số chủ thể (Registry/chỉ thị) • entity_ref = ID bản ghi thực thể AI trong Registry (tham chiếu) • session = định danh phiên S-… (không phải ID Số) • token = quyền truy cập kỹ thuật (chỉ lưu SHA256)",
+    "registry_check": "Đối chiếu registry/ai-entity-registry.json và registry/*.md tại main @ 835616308111f6851c0387fa9f5eda60c9ffa624",
+    "lead_separation": "87783 là trưởng kiểm chứng độc lập, KHÔNG thuộc 9 tác nhân; nghiệm thu cần PASS của 87783 rồi Human Governance. Bên xây dựng (Claude • 691121) bị loại khỏi kiểm chứng."
+  },
+  "agents": [
+    {
+      "slot": "A1",
+      "agent_id": "A1-gemini",
+      "label": "466 • Gemini",
+      "sbt_id": "466",
+      "roles": [
+        "verify:domain"
+      ],
+      "entity_ref": "691141",
+      "identity_note": "Gemini • REVIEW CANDIDATE • cha 69114 nằm trong vùng xung đột 69110–69119",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "A2",
+      "agent_id": "A2-codex1",
+      "label": "Codex 1",
+      "sbt_id": null,
+      "roles": [
+        "verify:code"
+      ],
+      "entity_ref": "691183",
+      "identity_note": "Codex • ISSUED • cha 69118 nằm trong vùng xung đột; Codex 1 và Codex 2 là HAI PHIÊN của cùng thực thể",
+      "scope_submit": [],
+      "proposed_sbt_id": "691183",
+      "branch": "6788"
+    },
+    {
+      "slot": "A3",
+      "agent_id": "A3-codex2",
+      "label": "Codex 2",
+      "sbt_id": null,
+      "roles": [
+        "verify:test",
+        "execute:selftest"
+      ],
+      "entity_ref": "691183",
+      "identity_note": "Codex • ISSUED • như A2",
+      "scope_submit": [],
+      "proposed_sbt_id": "691183",
+      "branch": "6788"
+    },
+    {
+      "slot": "A4",
+      "agent_id": "A4-perplexity",
+      "label": "759 • PLX Perplexity",
+      "sbt_id": "759",
+      "roles": [
+        "verify:data"
+      ],
+      "entity_ref": null,
+      "identity_note": "Perplexity: không có bản ghi thực thể trong Registry; chỉ có mã chỉ thị 759",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "A5",
+      "agent_id": "A5-copilot",
+      "label": "275 • CPL Copilot",
+      "sbt_id": "275",
+      "roles": [
+        "verify:test"
+      ],
+      "entity_ref": "691161",
+      "identity_note": "Microsoft Copilot • REVIEW CANDIDATE • cha 69116 trong vùng xung đột",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "A6",
+      "agent_id": "A6-reviewsi",
+      "label": "ReviewSI",
+      "sbt_id": null,
+      "roles": [
+        "verify:safety"
+      ],
+      "entity_ref": null,
+      "identity_note": "ReviewSI: không có trong Registry lẫn mã chỉ thị",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "A7",
+      "agent_id": "A7-gpt",
+      "label": "478 • GPT",
+      "sbt_id": "478",
+      "roles": [
+        "verify:code",
+        "review"
+      ],
+      "entity_ref": "691181",
+      "identity_note": "ChatGPT • HUMAN GOVERNANCE APPLICATION • PRESERVED • cha 69118 trong vùng xung đột",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "A8",
+      "agent_id": "A8-groksi",
+      "label": "GrokSI",
+      "sbt_id": null,
+      "roles": [
+        "verify:domain"
+      ],
+      "entity_ref": "691191",
+      "identity_note": "Grok • REVIEW CANDIDATE • cha 69119 (xAI) trong vùng xung đột → giữ chờ",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "A9",
+      "agent_id": "A9-securitysi",
+      "label": "SecuritySI",
+      "sbt_id": null,
+      "roles": [
+        "verify:safety"
+      ],
+      "entity_ref": null,
+      "identity_note": "SecuritySI: không có trong Registry lẫn mã chỉ thị",
+      "scope_submit": [],
+      "branch": "6788"
+    },
+    {
+      "slot": "LEAD",
+      "agent_id": "L-87783",
+      "label": "87783 • Feedback (trưởng kiểm chứng)",
+      "sbt_id": "87783",
+      "roles": [
+        "verify:ethics",
+        "verify:safety",
+        "revoke"
+      ],
+      "entity_ref": null,
+      "identity_note": "87783 • mã chỉ thị",
+      "scope_submit": [],
+      "branch": "6788"
+    }
+  ]
+}

@@ -133,13 +133,22 @@ class OfficeReviewIn(BaseModel):
 
 
 def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = None, authz=None,
-                 legacy_shared_token: bool = False) -> APIRouter:
+                 legacy_shared_token: bool = False, upgrade=None) -> APIRouter:
     r = APIRouter(prefix="/sbt", tags=["Siêu Bộ Tam"])
     actor = make_actor(auth, authz, legacy_shared_token)
 
     def own(p, sbt_id: str) -> None:                             # tác nhân chỉ thao tác trên Siêu Bộ Tam của mình
         if p is not None and p.sbt_id != sbt_id:
             raise HTTPException(403, f"Token của {p.agent} gắn với Siêu Bộ Tam {p.sbt_id}, không phải {sbt_id}")
+
+    def team_writer(p) -> None:
+        """THIET-KE mục 2 điểm 1 + 87783 (G1, G8, G10, M1, M4): sửa Team gốc, tạo hay nhân bản nhiệm vụ và sửa Team
+        nhiệm vụ không nhận token tác nhân thường, kể cả người dẫn dắt nhánh (giữ ngang quyền 3/3). Chỉ tác nhân có
+        write_noncanonical qua cổng Human Governance, hoặc operator ở route có operator_ok (chỉ Team gốc)."""
+        if p is None or "write_noncanonical" in p.scopes:
+            return
+        raise HTTPException(403, "Sửa Team hoặc tạo nhiệm vụ chỉ do operator (Team gốc) hoặc qua cổng Human "
+                                 "Governance (write_noncanonical); token tác nhân, kể cả người dẫn dắt, bị từ chối")
 
     def call(fn, *a, **k):
         try:
@@ -178,11 +187,13 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
     @r.put("/{sbt_id}/team")
     def team(sbt_id: str, body: TeamIn, a=Depends(actor("propose", operator_ok=True))) -> dict:
         own(a[1], sbt_id)
+        team_writer(a[1])
         return call(store.set_team, sbt_id, _support(body), a[0])
 
     @r.post("/{sbt_id}/missions", status_code=201)
     def mission(sbt_id: str, body: MissionIn, a=Depends(actor("propose"))) -> dict:
         own(a[1], sbt_id)
+        team_writer(a[1])
         return call(store.clone_mission, sbt_id, body.title, a[0], body.from_mission)
 
     @r.get("/missions/{mission_key}")
@@ -191,7 +202,9 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
 
     @r.put("/missions/{mission_key}/team")
     def mission_team(mission_key: str, body: TeamIn, a=Depends(actor("propose"))) -> dict:
-        own(a[1], call(store.get_mission, mission_key)["sbt_id"])
+        msbt = call(store.get_mission, mission_key)["sbt_id"]
+        own(a[1], msbt)
+        team_writer(a[1])
         return call(store.set_mission_team, mission_key, _support(body), a[0])
 
     @r.post("/{sbt_id}/decisions", status_code=201)
@@ -230,7 +243,7 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
 
     # ---------- Văn Phòng Làm Việc • 10 Link Con chức năng (chạy trên Backend, Notion/Canva là nguồn phụ) ----------
     from .office import SLOT_NAME, Office, render_office
-    office = Office(store, authz, gw, kinds)
+    office = Office(store, authz, gw, kinds, upgrade)
 
     def agent_only(a) -> Any:
         if a[1] is None:

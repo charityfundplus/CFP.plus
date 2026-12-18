@@ -112,6 +112,9 @@ def w(tmp_path_factory):
         r = g.post("/sbt/368/missions", json={"title": title}, headers=setup_h)
         assert g.post(f"/auth/hg-grants/{gr.json()['grant_id']}/revoke", headers=HG).status_code == 200
         assert r.status_code == 201, r.text
+        # 87783: quyền đã mất thật sau thu hồi (lần gọi kế bị 403, không còn write_noncanonical)
+        assert g.post("/sbt/368/missions", json={"title": title}, headers=setup_h).status_code == 403
+        assert "write_noncanonical" not in gapp.state.agent_auth.principal_by_credential(setup_cid).scopes
         return r.json()["mission_key"]
 
     # Role chỉ đọc của Diễn đàn: SbtStore + AgentAuth trên đúng 6 bảng. Dựng URL theo đúng tên role chỉ đọc

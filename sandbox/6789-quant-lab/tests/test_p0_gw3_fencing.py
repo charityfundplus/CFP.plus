@@ -165,11 +165,11 @@ def test_old_store_without_fence_column_is_migrated_additively(tmp_path):
 
 
 def test_http_result_requires_current_fence(tmp_path):
-    from tests.test_p3_agent_auth import bearer, mk, tok
+    from tests.test_p3_agent_auth import bearer, hg_mission, mk, tok
     _, c = mk(tmp_path)
     HG = {"X-HG-Token": "hg-s3cret"}
     sub = bearer(tok(c, "Lead SLT", "368", "6789").json())
-    mk368 = c.post("/sbt/368/missions", json={"title": "Thử fencing"}, headers=sub).json()["mission_key"]
+    mk368 = hg_mission(c, sub, "368", "Thử fencing").json()["mission_key"]
     w = tok(c, "6789-SBT-0", "368", "6789").json()
     g = {"credential_id": w["credential_id"], "scope": "execute_approved", "hg_ref": "HG-505-20261217",
          "role": "executor", "mission_key": mk368}

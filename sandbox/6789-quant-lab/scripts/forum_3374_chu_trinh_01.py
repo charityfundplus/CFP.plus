@@ -160,10 +160,20 @@ def run(op_tok: str, hg_tok: str) -> None:
     RV = "Kiểm chứng 87783 STT"
     C = issue(RV, "6788", V)                      # bên kiểm chứng (Siêu Bộ Tam khác)
 
-    _, m = call("2 A tạo nhiệm vụ", "Lead SLT", "POST", f"/sbt-api/sbt/{S}/missions",
-                {"title": "Diễn đàn 3374 • Chu trình 01 • giao nhận thử"}, A, expect=201)
+    # Tạo nhiệm vụ chỉ qua cổng HG (THIET-KE điểm 1, cách A của 87783): token người dẫn dắt bị 403.
+    title = {"title": "Diễn đàn 3374 • Chu trình 01 • giao nhận thử"}
+    call("2 A tự tạo nhiệm vụ bằng token tác nhân (bị từ chối)", "Lead SLT", "POST", f"/sbt-api/sbt/{S}/missions",
+         title, A, expect=403)
+    _, gw = call("2a Cổng HG cấp write_noncanonical tạm cho A", "Human Governance (cổng thử)", "POST",
+                 "/sbt-api/auth/hg-grants", {"credential_id": creds["Lead SLT"]["credential_id"],
+                                             "scope": "write_noncanonical", "hg_ref": HG_REF}, HG, expect=200)
+    _, m = call("2b A tạo nhiệm vụ qua cổng HG", "Lead SLT", "POST", f"/sbt-api/sbt/{S}/missions", title, A,
+                expect=201)
+    call("2c Thu hồi ngay write_noncanonical của A", "Human Governance (cổng thử)", "POST",
+         f"/sbt-api/auth/hg-grants/{gw['grant_id']}/revoke", None, HG, expect=200)
+    call("2d A không còn tạo được nhiệm vụ", "Lead SLT", "POST", f"/sbt-api/sbt/{S}/missions", title, A, expect=403)
     mk = m["mission_key"]
-    call("2b Chưa có quyền HG thì không nhận được việc", "6789-SBT-0", "POST", "/sbt-api/gw3/workers",
+    call("2e Chưa có quyền HG thì không nhận được việc", "6789-SBT-0", "POST", "/sbt-api/gw3/workers",
          {"worker_id": "6789-SBT-0", "sbt_id": S, "branch": "6789", "capabilities": ["selftest"]}, B, expect=403)
     grants = {}
     for name, role in (("6789-SBT-0", "executor"), ("6789-SBT-1", "executor"), (RV, "reviewer")):

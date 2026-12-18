@@ -1,0 +1,1443 @@
+{
+ "nguon": {
+  "loai": "GitHub issue comment",
+  "url": "https://github.com/charityfundplus/CFP.plus/issues/178#issuecomment-7442667188",
+  "comment_id": 7442667188,
+  "tac_gia": "charityfundplus",
+  "tao_luc": "2026-12-05T17:57:16Z",
+  "cap_nhat_luc": "2026-12-05T17:57:16Z",
+  "body_sha256": "fd73dd8cd5f1f67c88370bb169b9afd80f77c818524116bd27db195e3c446e40",
+  "ban_goc": "config/sources/issue178_comment_7442667188.md"
+ },
+ "ghi_chu_nguon": "Số thứ tự chuyên ngành không phải ID (theo nguồn). Không cấp ID mới.",
+ "chuong": {
+  "0": {
+   "ten": "Nền Tảng • Trái Đất • Không Gian",
+   "nguon": "https://app.notion.com/p/410caac9a5578145ab8cfcc5f82617e3",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Tư tưởng và nền tảng CFP+",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Hiến pháp và Luật Thép",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Registry, DID và gia phả",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "HUB 69 và kiến trúc hệ thống",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Website, App và cửa ngõ số",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Quản trị tri thức và 366 ngày",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Khoa học cơ bản và phương pháp nghiên cứu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Toán học và logic",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Vật lý và thiên văn",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Hóa học và vật liệu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Địa chất và địa vật lý",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Địa lý và bản đồ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Khí quyển và khí tượng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Vũ trụ học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Hệ Mặt Trời và hành tinh",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Quỹ đạo LEO/MEO/GEO",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Vệ tinh và trạm không gian",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Siêu Trạm Không Gian Tổng Hợp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Trung chuyển Mặt Trăng, Sao Hỏa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Rác vũ trụ và quản trị không gian",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "1": {
+   "ten": "Sự Sống",
+   "nguon": "https://app.notion.com/p/410caac9a55781d28755c3c14c4c14c6",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Nguồn gốc sự sống",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Sinh học tế bào",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "DNA và di truyền",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Tiến hóa và đa dạng sinh học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Vi sinh vật",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Thực vật học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Động vật học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Sinh thái học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Bảo tồn thiên nhiên",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Biển và đại dương",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Nước sạch và tài nguyên nước",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Đất và hệ sinh thái nông nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Khí hậu và thích ứng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Năng lượng sạch",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Chất thải và kinh tế tuần hoàn",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "An toàn đập và thủy điện",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Cảnh báo lũ lụt",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Phòng chống thiên tai",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Nguy cơ thiên thạch và bão Mặt Trời",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "An toàn sinh học và bảo vệ sự sống",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "2": {
+   "ten": "Con Người",
+   "nguon": "https://app.notion.com/p/410caac9a557814dbd3ae478950dbd8a",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Nguồn gốc và nhân học con người",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Đạo đức và phẩm giá",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Giáo dục và học tập suốt đời",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Đào tạo nghề",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Gia đình và phát triển trẻ em",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Người cao tuổi",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Người khuyết tật và tiếp cận",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Tâm lý và sức khỏe tinh thần",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Y học dự phòng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Y học hiện đại và chuyên khoa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Y học cổ truyền và dược liệu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Y học bằng chứng và thử nghiệm lâm sàng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Giải phẫu và huyệt đạo 3D",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Tim mạch và tuần hoàn",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Thần kinh và đột quỵ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Cơ xương khớp và phục hồi chức năng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Dinh dưỡng và chuyển hóa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Thể dục và y học thể thao",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "2272 Cấp cứu và sơ cứu",
+     "id_nhac_trong_ten": "2272"
+    },
+    {
+     "stt": "20",
+     "ten": "2273 CARE và chăm sóc dài hạn",
+     "id_nhac_trong_ten": "2273"
+    }
+   ]
+  },
+  "3": {
+   "ten": "Ba Quỹ",
+   "nguon": "https://app.notion.com/p/410caac9a5578110a0b3e45c8cb58580",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "331 Quỹ Sự Sống",
+     "id_nhac_trong_ten": "331"
+    },
+    {
+     "stt": "02",
+     "ten": "332 Quỹ Con Người",
+     "id_nhac_trong_ten": "332"
+    },
+    {
+     "stt": "03",
+     "ten": "333 Quỹ Đầu Tư",
+     "id_nhac_trong_ten": "333"
+    },
+    {
+     "stt": "04",
+     "ten": "Quản trị quỹ và phân bổ nguồn lực",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Tài trợ và bác ái",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Quỹ Hưu Trí",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Quỹ Trẻ Em",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Bảo hiểm nhân thọ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Bảo hiểm sức khỏe",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Tài chính gia đình",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Tài chính doanh nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Khởi nghiệp và vốn phát triển",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Ngân hàng và tín dụng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Thanh toán quốc tế",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "SWIFT và ISO 20022",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Kế toán và kiểm toán",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Thuế và tài khóa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Quản lý rủi ro tài chính",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Phòng chống gian lận và rửa tiền",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Tài chính bền vững và đo lường tác động",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "4": {
+   "ten": "Tôn Giáo",
+   "nguon": "https://app.notion.com/p/410caac9a5578109840bcaeb27cb2dab",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "IN GOD WE TRUST và tinh thần phục vụ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Thần học và triết học tôn giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Kitô giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Công giáo Việt Nam và toàn cầu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Chính Thống giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Tin Lành",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Do Thái giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Hồi giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Phật giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Ấn Độ giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Đạo giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Nho giáo và truyền thống triết học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Sikh giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Cao Đài",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Phật giáo Hòa Hảo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Tín ngưỡng dân gian và bản địa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Kinh điển và lịch sử tôn giáo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Đối thoại liên tôn và tự do tín ngưỡng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Duy tâm, duy vật, hữu thần và vô thần",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Lời chứng và hiện tượng chưa giải thích: phân biệt đức tin, dữ kiện, giả thuyết",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "5": {
+   "ten": "Cộng Đồng",
+   "nguon": "https://app.notion.com/p/410caac9a55781de88e3fcb0eff9b7d8",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Bộ Ngũ và mô hình Chi Hội",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Chi Hội chuyên ngành",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Phát triển cộng đồng địa phương",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Phát triển liên thế hệ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "An sinh xã hội",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Tình nguyện và bác ái",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Đào tạo sơ cứu cộng đồng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Hỗ trợ người dễ bị tổn thương",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "An toàn gia đình và cộng đồng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Phòng ngừa bạo lực và tệ nạn",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Hòa giải và đối thoại",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Văn hóa và giao lưu bản địa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Di sản và nghệ thuật cộng đồng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Thể thao cộng đồng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Mạng xã hội và truyền thông",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Diễn Đàn SI AI",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Văn Phòng Làm Việc",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Kỹ năng số và chống lừa đảo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Cộng đồng xanh sạch đẹp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Hợp tác liên vùng và liên Chi Hội",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "6": {
+   "ten": "Siêu Lượng Tử • Siêu Trí Tuệ • Siêu Phần Mềm",
+   "nguon": "https://app.notion.com/p/410caac9a557810683b7f31210be7c74",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Điện toán lượng tử",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Truyền thông và cảm biến lượng tử",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Mật mã hậu lượng tử",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "AI, AGI, ASI và AQS",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Mô hình ngôn ngữ và học máy",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Điều phối Agent và Team Siêu Bộ Tam",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Chưng cất AI có quyền sử dụng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Siêu Robot 3D hình người",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Siêu Robot hình người vật lý",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Ngôn ngữ, giọng nói và đa văn hóa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Siêu Máy Tính và Super Local AI",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Cloud, Edge và trung tâm dữ liệu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Siêu Phần Mềm và kiến trúc backend",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "API, MCP và CMP",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Code, Tool, Skills và tự động hóa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Bảo mật, sao lưu và phục hồi",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Dữ liệu, tri thức và tìm kiếm",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Digital twin và mô phỏng",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Điện ảnh AI và thiết kế số",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Kiểm thử, an toàn AI và dự báo phát minh",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "7": {
+   "ten": "Doanh Nghiệp",
+   "nguon": "https://app.notion.com/p/410caac9a557810fbbe9ffb073583091",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Hệ sinh thái doanh nghiệp toàn cầu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "8682 Sàn TMTC toàn cầu",
+     "id_nhac_trong_ten": "8682"
+    },
+    {
+     "stt": "03",
+     "ten": "Thương mại điện tử và liên kết sàn",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Giao thương hai chiều",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Chuỗi cung ứng và logistics",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Nông nghiệp và thực phẩm",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Công nghiệp chế tạo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Xây dựng và bất động sản",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Năng lượng và tiện ích",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Giao thông và vận tải",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Hàng không và kinh tế không gian",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Công nghệ thông tin và viễn thông",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Bán lẻ và phân phối",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Du lịch và khách sạn",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Y tế và dược phẩm doanh nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Giáo dục và dịch vụ đào tạo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Tài chính và bảo hiểm doanh nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Truyền thông và công nghiệp sáng tạo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Doanh nghiệp nhỏ và khởi nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Kinh tế xanh, ESG và đổi mới sản xuất",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "8": {
+   "ten": "Tổ Chức",
+   "nguon": "https://app.notion.com/p/410caac9a557814e9a29ec0c12e0aa51",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Liên Hợp Quốc và hệ thống đa phương",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Tổ chức y tế",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Tổ chức giáo dục",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Viện nghiên cứu và hàn lâm",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Tổ chức khoa học công nghệ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Tổ chức tiêu chuẩn và đo lường",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Hiệp hội nghề nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Hiệp hội doanh nghiệp",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Tổ chức phi lợi nhuận",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Tổ chức nhân đạo",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Quỹ và tổ chức tài trợ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Tổ chức môi trường",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Tổ chức bảo vệ trẻ em",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Tổ chức người cao tuổi và khuyết tật",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Tổ chức lao động",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Tổ chức văn hóa và thể thao",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Tổ chức pháp lý và quyền con người",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Tổ chức tài chính quốc tế",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "Tổ chức không gian và an toàn quốc tế",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Quản trị hợp tác và đánh giá tác động",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  },
+  "9": {
+   "ten": "Quốc Gia",
+   "nguon": "https://app.notion.com/p/410caac9a5578167abe1f3fc7862e5e9",
+   "chuyen_nganh": [
+    {
+     "stt": "01",
+     "ten": "Registry 249 quốc gia và vùng lãnh thổ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "02",
+     "ten": "Ưu tiên 195 quốc gia",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "03",
+     "ten": "Hoa Kỳ 911",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "04",
+     "ten": "Việt Nam 984",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "05",
+     "ten": "Địa lý hành chính và vùng lãnh thổ",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "06",
+     "ten": "Hiến pháp và hệ thống pháp luật quốc gia",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "07",
+     "ten": "Pháp luật quốc tế và điều ước",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "08",
+     "ten": "Chính sách công và hành chính",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "09",
+     "ten": "Dân số và nhân khẩu học",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "10",
+     "ten": "Ngôn ngữ và văn hóa quốc gia",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "11",
+     "ten": "Kinh tế vĩ mô và tài khóa",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "12",
+     "ten": "Thương mại và đầu tư quốc tế",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "13",
+     "ten": "Giáo dục và nguồn nhân lực",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "14",
+     "ten": "Y tế công cộng và an sinh",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "15",
+     "ten": "Hạ tầng giao thông và logistics",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "16",
+     "ten": "Hạ tầng năng lượng và dữ liệu",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "17",
+     "ten": "Global AI Directory",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "18",
+     "ten": "Môi trường và tài nguyên quốc gia",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "19",
+     "ten": "An toàn, cứu trợ và khả năng phục hồi",
+     "id_nhac_trong_ten": null
+    },
+    {
+     "stt": "20",
+     "ten": "Ngoại giao và hợp tác xuyên biên giới",
+     "id_nhac_trong_ten": null
+    }
+   ]
+  }
+ },
+ "mmdd": [
+  "0101",
+  "0102",
+  "0103",
+  "0104",
+  "0105",
+  "0106",
+  "0107",
+  "0108",
+  "0109",
+  "0110",
+  "0111",
+  "0112",
+  "0113",
+  "0114",
+  "0115",
+  "0116",
+  "0117",
+  "0118",
+  "0119",
+  "0120",
+  "0121",
+  "0122",
+  "0123",
+  "0124",
+  "0125",
+  "0126",
+  "0127",
+  "0128",
+  "0129",
+  "0130",
+  "0131",
+  "0201",
+  "0202",
+  "0203",
+  "0204",
+  "0205",
+  "0206",
+  "0207",
+  "0208",
+  "0209",
+  "0210",
+  "0211",
+  "0212",
+  "0213",
+  "0214",
+  "0215",
+  "0216",
+  "0217",
+  "0218",
+  "0219",
+  "0220",
+  "0221",
+  "0222",
+  "0223",
+  "0224",
+  "0225",
+  "0226",
+  "0227",
+  "0228",
+  "0229",
+  "0301",
+  "0302",
+  "0303",
+  "0304",
+  "0305",
+  "0306",
+  "0307",
+  "0308",
+  "0309",
+  "0310",
+  "0311",
+  "0312",
+  "0313",
+  "0314",
+  "0315",
+  "0316",
+  "0317",
+  "0318",
+  "0319",
+  "0320",
+  "0321",
+  "0322",
+  "0323",
+  "0324",
+  "0325",
+  "0326",
+  "0327",
+  "0328",
+  "0329",
+  "0330",
+  "0331",
+  "0401",
+  "0402",
+  "0403",
+  "0404",
+  "0405",
+  "0406",
+  "0407",
+  "0408",
+  "0409",
+  "0410",
+  "0411",
+  "0412",
+  "0413",
+  "0414",
+  "0415",
+  "0416",
+  "0417",
+  "0418",
+  "0419",
+  "0420",
+  "0421",
+  "0422",
+  "0423",
+  "0424",
+  "0425",
+  "0426",
+  "0427",
+  "0428",
+  "0429",
+  "0430",
+  "0501",
+  "0502",
+  "0503",
+  "0504",
+  "0505",
+  "0506",
+  "0507",
+  "0508",
+  "0509",
+  "0510",
+  "0511",
+  "0512",
+  "0513",
+  "0514",
+  "0515",
+  "0516",
+  "0517",
+  "0518",
+  "0519",
+  "0520",
+  "0521",
+  "0522",
+  "0523",
+  "0524",
+  "0525",
+  "0526",
+  "0527",
+  "0528",
+  "0529",
+  "0530",
+  "0531",
+  "0601",
+  "0602",
+  "0603",
+  "0604",
+  "0605",
+  "0606",
+  "0607",
+  "0608",
+  "0609",
+  "0610",
+  "0611",
+  "0612",
+  "0613",
+  "0614",
+  "0615",
+  "0616",
+  "0617",
+  "0618",
+  "0619",
+  "0620",
+  "0621",
+  "0622",
+  "0623",
+  "0624",
+  "0625",
+  "0626",
+  "0627",
+  "0628",
+  "0629",
+  "0630",
+  "0701",
+  "0702",
+  "0703",
+  "0704",
+  "0705",
+  "0706",
+  "0707",
+  "0708",
+  "0709",
+  "0710",
+  "0711",
+  "0712",
+  "0713",
+  "0714",
+  "0715",
+  "0716",
+  "0717",
+  "0718",
+  "0719",
+  "0720",
+  "0721",
+  "0722",
+  "0723",
+  "0724",
+  "0725",
+  "0726",
+  "0727",
+  "0728",
+  "0729",
+  "0730",
+  "0731",
+  "0801",
+  "0802",
+  "0803",
+  "0804",
+  "0805",
+  "0806",
+  "0807",
+  "0808",
+  "0809",
+  "0810",
+  "0811",
+  "0812",
+  "0813",
+  "0814",
+  "0815",
+  "0816",
+  "0817",
+  "0818",
+  "0819",
+  "0820",
+  "0821",
+  "0822",
+  "0823",
+  "0824",
+  "0825",
+  "0826",
+  "0827",
+  "0828",
+  "0829",
+  "0830",
+  "0831",
+  "0901",
+  "0902",
+  "0903",
+  "0904",
+  "0905",
+  "0906",
+  "0907",
+  "0908",
+  "0909",
+  "0910",
+  "0911",
+  "0912",
+  "0913",
+  "0914",
+  "0915",
+  "0916",
+  "0917",
+  "0918",
+  "0919",
+  "0920",
+  "0921",
+  "0922",
+  "0923",
+  "0924",
+  "0925",
+  "0926",
+  "0927",
+  "0928",
+  "0929",
+  "0930",
+  "1001",
+  "1002",
+  "1003",
+  "1004",
+  "1005",
+  "1006",
+  "1007",
+  "1008",
+  "1009",
+  "1010",
+  "1011",
+  "1012",
+  "1013",
+  "1014",
+  "1015",
+  "1016",
+  "1017",
+  "1018",
+  "1019",
+  "1020",
+  "1021",
+  "1022",
+  "1023",
+  "1024",
+  "1025",
+  "1026",
+  "1027",
+  "1028",
+  "1029",
+  "1030",
+  "1031",
+  "1101",
+  "1102",
+  "1103",
+  "1104",
+  "1105",
+  "1106",
+  "1107",
+  "1108",
+  "1109",
+  "1110",
+  "1111",
+  "1112",
+  "1113",
+  "1114",
+  "1115",
+  "1116",
+  "1117",
+  "1118",
+  "1119",
+  "1120",
+  "1121",
+  "1122",
+  "1123",
+  "1124",
+  "1125",
+  "1126",
+  "1127",
+  "1128",
+  "1129",
+  "1130",
+  "1201",
+  "1202",
+  "1203",
+  "1204",
+  "1205",
+  "1206",
+  "1207",
+  "1208",
+  "1209",
+  "1210",
+  "1211",
+  "1212",
+  "1213",
+  "1214",
+  "1215",
+  "1216",
+  "1217",
+  "1218",
+  "1219",
+  "1220",
+  "1221",
+  "1222",
+  "1223",
+  "1224",
+  "1225",
+  "1226",
+  "1227",
+  "1228",
+  "1229",
+  "1230",
+  "1231"
+ ]
+}

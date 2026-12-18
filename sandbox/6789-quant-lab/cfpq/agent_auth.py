@@ -10,7 +10,12 @@ Cách làm trong mã:
     Xin `execute_approved` / `write_noncanonical` ở đây bị từ chối.
   • `execute_approved` / `write_noncanonical` chỉ thêm được qua cổng Human Governance riêng: header `X-HG-Token`
     so với CFPQ_HG_TOKEN (khác CFPQ_API_TOKEN) + mã tham chiếu phê duyệt `hg_ref`. Thiếu CFPQ_HG_TOKEN → cổng đóng (503).
-  • Token thường sống 1 giờ; có `offline_access` sống tối đa 30 ngày. Thu hồi = đánh dấu `revoked`, không xoá.
+  • Token thường sống 1 giờ; có `offline_access` sống tối đa 7 ngày (ADDENDUM-12 điểm 3, giới hạn trong mã).
+    Thu hồi = đánh dấu `revoked`, không xoá.
+  • Mỗi tác nhân chỉ một token còn hiệu lực cho mỗi Siêu Bộ Tam: cấp mới thì thu hồi token cũ (và quyền HG gắn
+    với nó); tối đa TOKEN_ISSUE_MAX lần cấp trong TOKEN_ISSUE_WINDOW_S cho mỗi (tác nhân, Siêu Bộ Tam).
+  • Rời Team = mất quyền: đổi Team mà bỏ ai ra thì thu hồi token và quyền nhiệm vụ của người đó trong cùng giao
+    dịch; mỗi lần gọi đều kiểm tác nhân còn thuộc nhánh (người dẫn dắt hoặc thành viên Team gốc).
   • Mọi cấp, nâng quyền, thu hồi ghi vào chuỗi kiểm toán của Backend SBT.
 """
 
@@ -23,20 +28,25 @@ import secrets
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import Boolean, Float, ForeignKey, String, Text, select
+from sqlalchemy import Boolean, Float, ForeignKey, String, Text, func, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .core import ModelError
 from .sbt.store import Base, SbtStore, StoreError
 
-SCOPES = ("read", "propose", "offline_access", "execute_approved", "write_noncanonical")
+SCOPES = ("read", "propose", "offline_access", "execute_approved", "write_noncanonical",
+          "verify_evidence", "revoke_evidence")
 DEFAULT_SCOPES = ("read", "propose")
-HG_SCOPES = ("execute_approved", "write_noncanonical")
+# Hợp nhất 18/12/2026 (phương án A): quyền kiểm chứng/thu hồi bằng chứng của Công thức 87788 cũng chỉ cấp qua cổng HG.
+HG_SCOPES = ("execute_approved", "write_noncanonical", "verify_evidence", "revoke_evidence")
+EVIDENCE_LAYERS = ("code", "test", "data", "domain", "safety", "ethics")   # = cfpq.upgrade.ledger.LAYERS
 TTL_DEFAULT_S = 3600.0
-TTL_OFFLINE_MAX_S = 30 * 86400.0
+TTL_OFFLINE_MAX_S = 7 * 86400.0             # ADDENDUM-12 điểm 3: tối đa 7 ngày
 EXEC_ROLES = ("executor", "reviewer")          # tách người thực hiện và người kiểm chứng (HG 17/12/2026 22:30Z)
 TTL_EXEC_DEFAULT_S = 86400.0                   # quyền execute_approved mặc định 24 giờ
 TTL_EXEC_MAX_S = 7 * 86400.0                   # tối đa 7 ngày, cấp lại khi cần
+TOKEN_ISSUE_WINDOW_S = 86400.0                 # ADDENDUM-12 điểm 4: cửa sổ đếm số lần cấp token
+TOKEN_ISSUE_MAX = 5                            # số lần cấp tối đa cho một (tác nhân, Siêu Bộ Tam) trong cửa sổ trên
 
 
 class AuthError(ModelError):
@@ -83,6 +93,10 @@ class Principal:
         """Nhiệm vụ mà tác nhân được execute_approved với vai trò `role` (executor | reviewer)."""
         return frozenset(m for sc, r, m, _ in self.grants if sc == "execute_approved" and r == role)
 
+    def evidence_layers(self) -> frozenset[str]:
+        """Các lớp bằng chứng mà tác nhân được Human Governance cho kiểm chứng (còn hiệu lực)."""
+        return frozenset(r for sc, r, _, _ in self.grants if sc == "verify_evidence")
+
 
 def _h(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
@@ -93,6 +107,37 @@ class AgentAuth:
         self.store = store
         self.hg_token = hg_token
         Base.metadata.create_all(store.engine)
+        store.team_hooks.append(self._on_team_removed)
+
+    # ---------- thu hồi trong cùng giao dịch ----------
+    def _revoke_cred(self, s, c: AgentCredential, reason: str) -> None:
+        c.revoked = True
+        grants = [g.grant_id for g in s.scalars(select(HgGrant).where(
+            HgGrant.credential_id == c.credential_id, HgGrant.revoked.is_(False)))]
+        for g in s.scalars(select(HgGrant).where(HgGrant.grant_id.in_(grants))):
+            g.revoked = True
+        self.store._audit(s, "AGENT_TOKEN_REVOKED", c.sbt_id, c.branch,
+                          {"credential_id": c.credential_id, "reason": reason, "grants_revoked": sorted(grants)})
+
+    def _on_team_removed(self, s, sbt_id: str, scope: str, removed: set) -> None:
+        """ADDENDUM-12 điểm 2. Rời Team gốc: thu hồi mọi token còn hiệu lực của người đó ở nhánh đó (kèm quyền HG).
+        Rời Team nhiệm vụ: thu hồi quyền execute_approved gắn với nhiệm vụ đó của người đó."""
+        from .sbt.store import BASE_SCOPE
+        for branch, agent in sorted(removed):
+            creds = list(s.scalars(select(AgentCredential).where(
+                AgentCredential.agent == agent, AgentCredential.sbt_id == sbt_id,
+                AgentCredential.branch == branch, AgentCredential.revoked.is_(False))))
+            if scope == BASE_SCOPE:
+                for c in creds:
+                    self._revoke_cred(s, c, "roi_team")
+                continue
+            for c in creds:
+                for g in s.scalars(select(HgGrant).where(
+                        HgGrant.credential_id == c.credential_id, HgGrant.mission_key == scope,
+                        HgGrant.revoked.is_(False))):
+                    g.revoked = True
+                    self.store._audit(s, "HG_GRANT_REVOKED", sbt_id, branch,
+                                      {"grant_id": g.grant_id, "reason": "roi_team_nhiem_vu", "mission_key": scope})
 
     def issue(self, agent: str, sbt_id: str, branch: str, scopes: list[str] | None = None,
               offline_reason: str = "", ttl_s: float | None = None) -> dict:
@@ -111,7 +156,19 @@ class AgentAuth:
         token = "cfpa_" + secrets.token_urlsafe(32)
         cid = str(uuid.uuid4())
         now = self.store.clock()
+        # CHƯA KIỂM TRONG MÃ: việc Human Governance duyệt từng token cho SI AI bên ngoài (ChatGPT, Gemini…).
+        # Mã không phân biệt tác nhân nội bộ hay bên ngoài; điều kiện này nằm ở thủ tục của người giữ CFPQ_API_TOKEN.
         with self.store._tx() as s:
+            recent = s.scalar(select(func.count()).select_from(AgentCredential).where(
+                AgentCredential.agent == agent, AgentCredential.sbt_id == sbt_id,
+                AgentCredential.created > now - TOKEN_ISSUE_WINDOW_S)) or 0
+            if recent >= TOKEN_ISSUE_MAX:
+                raise AuthError(f"{agent} đã được cấp {recent} token cho {sbt_id} trong 24 giờ "
+                                f"(tối đa {TOKEN_ISSUE_MAX}) — cấp thêm cần Human Governance xem xét")
+            for old in s.scalars(select(AgentCredential).where(
+                    AgentCredential.agent == agent, AgentCredential.sbt_id == sbt_id,
+                    AgentCredential.revoked.is_(False))):
+                self._revoke_cred(s, old, "cap_moi_thay_the")      # một token còn hiệu lực / tác nhân / SBT
             s.add(AgentCredential(credential_id=cid, token_sha256=_h(token), agent=agent, sbt_id=sbt_id,
                                   branch=branch, scopes=json.dumps(sorted(scopes)), offline_reason=offline_reason,
                                   expires=now + ttl, created=now))
@@ -147,15 +204,35 @@ class AgentAuth:
             ttl = TTL_EXEC_DEFAULT_S if ttl_s is None else float(ttl_s)
             if not 0 < ttl <= TTL_EXEC_MAX_S:
                 raise AuthError("Thời hạn execute_approved phải trong (0, 7 ngày]")
+        elif scope == "verify_evidence":
+            # role = lớp kiểm chứng được phép; mỗi lớp một lần cấp; có thời hạn như execute_approved
+            if role not in EVIDENCE_LAYERS:
+                raise AuthError(f"verify_evidence phải ghi lớp kiểm chứng {EVIDENCE_LAYERS}")
+            if mission_key:
+                raise AuthError("verify_evidence không gắn nhiệm vụ")
+            ttl = TTL_EXEC_DEFAULT_S if ttl_s is None else float(ttl_s)
+            if not 0 < ttl <= TTL_EXEC_MAX_S:
+                raise AuthError("Thời hạn verify_evidence phải trong (0, 7 ngày]")
+        elif scope == "revoke_evidence":
+            if role or mission_key:
+                raise AuthError("revoke_evidence không có vai trò hay nhiệm vụ")
+            ttl = TTL_EXEC_DEFAULT_S if ttl_s is None else float(ttl_s)
+            if not 0 < ttl <= TTL_EXEC_MAX_S:
+                raise AuthError("Thời hạn revoke_evidence phải trong (0, 7 ngày]")
         elif role or mission_key:
-            raise AuthError("Vai trò và nhiệm vụ chỉ dùng cho execute_approved")
+            raise AuthError("Vai trò và nhiệm vụ chỉ dùng cho execute_approved / verify_evidence")
         else:
             ttl = None
         with self.store._tx() as s:
             c = s.get(AgentCredential, credential_id)
             if c is None or c.revoked or c.expires <= now:
                 raise AuthError("Không có credential này, đã hết hạn hoặc đã thu hồi")
+            if not self.store._in_branch(s, c.sbt_id, c.branch, c.agent):
+                raise AuthError(f"{c.agent} không còn thuộc nhánh {c.branch} của {c.sbt_id}")
             expires = c.expires if ttl is None else min(now + ttl, c.expires)
+            if scope == "execute_approved" and role == "executor" and c.sbt_id == mission_sbt \
+                    and not self.store._in_branch(s, c.sbt_id, c.branch, c.agent, mission_key):
+                raise AuthError(f"{c.agent} không thuộc Team của nhiệm vụ {mission_key} (nhánh {c.branch})")
             if scope == "execute_approved":
                 if role == "executor" and c.sbt_id != mission_sbt:
                     raise AuthError("Người thực hiện phải thuộc Siêu Bộ Tam sở hữu nhiệm vụ")
@@ -204,6 +281,8 @@ class AgentAuth:
             c = s.scalar(select(AgentCredential).where(AgentCredential.token_sha256 == _h(token)))
             if c is None or c.revoked or c.expires <= self.store.clock():
                 raise AuthError("Token tác nhân không hợp lệ, đã hết hạn hoặc đã thu hồi")
+            if not self.store._in_branch(s, c.sbt_id, c.branch, c.agent):        # ADDENDUM-12 điểm 2
+                raise AuthError("Token tác nhân không hợp lệ: tác nhân không còn thuộc nhánh này")
             return self._principal(s, c)
 
     def principal_by_credential(self, credential_id: str) -> Principal:
@@ -216,7 +295,9 @@ class AgentAuth:
         base = set(json.loads(c.scopes)) - set(HG_SCOPES)
         grants = tuple((g.scope, g.role, g.mission_key, g.expires) for g in s.scalars(
             select(HgGrant).where(HgGrant.credential_id == c.credential_id, HgGrant.revoked.is_(False)))
-            if g.expires > now)
+            if g.expires > now and not (g.scope == "execute_approved" and g.role == "executor"
+                                        and not self.store._in_branch(s, c.sbt_id, c.branch, c.agent,
+                                                                      g.mission_key)))
         return Principal(c.credential_id, c.agent, c.sbt_id, c.branch,
                          frozenset(base | {g[0] for g in grants}), grants)
 
@@ -228,4 +309,4 @@ def require(p: Principal, scope: str) -> Principal:
     return p
 
 
-__all__ = ["EXEC_ROLES", "TTL_EXEC_MAX_S", "AgentAuth", "AuthError", "DEFAULT_SCOPES", "HG_SCOPES", "Principal", "SCOPES", "StoreError", "require"]
+__all__ = ["EVIDENCE_LAYERS", "EXEC_ROLES", "TOKEN_ISSUE_MAX", "TTL_OFFLINE_MAX_S", "TTL_EXEC_MAX_S", "AgentAuth", "AuthError", "DEFAULT_SCOPES", "HG_SCOPES", "Principal", "SCOPES", "StoreError", "require"]

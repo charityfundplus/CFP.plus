@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cfpq.api import create_app
+from tests.test_p3_agent_auth import hg_mission
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 OP = {"Authorization": "Bearer op-t0k"}
@@ -46,7 +47,7 @@ def stages(c):
 def test_board_follows_assign_claim_verify_handoff_and_report(c):
     from cfpq.core import sha256_of
     lead = tok(c, "Lead SLT", "368", "6789")
-    m = c.post("/sbt/368/missions", json={"title": "Website và Link Mẫu 368 (mẫu)"}, headers=lead).json()["mission_key"]
+    m = hg_mission(c, lead, "368", "Website và Link Mẫu 368 (mẫu)").json()["mission_key"]
     ex = tok(c, "6789-SBT-0", "368", "6789", role="executor", mission=m)
     rv = tok(c, "6788-SBT-1", "3680", "6788", role="reviewer", mission=m)
     assert c.post("/gw3/workers", json={"worker_id": "6789-SBT-0", "sbt_id": "368", "branch": "6789",

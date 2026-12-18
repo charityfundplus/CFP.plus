@@ -54,3 +54,46 @@ def drain(gw: Gateway3, worker_ids: list[str], max_rounds: int = 1_000_000) -> i
         if not progressed:
             break
     return done
+
+
+def run_batch(gw: Gateway3, worker_id: str, n: int = 16, missions=None) -> list[dict]:
+    """Như run_once nhưng nhận tối đa n việc một lần và nộp kết quả theo lô. Việc lỗi đi đường fail() riêng như cũ."""
+    tasks = gw.claim_many(worker_id, n) if missions is None else gw.claim_many(worker_id, n, missions)
+    done, out = [], []
+    for t in tasks:
+        p = t["payload"]
+        fn = KINDS.get(t["kind"])
+        try:
+            if fn is None:
+                raise ModelError(f"Không có module {t['kind']!r}")
+            seed = p.get("seed")
+            if not isinstance(seed, int):
+                raise ModelError("payload.seed phải là số nguyên")
+            res = fn(p.get("params") or {}, seed)
+            done.append((t, res))
+        except ModelError as e:
+            out.append({"task_id": t["task_id"],
+                        "status": gw.fail(t["task_id"], worker_id, str(e), retryable=False, fence=t["fence"])})
+        except Exception:
+            out.append({"task_id": t["task_id"],
+                        "status": gw.fail(t["task_id"], worker_id, traceback.format_exc(limit=3), fence=t["fence"])})
+    if done:
+        sts = gw.complete_many(worker_id, [(t["task_id"], r, t["fence"]) for t, r in done])
+        out += [{"task_id": t["task_id"], "status": st, "all_checks_pass": r["all_checks_pass"]}
+                for (t, r), st in zip(done, sts)]
+    return out
+
+
+def drain_batch(gw: Gateway3, worker_ids: list[str], n: int = 16, max_rounds: int = 1_000_000) -> int:
+    """Như drain nhưng theo lô (mỗi tác nhân nhận tối đa n việc mỗi lượt, không vượt max_leases)."""
+    done = 0
+    for _ in range(max_rounds):
+        progressed = False
+        for w in worker_ids:
+            got = run_batch(gw, w, n)
+            if got:
+                done += len(got)
+                progressed = True
+        if not progressed:
+            break
+    return done

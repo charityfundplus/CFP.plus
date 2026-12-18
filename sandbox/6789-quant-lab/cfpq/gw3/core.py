@@ -1,6 +1,7 @@
 """Gateway 3.0 • lõi điều phối tự chủ (SANDBOX CANDIDATE — chưa phải đặc tả chính thức).
 
-Không phụ thuộc cfp-gateway cũ hay nền tảng riêng lẻ: chỉ dùng Python chuẩn + SQLite (một tệp, không phí).
+Không phụ thuộc cfp-gateway cũ hay nền tảng riêng lẻ: Python chuẩn + SQLite (một tệp, không phí) là mặc định;
+cùng mã chạy được trên PostgreSQL bất kỳ (đường dẫn postgresql://…) để lưu bền, trong schema riêng (mặc định cfpq_gw3).
 Chức năng: tự động giao việc theo năng lực và nhánh • chống chồng chéo (khoá idempotency + khoá nội dung đang chạy
 + giới hạn lease mỗi tác nhân) • lease có hạn và tự phục hồi khi tác nhân chết • thử lại có lùi luỹ thừa • nhật ký
 kiểm toán nối chuỗi băm • sao lưu/khôi phục có SHA256 • kiểm duyệt độc lập (người kiểm khác Siêu Bộ Tam thực thi).
@@ -17,8 +18,10 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import sqlite3
+import threading
 import time
 import uuid
 from typing import Any, Callable
@@ -53,6 +56,196 @@ CREATE INDEX IF NOT EXISTS audit_by_task_event ON audit(task_id, event, ts);
 """
 
 
+try:                                   # PostgreSQL là tuỳ chọn: chỉ cần khi CFPQ_GW3_DB là postgresql://…
+    import psycopg
+except ImportError:                    # pragma: no cover
+    psycopg = None
+
+_INTEGRITY: tuple = (sqlite3.IntegrityError,) + ((psycopg.IntegrityError,) if psycopg else ())
+_PG_PREFIXES = ("postgresql://", "postgresql+psycopg://", "postgres://")
+_SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+TABLES = ("tasks", "workers", "reviews", "audit")
+
+
+def is_pg_url(path: str) -> bool:
+    return str(path).startswith(_PG_PREFIXES)
+
+
+def _redact(url: str) -> str:
+    """Chỉ giữ máy chủ, cổng, tên CSDL; bỏ tên đăng nhập, mật khẩu và mọi tham số.
+
+    Dựng lại từ bộ phân tích của libpq (không cắt chuỗi), nên dấu @ trong tham số hay mật khẩu không lọt ra.
+    Nếu không chắc chắn đã loại hết bí mật thì trả về dạng che hoàn toàn."""
+    hidden = "postgresql://[an]"
+    try:
+        from psycopg.conninfo import conninfo_to_dict
+        d = conninfo_to_dict(url.replace("postgresql+psycopg://", "postgresql://", 1))
+    except Exception:
+        return hidden
+    host, port, db = d.get("host") or "", d.get("port") or "", d.get("dbname") or ""
+    out = f"postgresql://{host}{':' + port if port else ''}/{db}"
+    secrets = [v for k, v in d.items() if k not in ("host", "port", "dbname") and v]
+    if not host or "@" in out or any(len(v) >= 3 and v in out for v in secrets):
+        return hidden
+    return out
+
+
+def _pg_schema_sql(schema: str) -> list[str]:
+    ddl = SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+    ddl = re.sub(r"\bREAL\b", "DOUBLE PRECISION", ddl)
+    return [f"CREATE SCHEMA IF NOT EXISTS {schema}"] + [x.strip() for x in ddl.split(";") if x.strip()]
+
+
+class _Row(dict):
+    """Dòng kết quả PostgreSQL đọc được như sqlite3.Row: r["cot"] và r[0], dict(r)."""
+
+    def __init__(self, names, values):
+        super().__init__(zip(names, values))
+        self._v = tuple(values)
+
+    def __getitem__(self, k):
+        return self._v[k] if isinstance(k, int) else dict.__getitem__(self, k)
+
+
+def _pg_rows(cursor):
+    names = [c.name for c in (cursor.description or [])]
+    return lambda values: _Row(names, values)
+
+
+class _Result:
+    def __init__(self, rows):
+        self._rows = list(rows)
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class _DB:
+    """Một kết nối dùng chung, an toàn đa luồng, cho SQLite hoặc PostgreSQL.
+
+    BEGIN giữ khoá luồng tới COMMIT/ROLLBACK, nên hai yêu cầu đồng thời không lẫn giao dịch của nhau.
+    PostgreSQL: mỗi giao dịch ghi lấy pg_advisory_xact_lock theo schema, tương đương BEGIN IMMEDIATE của SQLite
+    (nhiều tiến trình/phiên bản dịch vụ vẫn tuần tự hoá phần ghi và chuỗi kiểm toán)."""
+
+    def __init__(self, path: str, pg_schema: str):
+        self.pg = is_pg_url(path)
+        self._lock = threading.RLock()
+        self._tx_thread: int | None = None
+        if self.pg:
+            if psycopg is None:
+                raise GatewayError("Cần gói psycopg để dùng PostgreSQL")
+            if not _SCHEMA_NAME.match(pg_schema):
+                raise GatewayError("Tên schema PostgreSQL không hợp lệ")
+            self.schema = pg_schema
+            self._url = path.replace("postgresql+psycopg://", "postgresql://", 1)
+            self._key = int(hashlib.sha256(f"cfpq_gw3:{pg_schema}".encode()).hexdigest()[:15], 16)
+            self._connect()
+        else:
+            self.conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+            self.conn.row_factory = sqlite3.Row
+
+    def _connect(self):
+        # prepare_threshold=None: không dùng prepared statement (chạy được qua pooler); search_path cố định theo phiên.
+        # ADDENDUM 01 (87783, 18/12): KHÔNG chạy DDL khi kết nối/kết nối lại — tài khoản vận hành quyền tối thiểu
+        # không có CREATE. Lược đồ do migration riêng (tài khoản owner) tạo: migrate_pg() / scripts/migrate_gw3_pg.py.
+        self.conn = psycopg.connect(self._url, autocommit=True, prepare_threshold=None, row_factory=_pg_rows)
+        self.conn.execute(f"SET search_path TO {self.schema}")
+
+    def pg_state(self) -> dict:
+        """Trạng thái lược đồ đọc từ pg_catalog (không phụ thuộc quyền trên bảng, khác information_schema)."""
+        r = self._run("SELECT to_regnamespace(?) IS NOT NULL", (self.schema,)).fetchone()
+        tables = {t: self._run("SELECT to_regclass(?) IS NOT NULL", (f"{self.schema}.{t}",)).fetchone()[0]
+                  for t in TABLES}
+        fence = bool(tables["tasks"]) and bool(self._run(
+            "SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass(?) AND attname = 'fence' "
+            "AND attnum > 0 AND NOT attisdropped", (f"{self.schema}.tasks",)).fetchone()[0])
+        return {"schema": bool(r[0]), "tables": {k: bool(v) for k, v in tables.items()}, "fence": fence,
+                "complete": bool(r[0]) and all(tables.values()) and fence}
+
+    def _ensure(self):
+        if self.pg and self._tx_thread is None and (self.conn.closed or self.conn.broken):
+            self._connect()           # tự nối lại khi mất kết nối, chỉ khi không có giao dịch dở
+
+    def _run(self, sql: str, params=()):
+        if self.pg:
+            cur = self.conn.execute(sql.replace("?", "%s"), tuple(params) if params else None)
+            return _Result(cur.fetchall() if cur.description else [])
+        cur = self.conn.execute(sql, params)
+        return _Result(cur.fetchall() if cur.description else [])
+
+    def execute(self, sql: str, params=()):
+        word = sql.strip().upper()
+        if word.startswith("BEGIN"):
+            self._lock.acquire()
+            try:
+                self._ensure()
+                if self.pg:
+                    # một lượt mạng cho cả hai lệnh; _key là số nguyên do mã tự tính, không lấy từ đầu vào
+                    self.conn.execute(f"BEGIN; SELECT pg_advisory_xact_lock({int(self._key)})")
+                else:
+                    self.conn.execute("BEGIN IMMEDIATE")
+            except BaseException:
+                self._lock.release()
+                raise
+            self._tx_thread = threading.get_ident()
+            return _Result([])
+        if word in ("COMMIT", "ROLLBACK"):
+            with self._lock:
+                try:
+                    return self._run(word)
+                finally:
+                    if self._tx_thread == threading.get_ident():
+                        self._tx_thread = None
+                        self._lock.release()
+        with self._lock:
+            self._ensure()
+            return self._run(sql, params)
+
+    def executemany(self, sql: str, rows: list) -> None:
+        """Ghi nhiều dòng trong giao dịch đang mở (PG: một lượt gửi theo lô)."""
+        if not rows:
+            return
+        with self._lock:
+            self._ensure()
+            if self.pg:
+                with self.conn.cursor() as cur:
+                    cur.executemany(sql.replace("?", "%s"), rows)
+            else:
+                self.conn.executemany(sql, rows)
+
+    def executescript(self, script: str):
+        """SQLite: tạo lược đồ (tệp cục bộ, chính chủ). PostgreSQL: DDL chỉ qua migrate_pg_ddl()."""
+        with self._lock:
+            if self.pg:
+                raise GatewayError("PostgreSQL: DDL chỉ chạy qua migration (migrate_pg) bằng tài khoản owner")
+            self.conn.executescript(script)
+
+    def migrate_pg_ddl(self) -> None:
+        """DDL cộng thêm, idempotent, dưới khoá advisory: schema, 4 bảng, chỉ mục, cột fence. Cần quyền owner."""
+        with self._lock:
+            with self.conn.transaction():
+                self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (self._key,))
+                for stmt in _pg_schema_sql(self.schema):
+                    self.conn.execute(stmt)
+                self.conn.execute(f"ALTER TABLE {self.schema}.tasks ADD COLUMN IF NOT EXISTS "
+                                  "fence INTEGER NOT NULL DEFAULT 0")
+
+    def columns(self, table: str) -> set[str]:
+        if self.pg:   # pg_catalog: thấy cột kể cả khi tài khoản không có quyền SELECT trên bảng
+            return {r[0] for r in self._run("SELECT attname FROM pg_attribute WHERE attrelid = to_regclass(?) "
+                                            "AND attnum > 0 AND NOT attisdropped", (f"{self.schema}.{table}",))}
+        return {r[1] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+
+    def close(self):
+        self.conn.close()
+
+
 class GatewayError(ModelError):
     pass
 
@@ -69,6 +262,47 @@ class _NotLeaseHolder(Exception):
         self.reason = reason
 
 
+_ROLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+# Quyền tối thiểu của tài khoản vận hành (đối chiếu mọi câu lệnh trong Gateway3): không DELETE, không TRUNCATE,
+# không DDL; reviews và audit chỉ ghi thêm (không UPDATE) → append-only được bảo đảm ở tầng CSDL.
+RUNTIME_GRANTS = {
+    "tasks": ("SELECT", "INSERT", "UPDATE"),
+    "workers": ("SELECT", "INSERT", "UPDATE"),
+    "reviews": ("SELECT", "INSERT"),
+    "audit": ("SELECT", "INSERT"),
+}
+
+
+def runtime_grant_sql(schema: str, role: str) -> list[str]:
+    if not _SCHEMA_NAME.match(schema) or not _ROLE_NAME.match(role):
+        raise GatewayError("Tên schema hoặc role không hợp lệ")
+    out = [f"GRANT USAGE ON SCHEMA {schema} TO {role}"]
+    out += [f"GRANT {', '.join(p)} ON {schema}.{t} TO {role}" for t, p in RUNTIME_GRANTS.items()]
+    out.append(f"GRANT USAGE ON SEQUENCE {schema}.audit_seq_seq TO {role}")   # BIGSERIAL của audit.seq
+    return out
+
+
+def migrate_pg(url: str, schema: str = "cfpq_gw3", runtime_role: str | None = None) -> dict:
+    """Migration PostgreSQL (chạy bằng tài khoản OWNER, tách khỏi dịch vụ): tạo lược đồ cộng thêm, idempotent,
+    không xoá gì; nếu có runtime_role thì cấp đúng quyền tối thiểu RUNTIME_GRANTS (không hơn)."""
+    if not is_pg_url(url):
+        raise GatewayError("migrate_pg chỉ dùng cho postgresql://")
+    db = _DB(url, schema)
+    try:
+        before = db.pg_state()
+        db.migrate_pg_ddl()
+        grants = []
+        if runtime_role:
+            grants = runtime_grant_sql(schema, runtime_role)
+            with db.conn.transaction():
+                db.conn.execute("SELECT pg_advisory_xact_lock(%s)", (db._key,))
+                for g in grants:
+                    db.conn.execute(g)
+        return {"schema": schema, "before": before, "after": db.pg_state(), "grants": grants}
+    finally:
+        db.close()
+
+
 class Gateway3:
     # Giới hạn dòng kiểm toán "nộp bị từ chối" cho cùng một việc (87783, 18/12, ghi chú thấp):
     # trong mỗi cửa sổ, quá REJECT_MAX dòng thì ghi một dòng REJECTIONS_THROTTLED rồi bỏ qua tới hết cửa sổ.
@@ -79,21 +313,41 @@ class Gateway3:
 
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
-                 known_ids: Callable[[str], bool] | None = None):
-        """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại)."""
+                 known_ids: Callable[[str], bool] | None = None, pg_schema: str = "cfpq_gw3",
+                 migrate: bool | None = None):
+        """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại).
+        path: tệp SQLite, ":memory:", hoặc postgresql://… (lưu bền; bảng nằm trong schema pg_schema).
+        migrate (chỉ PostgreSQL, ADDENDUM 01): lược đồ đã đủ → KHÔNG phát lệnh DDL nào, chạy được với tài khoản quyền
+        tối thiểu. Lược đồ thiếu: migrate=False → từ chối, báo chạy migration owner; None/True → thử migration (cần
+        quyền owner; thiếu quyền → báo lỗi rõ, không chạy nửa chừng)."""
         self.known_ids = known_ids
-        self.path = str(path)
+        raw = str(path)
         self.clock = clock
         self.lease_s = lease_s
         self.backoff_s = backoff_s
-        self.db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript(SCHEMA)
-        cols = {r[1] for r in self.db.execute("PRAGMA table_info(tasks)")}
-        if "fence" not in cols:      # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
-            self.db.execute("ALTER TABLE tasks ADD COLUMN fence INTEGER NOT NULL DEFAULT 0")
+        self.db = _DB(raw, pg_schema)
+        self.backend = "postgresql" if self.db.pg else "sqlite"
+        self.path = _redact(raw) if self.db.pg else raw       # không giữ mật khẩu CSDL trong thuộc tính công khai
+        if not self.db.pg:
+            self.db.execute("PRAGMA journal_mode=WAL" if raw != ":memory:" else "PRAGMA journal_mode=MEMORY")
+            self.db.execute("PRAGMA foreign_keys=ON")
+        if self.db.pg:
+            st = self.db.pg_state()
+            if not st["complete"]:
+                if migrate is False:
+                    raise GatewayError(f"Lược đồ {pg_schema} chưa đủ ({st}) — chạy migration bằng tài khoản owner: "
+                                       "python scripts/migrate_gw3_pg.py (tài khoản vận hành không có quyền DDL)")
+                try:
+                    self.db.migrate_pg_ddl()
+                except Exception as e:
+                    if psycopg is not None and isinstance(e, psycopg.errors.InsufficientPrivilege):
+                        raise GatewayError(f"Lược đồ {pg_schema} chưa đủ và tài khoản hiện tại không có quyền DDL — "
+                                           "chạy migration bằng tài khoản owner (scripts/migrate_gw3_pg.py)") from None
+                    raise
+        else:
+            self.db.executescript(SCHEMA)
+            if "fence" not in self.db.columns("tasks"):   # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
+                self.db.execute("ALTER TABLE tasks ADD COLUMN fence INTEGER NOT NULL DEFAULT 0")
 
     # ---------- kiểm toán ----------
     def _audit(self, event: str, task_id: str | None, data: dict) -> None:
@@ -104,6 +358,21 @@ class Gateway3:
         h = hashlib.sha256((prev + body).encode()).hexdigest()
         self.db.execute("INSERT INTO audit(ts,event,task_id,data,prev_hash,hash) VALUES(?,?,?,?,?,?)",
                         (ts, event, task_id, canonical_json(data), prev, h))
+
+    def _audit_many(self, entries: list[tuple[str, str | None, dict]]) -> None:
+        """Như _audit cho từng mục, theo đúng thứ tự: cùng công thức băm, mỗi dòng nối vào dòng trước."""
+        if not entries:
+            return
+        row = self.db.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+        prev = row["hash"] if row else GENESIS
+        rows = []
+        for event, task_id, data in entries:
+            ts = self.clock()
+            body = canonical_json({"ts": ts, "event": event, "task_id": task_id, "data": data})
+            h = hashlib.sha256((prev + body).encode()).hexdigest()
+            rows.append((ts, event, task_id, canonical_json(data), prev, h))
+            prev = h
+        self.db.executemany("INSERT INTO audit(ts,event,task_id,data,prev_hash,hash) VALUES(?,?,?,?,?,?)", rows)
 
     def verify_audit(self) -> dict:
         prev = GENESIS
@@ -119,6 +388,16 @@ class Gateway3:
 
     def _tx(self):
         self.db.execute("BEGIN IMMEDIATE")
+
+    def _audit_tx(self, event: str, task_id: str | None, data: dict) -> None:
+        """Ghi một dòng kiểm toán trong giao dịch riêng (giữ chuỗi băm đúng thứ tự khi có nhiều phiên bản)."""
+        self._tx()
+        try:
+            self._audit(event, task_id, data)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
 
     # ---------- tác nhân ----------
     def register_worker(self, worker_id: str, sbt_id: str, branch: str, capabilities: list[str],
@@ -174,7 +453,7 @@ class Gateway3:
             self._audit("TASK_SUBMITTED", tid, {"kind": kind, "owner_sbt": owner_sbt, "branch": branch,
                                                  "content_key": content_key})
             self.db.execute("COMMIT")
-        except sqlite3.IntegrityError as e:
+        except _INTEGRITY as e:
             self.db.execute("ROLLBACK")
             raise GatewayError("OVERLAP: việc cùng nội dung đang chạy — chống chồng chéo") from e
         return {"task_id": tid, "status": "QUEUED", "duplicate": False}
@@ -200,7 +479,8 @@ class Gateway3:
             extra, args = "", ()
             if missions is not None:
                 ms = sorted(missions)
-                extra = f" AND json_extract(payload, '$.mission_key') IN ({','.join('?' * len(ms)) or chr(39) * 2})"
+                col = "(payload::json->>'mission_key')" if self.db.pg else "json_extract(payload, '$.mission_key')"
+                extra = f" AND {col} IN ({','.join('?' * len(ms)) or chr(39) * 2})"
                 args = tuple(ms)
             row = self.db.execute(
                 f"SELECT * FROM tasks WHERE status='QUEUED' AND not_before<=? AND kind IN ({marks}) "
@@ -221,7 +501,7 @@ class Gateway3:
             raise
         return {**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED", "fence": fence}
 
-    def _own_lease(self, task_id: str, worker_id: str, fence: int | None) -> sqlite3.Row:
+    def _own_lease(self, task_id: str, worker_id: str, fence: int | None) -> Any:
         r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
         if not r:
             raise GatewayError("Không có việc")
@@ -302,6 +582,162 @@ class Gateway3:
             self.db.execute("ROLLBACK")
             raise
 
+    # ---------- đường gộp lô (P6c): cùng luật, cùng sự kiện kiểm toán từng việc, ít giao dịch hơn ----------
+    BATCH_MAX = 5000
+
+    def submit_many(self, items: list[dict]) -> list[dict]:
+        """Nhận nhiều việc trong một giao dịch. Mỗi mục như submit(): kind, owner_sbt, payload, idem_key?, branch?,
+        max_attempts?. Cùng idem_key → trả việc cũ. Cùng nội dung đang chạy → mục đó REJECTED (OVERLAP), các mục
+        khác vẫn nhận. Mỗi việc mới có đúng một dòng TASK_SUBMITTED như submit()."""
+        if not 1 <= len(items) <= self.BATCH_MAX:
+            raise GatewayError(f"Số mục trong 1..{self.BATCH_MAX}")
+        prepared = []
+        for it in items:
+            kind, owner, payload = it["kind"], it["owner_sbt"], it["payload"]
+            branch, max_attempts = it.get("branch"), it.get("max_attempts", 3)
+            if not owner.isdigit():
+                raise GatewayError("owner_sbt phải là ID Số hiện hữu")
+            if self.known_ids is not None and not self.known_ids(owner):
+                raise GatewayError(f"owner_sbt {owner} không có trong danh mục ID hiện hữu")
+            if branch is not None and branch not in BRANCHES:
+                raise GatewayError(f"branch phải thuộc {BRANCHES}")
+            ck = sha256_of({"kind": kind, "owner": owner, "payload": payload})
+            prepared.append((kind, owner, payload, it.get("idem_key") or ck, ck, branch, max_attempts))
+        out: list[dict | None] = [None] * len(prepared)
+        self._tx()
+        try:
+            keys = [p[3] for p in prepared]
+            old = {}
+            for i in range(0, len(keys), 500):
+                part = keys[i:i + 500]
+                for r in self.db.execute(f"SELECT task_id, idem_key, status FROM tasks WHERE idem_key IN "
+                                         f"({','.join('?' * len(part))})", part):
+                    old[r["idem_key"]] = r
+            cks = sorted({p[4] for p in prepared})
+            active = set()
+            for i in range(0, len(cks), 500):
+                part = cks[i:i + 500]
+                active |= {r["content_key"] for r in self.db.execute(
+                    f"SELECT content_key FROM tasks WHERE status IN ('QUEUED','LEASED') AND content_key IN "
+                    f"({','.join('?' * len(part))})", part)}
+            rows, audits, seen = [], [], {}
+            for n, (kind, owner, payload, idem, ck, branch, max_attempts) in enumerate(prepared):
+                if idem in old:
+                    out[n] = {"task_id": old[idem]["task_id"], "status": old[idem]["status"], "duplicate": True}
+                    continue
+                if idem in seen:
+                    out[n] = {"task_id": seen[idem], "status": "QUEUED", "duplicate": True}
+                    continue
+                if ck in active:
+                    out[n] = {"task_id": None, "status": "REJECTED", "duplicate": False,
+                              "error": "OVERLAP: việc cùng nội dung đang chạy — chống chồng chéo"}
+                    continue
+                now = self.clock()
+                tid = "T-" + uuid.UUID(int=int(hashlib.sha256((idem + str(now)).encode()).hexdigest()[:32], 16)).hex[:16]
+                rows.append((tid, idem, ck, kind, owner, branch, canonical_json(payload), "QUEUED",
+                             max_attempts, now, now, now))
+                audits.append(("TASK_SUBMITTED", tid, {"kind": kind, "owner_sbt": owner, "branch": branch,
+                                                       "content_key": ck}))
+                seen[idem], out[n] = tid, {"task_id": tid, "status": "QUEUED", "duplicate": False}
+                active.add(ck)
+            self.db.executemany("INSERT INTO tasks(task_id,idem_key,content_key,kind,owner_sbt,branch,payload,status,"
+                                "max_attempts,not_before,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            self._audit_many(audits)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return out  # type: ignore[return-value]
+
+    def claim_many(self, worker_id: str, n: int, missions: frozenset[str] | set[str] | None = None) -> list[dict]:
+        """Như claim() nhưng giao tối đa n việc (không vượt max_leases) trong một giao dịch, mỗi việc một fence
+        và một dòng TASK_LEASED riêng."""
+        if not 1 <= n <= 16:
+            raise GatewayError("n trong 1..16")
+        self._tx()
+        try:
+            w = self.db.execute("SELECT * FROM workers WHERE worker_id=?", (worker_id,)).fetchone()
+            if not w:
+                raise GatewayError("Tác nhân chưa đăng ký")
+            self._reap_locked()
+            now = self.clock()
+            self.db.execute("UPDATE workers SET last_seen=? WHERE worker_id=?", (now, worker_id))
+            held = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_owner=?",
+                                   (worker_id,)).fetchone()[0]
+            k = min(n, w["max_leases"] - held)
+            if k <= 0:
+                self.db.execute("COMMIT")
+                return []
+            caps = json.loads(w["capabilities"])
+            marks = ",".join("?" * len(caps)) or "''"
+            extra, args = "", ()
+            if missions is not None:
+                ms = sorted(missions)
+                col = "(payload::json->>'mission_key')" if self.db.pg else "json_extract(payload, '$.mission_key')"
+                extra = f" AND {col} IN ({','.join('?' * len(ms)) or chr(39) * 2})"
+                args = tuple(ms)
+            picked = self.db.execute(
+                f"SELECT * FROM tasks WHERE status='QUEUED' AND not_before<=? AND kind IN ({marks}) "
+                f"AND (branch IS NULL OR branch=?){extra} ORDER BY created, task_id LIMIT ?",
+                (now, *caps, w["branch"], *args, k)).fetchall()
+            ups, audits, out = [], [], []
+            for row in picked:
+                fence = row["fence"] + 1
+                ups.append((worker_id, now + self.lease_s, worker_id, w["sbt_id"], now, fence, row["task_id"]))
+                audits.append(("TASK_LEASED", row["task_id"], {"worker_id": worker_id, "sbt_id": w["sbt_id"],
+                                                               "lease_until": now + self.lease_s, "fence": fence}))
+                out.append({**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED", "fence": fence})
+            self.db.executemany("UPDATE tasks SET status='LEASED', lease_owner=?, lease_until=?, executor=?, "
+                                "executor_sbt=?, updated=?, fence=? WHERE task_id=? AND status='QUEUED'", ups)
+            self._audit_many(audits)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return out
+
+    def complete_many(self, worker_id: str, results: list[tuple[str, dict, int | None]]) -> list[str]:
+        """Nộp nhiều kết quả (task_id, result, fence) trong một giao dịch. Mục nào không còn giữ lease hợp lệ hoặc sai
+        fence thì đi lại đường complete() riêng sau đó, nên vẫn bị từ chối và ghi kiểm toán như cũ.
+        Trả về trạng thái từng mục: REVIEW_REQUIRED hoặc thông báo từ chối."""
+        if not 1 <= len(results) <= 16:
+            raise GatewayError("Số mục trong 1..16")
+        ok_ids, retry, res = set(), [], ["REJECTED"] * len(results)
+        self._tx()
+        try:
+            ids = [t for t, _, _ in results]
+            rows = {r["task_id"]: r for r in self.db.execute(
+                f"SELECT * FROM tasks WHERE task_id IN ({','.join('?' * len(ids))})", ids)}
+            now = self.clock()
+            ups, audits = [], []
+            for i, (task_id, result, fence) in enumerate(results):
+                r = rows.get(task_id)
+                good = (r is not None and r["status"] == "LEASED" and r["lease_owner"] == worker_id
+                        and r["lease_until"] >= now and fence is not None and not isinstance(fence, bool)
+                        and fence == r["fence"] and task_id not in ok_ids)
+                if not good:
+                    retry.append((i, task_id, result, fence))
+                    continue
+                ok_ids.add(task_id)
+                res[i] = "REVIEW_REQUIRED"
+                ups.append((canonical_json(result), now, task_id))
+                audits.append(("TASK_RESULT", task_id, {"worker_id": worker_id, "result_sha256": sha256_of(result),
+                                                        "fence": fence}))
+            self.db.executemany("UPDATE tasks SET status='REVIEW_REQUIRED', result=?, lease_owner=NULL, "
+                                "lease_until=NULL, updated=? WHERE task_id=?", ups)
+            self._audit_many(audits)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        for i, task_id, result, fence in retry:
+            try:
+                self.complete(task_id, worker_id, result, fence=fence)
+                res[i] = "REVIEW_REQUIRED"
+            except GatewayError as e:
+                res[i] = str(e)
+        return res
+
     def fail(self, task_id: str, worker_id: str, error: str, retryable: bool = True, fence: int | None = None) -> str:
         self._tx()
         try:
@@ -321,17 +757,21 @@ class Gateway3:
             raise
         return st
 
-    def _retry_or_block(self, r: sqlite3.Row, error: str, retryable: bool) -> str:
+    def _retry_or_block(self, r: Any, error: str, retryable: bool) -> str:
         attempts = r["attempts"] + 1
         if retryable and attempts < r["max_attempts"]:
             st, nb = "QUEUED", self.clock() + self.backoff_s * 2 ** (attempts - 1)
         else:
             st, nb = "BLOCKED", r["not_before"]
+        self.db.execute("SAVEPOINT retry_or_block")   # PostgreSQL huỷ cả giao dịch khi lỗi; điểm lưu giữ phần trước
         try:
             self.db.execute("UPDATE tasks SET status=?, attempts=?, not_before=?, lease_owner=NULL, lease_until=NULL, "
                             "last_error=?, updated=? WHERE task_id=?",
                             (st, attempts, nb, error, self.clock(), r["task_id"]))
-        except sqlite3.IntegrityError:  # đã có bản cùng nội dung đang chạy → không xếp lại bản này
+            self.db.execute("RELEASE SAVEPOINT retry_or_block")
+        except _INTEGRITY:  # đã có bản cùng nội dung đang chạy → không xếp lại bản này
+            self.db.execute("ROLLBACK TO SAVEPOINT retry_or_block")
+            self.db.execute("RELEASE SAVEPOINT retry_or_block")
             st = "BLOCKED"
             self.db.execute("UPDATE tasks SET status='BLOCKED', attempts=?, lease_owner=NULL, lease_until=NULL, "
                             "last_error=?, updated=? WHERE task_id=?",
@@ -381,7 +821,7 @@ class Gateway3:
             self._audit("TASK_REVIEWED", task_id, {"reviewer": reviewer_worker, "reviewer_sbt": w["sbt_id"],
                                                    "verdict": verdict, "status": st})
             self.db.execute("COMMIT")
-        except sqlite3.IntegrityError as e:
+        except _INTEGRITY as e:
             self.db.execute("ROLLBACK")
             raise GatewayError("Người kiểm này đã kiểm việc này") from e
         except Exception:
@@ -443,12 +883,29 @@ class Gateway3:
             raise GatewayError("Tệp sao lưu đã tồn tại — không ghi đè")
         out = sqlite3.connect(str(dest))
         try:
-            self.db.backup(out)
+            if self.db.pg:      # PostgreSQL → bản sao lưu là tệp SQLite cùng lược đồ, khôi phục được ở bất kỳ đâu
+                out.executescript(SCHEMA)
+                with self.db._lock:
+                    # Một ảnh chụp nhất quán cho cả bốn bảng: REPEATABLE READ, chỉ đọc, không chặn phần ghi
+                    self.db._ensure()
+                    self.db._run("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                    try:
+                        snap = {t: self.db._run(f"SELECT * FROM {t}").fetchall() for t in TABLES}
+                    finally:
+                        self.db._run("ROLLBACK")
+                for t, rows in snap.items():
+                    if rows:
+                        cols = list(rows[0].keys())
+                        out.executemany(f"INSERT INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+                                        [tuple(r[c] for c in cols) for r in rows])
+                out.commit()
+            else:
+                self.db.conn.backup(out)
         finally:
             out.close()
         digest = hashlib.sha256(dest.read_bytes()).hexdigest()
         pathlib.Path(str(dest) + ".sha256").write_text(f"{digest}  {dest.name}\n", encoding="utf-8")
-        self._audit("BACKUP", None, {"file": dest.name, "sha256": digest})
+        self._audit_tx("BACKUP", None, {"file": dest.name, "sha256": digest})
         return {"file": str(dest), "sha256": digest}
 
     @classmethod
@@ -464,5 +921,5 @@ class Gateway3:
         chk = gw.verify_audit()
         if not chk["ok"]:
             raise GatewayError(f"Chuỗi kiểm toán hỏng sau khôi phục: {chk}")
-        gw._audit("RESTORED", None, {"from": src.name, "sha256": expected})
+        gw._audit_tx("RESTORED", None, {"from": src.name, "sha256": expected})
         return gw
