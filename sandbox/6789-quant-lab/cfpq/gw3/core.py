@@ -1,6 +1,7 @@
 """Gateway 3.0 • lõi điều phối tự chủ (SANDBOX CANDIDATE — chưa phải đặc tả chính thức).
 
-Không phụ thuộc cfp-gateway cũ hay nền tảng riêng lẻ: chỉ dùng Python chuẩn + SQLite (một tệp, không phí).
+Không phụ thuộc cfp-gateway cũ hay nền tảng riêng lẻ: Python chuẩn + SQLite (một tệp, không phí) là mặc định;
+cùng mã chạy được trên PostgreSQL bất kỳ (đường dẫn postgresql://…) để lưu bền, trong schema riêng (mặc định cfpq_gw3).
 Chức năng: tự động giao việc theo năng lực và nhánh • chống chồng chéo (khoá idempotency + khoá nội dung đang chạy
 + giới hạn lease mỗi tác nhân) • lease có hạn và tự phục hồi khi tác nhân chết • thử lại có lùi luỹ thừa • nhật ký
 kiểm toán nối chuỗi băm • sao lưu/khôi phục có SHA256 • kiểm duyệt độc lập (người kiểm khác Siêu Bộ Tam thực thi).
@@ -17,8 +18,10 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import sqlite3
+import threading
 import time
 import uuid
 from typing import Any, Callable
@@ -53,6 +56,155 @@ CREATE INDEX IF NOT EXISTS audit_by_task_event ON audit(task_id, event, ts);
 """
 
 
+try:                                   # PostgreSQL là tuỳ chọn: chỉ cần khi CFPQ_GW3_DB là postgresql://…
+    import psycopg
+except ImportError:                    # pragma: no cover
+    psycopg = None
+
+_INTEGRITY: tuple = (sqlite3.IntegrityError,) + ((psycopg.IntegrityError,) if psycopg else ())
+_PG_PREFIXES = ("postgresql://", "postgresql+psycopg://", "postgres://")
+_SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+TABLES = ("tasks", "workers", "reviews", "audit")
+
+
+def is_pg_url(path: str) -> bool:
+    return str(path).startswith(_PG_PREFIXES)
+
+
+def _redact(url: str) -> str:
+    """Bỏ tên đăng nhập/mật khẩu và tham số khỏi đường dẫn CSDL trước khi lưu hay hiển thị."""
+    scheme, _, rest = url.partition("://")
+    return f"{scheme}://{rest.rpartition('@')[2].split('?')[0]}"
+
+
+def _pg_schema_sql(schema: str) -> list[str]:
+    ddl = SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+    ddl = re.sub(r"\bREAL\b", "DOUBLE PRECISION", ddl)
+    return [f"CREATE SCHEMA IF NOT EXISTS {schema}"] + [x.strip() for x in ddl.split(";") if x.strip()]
+
+
+class _Row(dict):
+    """Dòng kết quả PostgreSQL đọc được như sqlite3.Row: r["cot"] và r[0], dict(r)."""
+
+    def __init__(self, names, values):
+        super().__init__(zip(names, values))
+        self._v = tuple(values)
+
+    def __getitem__(self, k):
+        return self._v[k] if isinstance(k, int) else dict.__getitem__(self, k)
+
+
+def _pg_rows(cursor):
+    names = [c.name for c in (cursor.description or [])]
+    return lambda values: _Row(names, values)
+
+
+class _Result:
+    def __init__(self, rows):
+        self._rows = list(rows)
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class _DB:
+    """Một kết nối dùng chung, an toàn đa luồng, cho SQLite hoặc PostgreSQL.
+
+    BEGIN giữ khoá luồng tới COMMIT/ROLLBACK, nên hai yêu cầu đồng thời không lẫn giao dịch của nhau.
+    PostgreSQL: mỗi giao dịch ghi lấy pg_advisory_xact_lock theo schema, tương đương BEGIN IMMEDIATE của SQLite
+    (nhiều tiến trình/phiên bản dịch vụ vẫn tuần tự hoá phần ghi và chuỗi kiểm toán)."""
+
+    def __init__(self, path: str, pg_schema: str):
+        self.pg = is_pg_url(path)
+        self._lock = threading.RLock()
+        self._tx_thread: int | None = None
+        if self.pg:
+            if psycopg is None:
+                raise GatewayError("Cần gói psycopg để dùng PostgreSQL")
+            if not _SCHEMA_NAME.match(pg_schema):
+                raise GatewayError("Tên schema PostgreSQL không hợp lệ")
+            self.schema = pg_schema
+            self._url = path.replace("postgresql+psycopg://", "postgresql://", 1)
+            self._key = int(hashlib.sha256(f"cfpq_gw3:{pg_schema}".encode()).hexdigest()[:15], 16)
+            self._connect()
+        else:
+            self.conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+            self.conn.row_factory = sqlite3.Row
+
+    def _connect(self):
+        # prepare_threshold=None: không dùng prepared statement (chạy được qua pooler); search_path cố định theo phiên
+        self.conn = psycopg.connect(self._url, autocommit=True, prepare_threshold=None, row_factory=_pg_rows)
+        with self.conn.transaction():
+            self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (self._key,))
+            for stmt in _pg_schema_sql(self.schema)[:1]:
+                self.conn.execute(stmt)
+        self.conn.execute(f"SET search_path TO {self.schema}")
+
+    def _ensure(self):
+        if self.pg and self._tx_thread is None and (self.conn.closed or self.conn.broken):
+            self._connect()           # tự nối lại khi mất kết nối, chỉ khi không có giao dịch dở
+
+    def _run(self, sql: str, params=()):
+        if self.pg:
+            cur = self.conn.execute(sql.replace("?", "%s"), tuple(params) if params else None)
+            return _Result(cur.fetchall() if cur.description else [])
+        cur = self.conn.execute(sql, params)
+        return _Result(cur.fetchall() if cur.description else [])
+
+    def execute(self, sql: str, params=()):
+        word = sql.strip().upper()
+        if word.startswith("BEGIN"):
+            self._lock.acquire()
+            try:
+                self._ensure()
+                if self.pg:
+                    # một lượt mạng cho cả hai lệnh; _key là số nguyên do mã tự tính, không lấy từ đầu vào
+                    self.conn.execute(f"BEGIN; SELECT pg_advisory_xact_lock({int(self._key)})")
+                else:
+                    self.conn.execute("BEGIN IMMEDIATE")
+            except BaseException:
+                self._lock.release()
+                raise
+            self._tx_thread = threading.get_ident()
+            return _Result([])
+        if word in ("COMMIT", "ROLLBACK"):
+            with self._lock:
+                try:
+                    return self._run(word)
+                finally:
+                    if self._tx_thread == threading.get_ident():
+                        self._tx_thread = None
+                        self._lock.release()
+        with self._lock:
+            self._ensure()
+            return self._run(sql, params)
+
+    def executescript(self, script: str):
+        with self._lock:
+            if self.pg:
+                with self.conn.transaction():
+                    self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (self._key,))
+                    for stmt in _pg_schema_sql(self.schema)[1:]:
+                        self.conn.execute(stmt)
+            else:
+                self.conn.executescript(script)
+
+    def columns(self, table: str) -> set[str]:
+        if self.pg:
+            return {r[0] for r in self._run("SELECT column_name FROM information_schema.columns "
+                                            "WHERE table_schema=? AND table_name=?", (self.schema, table))}
+        return {r[1] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+
+    def close(self):
+        self.conn.close()
+
+
 class GatewayError(ModelError):
     pass
 
@@ -79,20 +231,22 @@ class Gateway3:
 
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
-                 known_ids: Callable[[str], bool] | None = None):
-        """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại)."""
+                 known_ids: Callable[[str], bool] | None = None, pg_schema: str = "cfpq_gw3"):
+        """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại).
+        path: tệp SQLite, ":memory:", hoặc postgresql://… (lưu bền; bảng nằm trong schema pg_schema)."""
         self.known_ids = known_ids
-        self.path = str(path)
+        raw = str(path)
         self.clock = clock
         self.lease_s = lease_s
         self.backoff_s = backoff_s
-        self.db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
-        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db = _DB(raw, pg_schema)
+        self.backend = "postgresql" if self.db.pg else "sqlite"
+        self.path = _redact(raw) if self.db.pg else raw       # không giữ mật khẩu CSDL trong thuộc tính công khai
+        if not self.db.pg:
+            self.db.execute("PRAGMA journal_mode=WAL" if raw != ":memory:" else "PRAGMA journal_mode=MEMORY")
+            self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
-        cols = {r[1] for r in self.db.execute("PRAGMA table_info(tasks)")}
-        if "fence" not in cols:      # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
+        if "fence" not in self.db.columns("tasks"):   # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
             self.db.execute("ALTER TABLE tasks ADD COLUMN fence INTEGER NOT NULL DEFAULT 0")
 
     # ---------- kiểm toán ----------
@@ -119,6 +273,16 @@ class Gateway3:
 
     def _tx(self):
         self.db.execute("BEGIN IMMEDIATE")
+
+    def _audit_tx(self, event: str, task_id: str | None, data: dict) -> None:
+        """Ghi một dòng kiểm toán trong giao dịch riêng (giữ chuỗi băm đúng thứ tự khi có nhiều phiên bản)."""
+        self._tx()
+        try:
+            self._audit(event, task_id, data)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
 
     # ---------- tác nhân ----------
     def register_worker(self, worker_id: str, sbt_id: str, branch: str, capabilities: list[str],
@@ -174,7 +338,7 @@ class Gateway3:
             self._audit("TASK_SUBMITTED", tid, {"kind": kind, "owner_sbt": owner_sbt, "branch": branch,
                                                  "content_key": content_key})
             self.db.execute("COMMIT")
-        except sqlite3.IntegrityError as e:
+        except _INTEGRITY as e:
             self.db.execute("ROLLBACK")
             raise GatewayError("OVERLAP: việc cùng nội dung đang chạy — chống chồng chéo") from e
         return {"task_id": tid, "status": "QUEUED", "duplicate": False}
@@ -200,7 +364,8 @@ class Gateway3:
             extra, args = "", ()
             if missions is not None:
                 ms = sorted(missions)
-                extra = f" AND json_extract(payload, '$.mission_key') IN ({','.join('?' * len(ms)) or chr(39) * 2})"
+                col = "(payload::json->>'mission_key')" if self.db.pg else "json_extract(payload, '$.mission_key')"
+                extra = f" AND {col} IN ({','.join('?' * len(ms)) or chr(39) * 2})"
                 args = tuple(ms)
             row = self.db.execute(
                 f"SELECT * FROM tasks WHERE status='QUEUED' AND not_before<=? AND kind IN ({marks}) "
@@ -221,7 +386,7 @@ class Gateway3:
             raise
         return {**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED", "fence": fence}
 
-    def _own_lease(self, task_id: str, worker_id: str, fence: int | None) -> sqlite3.Row:
+    def _own_lease(self, task_id: str, worker_id: str, fence: int | None) -> Any:
         r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
         if not r:
             raise GatewayError("Không có việc")
@@ -321,17 +486,21 @@ class Gateway3:
             raise
         return st
 
-    def _retry_or_block(self, r: sqlite3.Row, error: str, retryable: bool) -> str:
+    def _retry_or_block(self, r: Any, error: str, retryable: bool) -> str:
         attempts = r["attempts"] + 1
         if retryable and attempts < r["max_attempts"]:
             st, nb = "QUEUED", self.clock() + self.backoff_s * 2 ** (attempts - 1)
         else:
             st, nb = "BLOCKED", r["not_before"]
+        self.db.execute("SAVEPOINT retry_or_block")   # PostgreSQL huỷ cả giao dịch khi lỗi; điểm lưu giữ phần trước
         try:
             self.db.execute("UPDATE tasks SET status=?, attempts=?, not_before=?, lease_owner=NULL, lease_until=NULL, "
                             "last_error=?, updated=? WHERE task_id=?",
                             (st, attempts, nb, error, self.clock(), r["task_id"]))
-        except sqlite3.IntegrityError:  # đã có bản cùng nội dung đang chạy → không xếp lại bản này
+            self.db.execute("RELEASE SAVEPOINT retry_or_block")
+        except _INTEGRITY:  # đã có bản cùng nội dung đang chạy → không xếp lại bản này
+            self.db.execute("ROLLBACK TO SAVEPOINT retry_or_block")
+            self.db.execute("RELEASE SAVEPOINT retry_or_block")
             st = "BLOCKED"
             self.db.execute("UPDATE tasks SET status='BLOCKED', attempts=?, lease_owner=NULL, lease_until=NULL, "
                             "last_error=?, updated=? WHERE task_id=?",
@@ -381,7 +550,7 @@ class Gateway3:
             self._audit("TASK_REVIEWED", task_id, {"reviewer": reviewer_worker, "reviewer_sbt": w["sbt_id"],
                                                    "verdict": verdict, "status": st})
             self.db.execute("COMMIT")
-        except sqlite3.IntegrityError as e:
+        except _INTEGRITY as e:
             self.db.execute("ROLLBACK")
             raise GatewayError("Người kiểm này đã kiểm việc này") from e
         except Exception:
@@ -443,12 +612,23 @@ class Gateway3:
             raise GatewayError("Tệp sao lưu đã tồn tại — không ghi đè")
         out = sqlite3.connect(str(dest))
         try:
-            self.db.backup(out)
+            if self.db.pg:      # PostgreSQL → bản sao lưu là tệp SQLite cùng lược đồ, khôi phục được ở bất kỳ đâu
+                out.executescript(SCHEMA)
+                with self.db._lock:
+                    for t in TABLES:
+                        rows = self.db.execute(f"SELECT * FROM {t}").fetchall()
+                        if rows:
+                            cols = list(rows[0].keys())
+                            out.executemany(f"INSERT INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+                                            [tuple(r[c] for c in cols) for r in rows])
+                out.commit()
+            else:
+                self.db.conn.backup(out)
         finally:
             out.close()
         digest = hashlib.sha256(dest.read_bytes()).hexdigest()
         pathlib.Path(str(dest) + ".sha256").write_text(f"{digest}  {dest.name}\n", encoding="utf-8")
-        self._audit("BACKUP", None, {"file": dest.name, "sha256": digest})
+        self._audit_tx("BACKUP", None, {"file": dest.name, "sha256": digest})
         return {"file": str(dest), "sha256": digest}
 
     @classmethod
@@ -464,5 +644,5 @@ class Gateway3:
         chk = gw.verify_audit()
         if not chk["ok"]:
             raise GatewayError(f"Chuỗi kiểm toán hỏng sau khôi phục: {chk}")
-        gw._audit("RESTORED", None, {"from": src.name, "sha256": expected})
+        gw._audit_tx("RESTORED", None, {"from": src.name, "sha256": expected})
         return gw
