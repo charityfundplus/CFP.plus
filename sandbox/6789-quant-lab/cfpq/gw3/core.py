@@ -72,9 +72,22 @@ def is_pg_url(path: str) -> bool:
 
 
 def _redact(url: str) -> str:
-    """Bỏ tên đăng nhập/mật khẩu và tham số khỏi đường dẫn CSDL trước khi lưu hay hiển thị."""
-    scheme, _, rest = url.partition("://")
-    return f"{scheme}://{rest.rpartition('@')[2].split('?')[0]}"
+    """Chỉ giữ máy chủ, cổng, tên CSDL; bỏ tên đăng nhập, mật khẩu và mọi tham số.
+
+    Dựng lại từ bộ phân tích của libpq (không cắt chuỗi), nên dấu @ trong tham số hay mật khẩu không lọt ra.
+    Nếu không chắc chắn đã loại hết bí mật thì trả về dạng che hoàn toàn."""
+    hidden = "postgresql://[an]"
+    try:
+        from psycopg.conninfo import conninfo_to_dict
+        d = conninfo_to_dict(url.replace("postgresql+psycopg://", "postgresql://", 1))
+    except Exception:
+        return hidden
+    host, port, db = d.get("host") or "", d.get("port") or "", d.get("dbname") or ""
+    out = f"postgresql://{host}{':' + port if port else ''}/{db}"
+    secrets = [v for k, v in d.items() if k not in ("host", "port", "dbname") and v]
+    if not host or "@" in out or any(len(v) >= 3 and v in out for v in secrets):
+        return hidden
+    return out
 
 
 def _pg_schema_sql(schema: str) -> list[str]:
@@ -615,12 +628,18 @@ class Gateway3:
             if self.db.pg:      # PostgreSQL → bản sao lưu là tệp SQLite cùng lược đồ, khôi phục được ở bất kỳ đâu
                 out.executescript(SCHEMA)
                 with self.db._lock:
-                    for t in TABLES:
-                        rows = self.db.execute(f"SELECT * FROM {t}").fetchall()
-                        if rows:
-                            cols = list(rows[0].keys())
-                            out.executemany(f"INSERT INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
-                                            [tuple(r[c] for c in cols) for r in rows])
+                    # Một ảnh chụp nhất quán cho cả bốn bảng: REPEATABLE READ, chỉ đọc, không chặn phần ghi
+                    self.db._ensure()
+                    self.db._run("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                    try:
+                        snap = {t: self.db._run(f"SELECT * FROM {t}").fetchall() for t in TABLES}
+                    finally:
+                        self.db._run("ROLLBACK")
+                for t, rows in snap.items():
+                    if rows:
+                        cols = list(rows[0].keys())
+                        out.executemany(f"INSERT INTO {t}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+                                        [tuple(r[c] for c in cols) for r in rows])
                 out.commit()
             else:
                 self.db.conn.backup(out)

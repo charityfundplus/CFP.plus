@@ -188,3 +188,32 @@ def test_pg_throughput_measured(schema, capsys):
     with capsys.disabled():
         print(f"\n[PG] 2490 việc: {el:.1f}s, {el / 2490 * 1000:.2f} ms/việc")
     gw.db.close()
+
+
+def test_pg_backup_is_one_consistent_snapshot(schema, tmp_path, monkeypatch):
+    """87783 (18/12): một phiên bản khác ghi thêm việc giữa lúc sao lưu thì bản sao lưu vẫn nhất quán:
+    số việc trong bảng tasks khớp số TASK_SUBMITTED trong chuỗi kiểm toán."""
+    gw = Gateway3(PG, pg_schema=schema)
+    other = Gateway3(PG, pg_schema=schema)
+    for i in range(3):
+        gw.submit("selftest", "6789", {"seed": i}, idem_key=f"k{i}")
+    real_run, fired = gw.db._run, []
+
+    def spy(sql, params=()):
+        res = real_run(sql, params)
+        if sql == "SELECT * FROM tasks" and not fired:
+            fired.append(1)
+            other.submit("selftest", "6789", {"seed": 99}, idem_key="giua-luc-sao-luu")
+        return res
+    monkeypatch.setattr(gw.db, "_run", spy)
+    gw.backup(tmp_path / "b.sqlite")
+    assert fired
+    import sqlite3
+    c = sqlite3.connect(tmp_path / "b.sqlite")
+    tasks = c.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    submitted = c.execute("SELECT COUNT(*) FROM audit WHERE event='TASK_SUBMITTED'").fetchone()[0]
+    c.close()
+    assert tasks == submitted == 3
+    r = Gateway3.restore(tmp_path / "b.sqlite", tmp_path / "r.sqlite")
+    assert r.verify_audit()["ok"]
+    gw.db.close(); other.db.close()
