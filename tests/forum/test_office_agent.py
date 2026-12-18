@@ -334,6 +334,26 @@ def test_t13_binding_only_by_assigner_and_locked_after_ack(w, ex):
     assert w["bind"](tid, mk, "SI-6789-ho-tro@368", "SI-6788@87783", who=w["gov"]).status_code == 409
 
 
+def test_t16_human_login_receipt_locks_binding(w, ex):
+    """87783 (bb6a5f1): người nhận việc bằng đăng nhập trước thì việc cũng bị khoá, không đổi được người thực thi."""
+    mk = w["mission"]("T16")
+    assert w["hg_grant"](ex["ec"], "executor", mk).status_code == 200
+    tid = w["task"]("T16")
+    ok(w["bind"](tid, mk, "SI-6789-ho-tro@368", "SI-6788@87783"), 200)        # gắn khi việc còn mở
+    ok(w["lead"].post(f"/api/office/tasks/{tid}/ack", json={"note": "nhận bằng đăng nhập"}, headers=H), 200)
+    assert w["bind"](tid, mk, "SI-6788-ho-tro@368", "SI-6788@87783").status_code == 409            # người giao
+    assert w["bind"](tid, mk, "SI-6788-ho-tro@368", "SI-6788@87783", who=w["gov"]).status_code == 409
+    assert run(w, ex["eh"], tid, "ack").status_code == 409                          # SI AI không nhận lại
+    assert run(w, ex["eh"], tid, "start").status_code == 409                        # không chen vào việc người nhận
+    assert w["bot"].post(f"/api/office/agent/tasks/{tid}/evidence", json=EV,
+                         headers={**H, **ex["eh"]}).status_code == 409
+    tid2 = w["task"]("T16b")                                                         # chưa gắn, người nhận trước
+    ok(w["lead"].post(f"/api/office/tasks/{tid2}/ack", json={"note": "nhận"}, headers=H), 200)
+    assert w["bind"](tid2, mk, "SI-6789-ho-tro@368", "SI-6788@87783").status_code == 409
+    view = w["bot"].get(f"/api/office/agent/tasks/{tid}", headers={**H, **ex["eh"]}).json()
+    assert view["assignee_agent"] == "SI-6789-ho-tro@368" and view["status"] == "ACKED"
+
+
 def test_t14_bearer_rejected_outside_whitelist(w, ex):
     b = w["bot"]
     t3 = w["t3"]

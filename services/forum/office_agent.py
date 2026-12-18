@@ -139,6 +139,11 @@ def build_router(engine: Engine, gate: AgentGate, current_user) -> APIRouter:
         if p.agent != b["assignee_agent"] or b["mission_key"] not in p.missions("executor"):
             raise HTTPException(403, f"{p.agent} không có quyền thực hiện nhiệm vụ của việc này")
 
+    def received_by_agent(b: dict) -> None:
+        # Chỉ làm tiếp việc mà chính SI AI đã nhận (ack bằng token). Việc người đã nhận bằng đăng nhập thì không.
+        if not b["locked"]:
+            raise HTTPException(409, "Việc chưa được SI AI nhận bằng token: không thao tác tiếp được.")
+
     def move(c, t: dict, actor_id: int, to: str, p, note: str) -> None:
         n = c.execute(update(tasks_t).where(tasks_t.c.id == t["id"], tasks_t.c.status == t["status"])
                       .values(status=to, updated_at=func.now())).rowcount
@@ -163,7 +168,9 @@ def build_router(engine: Engine, gate: AgentGate, current_user) -> APIRouter:
                                                                     maintainers_t.c.user_id == user["id"])).first()
             if not (staff or maint or user["id"] == t["created_by"]):
                 raise HTTPException(403, "Chỉ người giao việc, người duy trì Văn Phòng hoặc Governance gắn nhiệm vụ.")
-            old = c.execute(select(bindings_t).where(bindings_t.c.task_id == tid)).mappings().first()
+            if t["status"] != "QUEUED":   # đã có người nhận (bằng token hay bằng đăng nhập) hoặc đã xong: khoá
+                raise HTTPException(409, f"Việc đang {t['status']}: chỉ gắn hay đổi người thực thi khi việc còn mở.")
+            old = c.execute(select(bindings_t).where(bindings_t.c.task_id == tid).with_for_update()).mappings().first()
             if old and old["locked"]:
                 raise HTTPException(409, "Việc đã được nhận: không đổi nhiệm vụ hay người thực thi nữa.")
             vals = dict(mission_key=data.mission_key, assignee_agent=data.assignee_agent,
@@ -193,6 +200,8 @@ def build_router(engine: Engine, gate: AgentGate, current_user) -> APIRouter:
         with engine.begin() as c:
             t, b = load(c, tid)
             as_executor(p, b)
+            if action != "ack":
+                received_by_agent(b)
             if t["status"] not in src:
                 raise HTTPException(409, f"Không thể '{action}' khi nhiệm vụ đang {t['status']}.")
             if action == "submit" and not c.execute(select(func.count()).select_from(evidence_t).where(
@@ -220,6 +229,7 @@ def build_router(engine: Engine, gate: AgentGate, current_user) -> APIRouter:
         with engine.begin() as c:
             t, b = load(c, tid)
             as_executor(p, b)
+            received_by_agent(b)
             if t["status"] not in {"ACKED", "IN_PROGRESS"}:
                 raise HTTPException(409, f"Không nộp Evidence khi nhiệm vụ đang {t['status']}.")
             eid = c.execute(insert(evidence_t).values(task_id=tid, kind=data.kind, url=data.url, sha=data.sha,
