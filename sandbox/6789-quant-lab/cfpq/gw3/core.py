@@ -61,6 +61,13 @@ class _StaleFence(Exception):
         self.current = current
 
 
+class _NotLeaseHolder(Exception):
+    """Nộp kết quả khi không giữ lease hợp lệ: việc không ở LEASED, tác nhân khác, hoặc lease đã hết hạn."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+
 class Gateway3:
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
@@ -210,8 +217,12 @@ class Gateway3:
         r = self.db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
         if not r:
             raise GatewayError("Không có việc")
-        if r["status"] != "LEASED" or r["lease_owner"] != worker_id or r["lease_until"] < self.clock():
-            raise GatewayError("Tác nhân không giữ lease hợp lệ (hết hạn hoặc không phải chủ)")
+        if r["status"] != "LEASED":
+            raise _NotLeaseHolder("NOT_LEASED")
+        if r["lease_owner"] != worker_id:
+            raise _NotLeaseHolder("NOT_LEASE_OWNER")
+        if r["lease_until"] < self.clock():
+            raise _NotLeaseHolder("LEASE_EXPIRED")
         if fence is None or isinstance(fence, bool) or fence != r["fence"]:
             raise _StaleFence(r["fence"])
         return r
@@ -222,6 +233,26 @@ class Gateway3:
         self._audit("STALE_RESULT_REJECTED", task_id, {"worker_id": worker_id, "fence": fence, "current": current})
         self.db.execute("COMMIT")
         raise GatewayError(f"STALE_FENCE: fence {fence!r} không phải lần giao hiện tại — từ chối kết quả cũ")
+
+    def record_rejected_result(self, task_id: str, worker_id: str, reason: str, fence=None) -> bool:
+        """Ghi một lần nộp kết quả bị từ chối vào chuỗi kiểm toán (giao dịch riêng).
+
+        Chỉ ghi khi việc có thật, để ID bịa không làm phình nhật ký. Không đổi trạng thái việc."""
+        self._tx()
+        try:
+            if not self.db.execute("SELECT 1 FROM tasks WHERE task_id=?", (task_id,)).fetchone():
+                self.db.execute("ROLLBACK")
+                return False
+            self._audit("RESULT_REJECTED", task_id, {"worker_id": worker_id, "reason": reason, "fence": fence})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return True
+
+    def _reject_not_holder(self, task_id: str, worker_id: str, fence, reason: str) -> None:
+        self.record_rejected_result(task_id, worker_id, reason, fence)
+        raise GatewayError(f"Tác nhân không giữ lease hợp lệ (hết hạn hoặc không phải chủ) • {reason}")
 
     def complete(self, task_id: str, worker_id: str, result: dict, fence: int | None = None) -> None:
         """fence: số nhận từ claim(); bắt buộc. Kết quả của lần giao cũ (kể cả cùng worker_id) bị từ chối."""
@@ -236,6 +267,9 @@ class Gateway3:
         except _StaleFence as e:
             self.db.execute("ROLLBACK")
             self._reject_stale(task_id, worker_id, fence, e.current)
+        except _NotLeaseHolder as e:
+            self.db.execute("ROLLBACK")
+            self._reject_not_holder(task_id, worker_id, fence, e.reason)
         except Exception:
             self.db.execute("ROLLBACK")
             raise
@@ -251,6 +285,9 @@ class Gateway3:
         except _StaleFence as e:
             self.db.execute("ROLLBACK")
             self._reject_stale(task_id, worker_id, fence, e.current)
+        except _NotLeaseHolder as e:
+            self.db.execute("ROLLBACK")
+            self._reject_not_holder(task_id, worker_id, fence, e.reason)
         except Exception:
             self.db.execute("ROLLBACK")
             raise

@@ -52,7 +52,7 @@ class Gw3TaskIn(BaseModel):
 
 class Gw3ResultIn(BaseModel):
     worker_id: str
-    fence: int = Field(ge=1)          # số nhận từ /claim; kết quả của lần giao cũ bị từ chối (P0 F1)
+    fence: int | None = Field(default=None, ge=1)   # bắt buộc: số nhận từ /claim (P0 F1); thiếu -> 422 + ghi kiểm toán
     result: dict[str, Any] | None = None
     error: str | None = Field(default=None, max_length=2000)
 
@@ -264,8 +264,20 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
 
     @app.post("/gw3/tasks/{task_id}/result")
     def gw3_result(task_id: str, body: Gw3ResultIn, p=Depends(who("execute_approved"))) -> dict:
-        _same(p, body.worker_id)
-        _role_on_task(p, "executor", task_id)
+        # Mọi lần nộp bị từ chối với việc có thật đều để lại dấu trong chuỗi kiểm toán (87783, 18/12).
+        try:
+            _same(p, body.worker_id)
+        except HTTPException:
+            gw.record_rejected_result(task_id, p.agent, "TOKEN_NOT_FOR_WORKER", body.fence)
+            raise
+        try:
+            _role_on_task(p, "executor", task_id)
+        except HTTPException:
+            gw.record_rejected_result(task_id, body.worker_id, "NOT_TASK_EXECUTOR", body.fence)
+            raise
+        if body.fence is None:
+            gw.record_rejected_result(task_id, body.worker_id, "MISSING_FENCE")
+            raise HTTPException(422, "Thiếu fence: gửi số fence nhận từ /claim")
         if body.error is not None:
             return {"status": _g(gw.fail, task_id, body.worker_id, body.error, fence=body.fence)}
         _g(gw.complete, task_id, body.worker_id, body.result or {}, fence=body.fence)
