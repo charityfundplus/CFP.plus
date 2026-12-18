@@ -287,3 +287,33 @@ bị sửa so với `5a220ba` (Duet: PG 318/0 lỗi/1 skip). 87783 hoặc Duet c
 2. Sau khi 87783 đạt: Duet triển khai Sandbox từ nhánh tích hợp (Render/Supabase là bước của Duet và Human Governance).
 3. Việc tiếp theo (sau kiểm chứng): Link Mẫu 368 dữ liệu động trên cùng Backend; khung nhân rộng 5 Nhóm / 10 Chương / 366 /
    249×10×10 / 200 (thiếu nguồn trục 249 và vai trò 200 Dự án gốc — cần Human Governance cung cấp).
+
+---
+
+# ADDENDUM 01 • Gateway 3.0 với tài khoản CSDL quyền tối thiểu (87783, 2026-12-18 UTC+7)
+
+Nền: nhánh hợp nhất `144374a2bf80c313f7f8131bbdef065c5344f1d2`. Tệp ADDENDUM 01 của Duet chưa nhận được (không có trên GitHub
+hay Notion); nguyên nhân dưới đây xác định trực tiếp từ mã và khớp mô tả lỗi của 87783.
+
+| Nguyên nhân (trước) | Sửa (sau) |
+| --- | --- |
+| Mỗi lần kết nối/kết nối lại chạy `CREATE SCHEMA IF NOT EXISTS` | Kết nối chỉ `SET search_path`; không DDL |
+| Khởi động luôn chạy `CREATE TABLE/INDEX IF NOT EXISTS` | Đọc trạng thái lược đồ qua `pg_catalog` (`to_regnamespace`, `to_regclass`, `pg_attribute`); đủ → **không một lệnh DDL nào** |
+| Kiểm cột `fence` qua `information_schema` (lọc theo quyền → báo thiếu giả) rồi `ALTER TABLE` | Kiểm qua `pg_attribute`, không phụ thuộc quyền trên bảng |
+| DDL và vận hành dùng chung tài khoản | Migration tách riêng bằng tài khoản owner: `migrate_pg()` / `scripts/migrate_gw3_pg.py` (idempotent, cộng thêm, không xoá) |
+| Thiếu lược đồ → lỗi khó hiểu | `migrate=False` (hoặc `CFPQ_GW3_MIGRATE=0`): từ chối kèm hướng dẫn; tài khoản thiếu quyền DDL → `GatewayError` rõ ràng |
+
+Quyền tối thiểu của tài khoản vận hành (đối chiếu tĩnh với mọi câu lệnh của Gateway, có kiểm thử): `USAGE` schema •
+`tasks`, `workers`: SELECT, INSERT, UPDATE • `reviews`, `audit`: SELECT, INSERT • `USAGE` sequence `audit_seq_seq`.
+Không DELETE, không TRUNCATE, không DDL; `audit` và `reviews` chỉ ghi thêm ở tầng CSDL. **Không mở rộng quyền** để qua kiểm thử.
+
+Kiểm thử: `tests/test_p7_gw3_least_privilege.py` — 8 bài chạy mọi nơi (driver PostgreSQL giả lập từ chối mọi DDL của
+tài khoản hạn chế: khởi động và kết nối lại không DDL; thiếu lược đồ báo rõ; owner migrate được; quyền tối thiểu phủ đủ
+câu lệnh; script in GRANT không cần kết nối) • 1 bài PostgreSQL thật hai tài khoản (migration owner → vận hành đủ vòng
+giao/nhận/kết quả/kiểm duyệt → kết nối lại → sao lưu REPEATABLE READ → khôi phục; CSDL chặn UPDATE/DELETE audit,
+DELETE tasks, UPDATE reviews, CREATE, TRUNCATE).
+Toàn bộ: **362 kiểm thử • 298 đạt • 0 lỗi • 64 bỏ qua (PostgreSQL)**; Diễn Đàn 157 đạt / 38 bỏ qua.
+
+**PostgreSQL thật: NOT VERIFIED trong phiên này** (cài Postgres cục bộ bị chặn ở sandbox). 87783/Duet chạy:
+`CFPQ_TEST_PG_URL=postgresql+psycopg://<user tạo được role>@<host>:<port>/<db> python -m pytest -p no:cacheprovider tests`.
+Triển khai Supabase: owner chạy `scripts/migrate_gw3_pg.py --runtime-role <role>`; dịch vụ dùng tài khoản vận hành + `CFPQ_GW3_MIGRATE=0`.

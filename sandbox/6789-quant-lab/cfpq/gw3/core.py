@@ -151,13 +151,22 @@ class _DB:
             self.conn.row_factory = sqlite3.Row
 
     def _connect(self):
-        # prepare_threshold=None: không dùng prepared statement (chạy được qua pooler); search_path cố định theo phiên
+        # prepare_threshold=None: không dùng prepared statement (chạy được qua pooler); search_path cố định theo phiên.
+        # ADDENDUM 01 (87783, 18/12): KHÔNG chạy DDL khi kết nối/kết nối lại — tài khoản vận hành quyền tối thiểu
+        # không có CREATE. Lược đồ do migration riêng (tài khoản owner) tạo: migrate_pg() / scripts/migrate_gw3_pg.py.
         self.conn = psycopg.connect(self._url, autocommit=True, prepare_threshold=None, row_factory=_pg_rows)
-        with self.conn.transaction():
-            self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (self._key,))
-            for stmt in _pg_schema_sql(self.schema)[:1]:
-                self.conn.execute(stmt)
         self.conn.execute(f"SET search_path TO {self.schema}")
+
+    def pg_state(self) -> dict:
+        """Trạng thái lược đồ đọc từ pg_catalog (không phụ thuộc quyền trên bảng, khác information_schema)."""
+        r = self._run("SELECT to_regnamespace(?) IS NOT NULL", (self.schema,)).fetchone()
+        tables = {t: self._run("SELECT to_regclass(?) IS NOT NULL", (f"{self.schema}.{t}",)).fetchone()[0]
+                  for t in TABLES}
+        fence = bool(tables["tasks"]) and bool(self._run(
+            "SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass(?) AND attname = 'fence' "
+            "AND attnum > 0 AND NOT attisdropped", (f"{self.schema}.tasks",)).fetchone()[0])
+        return {"schema": bool(r[0]), "tables": {k: bool(v) for k, v in tables.items()}, "fence": fence,
+                "complete": bool(r[0]) and all(tables.values()) and fence}
 
     def _ensure(self):
         if self.pg and self._tx_thread is None and (self.conn.closed or self.conn.broken):
@@ -211,19 +220,26 @@ class _DB:
                 self.conn.executemany(sql, rows)
 
     def executescript(self, script: str):
+        """SQLite: tạo lược đồ (tệp cục bộ, chính chủ). PostgreSQL: DDL chỉ qua migrate_pg_ddl()."""
         with self._lock:
             if self.pg:
-                with self.conn.transaction():
-                    self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (self._key,))
-                    for stmt in _pg_schema_sql(self.schema)[1:]:
-                        self.conn.execute(stmt)
-            else:
-                self.conn.executescript(script)
+                raise GatewayError("PostgreSQL: DDL chỉ chạy qua migration (migrate_pg) bằng tài khoản owner")
+            self.conn.executescript(script)
+
+    def migrate_pg_ddl(self) -> None:
+        """DDL cộng thêm, idempotent, dưới khoá advisory: schema, 4 bảng, chỉ mục, cột fence. Cần quyền owner."""
+        with self._lock:
+            with self.conn.transaction():
+                self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (self._key,))
+                for stmt in _pg_schema_sql(self.schema):
+                    self.conn.execute(stmt)
+                self.conn.execute(f"ALTER TABLE {self.schema}.tasks ADD COLUMN IF NOT EXISTS "
+                                  "fence INTEGER NOT NULL DEFAULT 0")
 
     def columns(self, table: str) -> set[str]:
-        if self.pg:
-            return {r[0] for r in self._run("SELECT column_name FROM information_schema.columns "
-                                            "WHERE table_schema=? AND table_name=?", (self.schema, table))}
+        if self.pg:   # pg_catalog: thấy cột kể cả khi tài khoản không có quyền SELECT trên bảng
+            return {r[0] for r in self._run("SELECT attname FROM pg_attribute WHERE attrelid = to_regclass(?) "
+                                            "AND attnum > 0 AND NOT attisdropped", (f"{self.schema}.{table}",))}
         return {r[1] for r in self.conn.execute(f"PRAGMA table_info({table})")}
 
     def close(self):
@@ -246,6 +262,47 @@ class _NotLeaseHolder(Exception):
         self.reason = reason
 
 
+_ROLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+# Quyền tối thiểu của tài khoản vận hành (đối chiếu mọi câu lệnh trong Gateway3): không DELETE, không TRUNCATE,
+# không DDL; reviews và audit chỉ ghi thêm (không UPDATE) → append-only được bảo đảm ở tầng CSDL.
+RUNTIME_GRANTS = {
+    "tasks": ("SELECT", "INSERT", "UPDATE"),
+    "workers": ("SELECT", "INSERT", "UPDATE"),
+    "reviews": ("SELECT", "INSERT"),
+    "audit": ("SELECT", "INSERT"),
+}
+
+
+def runtime_grant_sql(schema: str, role: str) -> list[str]:
+    if not _SCHEMA_NAME.match(schema) or not _ROLE_NAME.match(role):
+        raise GatewayError("Tên schema hoặc role không hợp lệ")
+    out = [f"GRANT USAGE ON SCHEMA {schema} TO {role}"]
+    out += [f"GRANT {', '.join(p)} ON {schema}.{t} TO {role}" for t, p in RUNTIME_GRANTS.items()]
+    out.append(f"GRANT USAGE ON SEQUENCE {schema}.audit_seq_seq TO {role}")   # BIGSERIAL của audit.seq
+    return out
+
+
+def migrate_pg(url: str, schema: str = "cfpq_gw3", runtime_role: str | None = None) -> dict:
+    """Migration PostgreSQL (chạy bằng tài khoản OWNER, tách khỏi dịch vụ): tạo lược đồ cộng thêm, idempotent,
+    không xoá gì; nếu có runtime_role thì cấp đúng quyền tối thiểu RUNTIME_GRANTS (không hơn)."""
+    if not is_pg_url(url):
+        raise GatewayError("migrate_pg chỉ dùng cho postgresql://")
+    db = _DB(url, schema)
+    try:
+        before = db.pg_state()
+        db.migrate_pg_ddl()
+        grants = []
+        if runtime_role:
+            grants = runtime_grant_sql(schema, runtime_role)
+            with db.conn.transaction():
+                db.conn.execute("SELECT pg_advisory_xact_lock(%s)", (db._key,))
+                for g in grants:
+                    db.conn.execute(g)
+        return {"schema": schema, "before": before, "after": db.pg_state(), "grants": grants}
+    finally:
+        db.close()
+
+
 class Gateway3:
     # Giới hạn dòng kiểm toán "nộp bị từ chối" cho cùng một việc (87783, 18/12, ghi chú thấp):
     # trong mỗi cửa sổ, quá REJECT_MAX dòng thì ghi một dòng REJECTIONS_THROTTLED rồi bỏ qua tới hết cửa sổ.
@@ -256,9 +313,13 @@ class Gateway3:
 
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
-                 known_ids: Callable[[str], bool] | None = None, pg_schema: str = "cfpq_gw3"):
+                 known_ids: Callable[[str], bool] | None = None, pg_schema: str = "cfpq_gw3",
+                 migrate: bool | None = None):
         """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại).
-        path: tệp SQLite, ":memory:", hoặc postgresql://… (lưu bền; bảng nằm trong schema pg_schema)."""
+        path: tệp SQLite, ":memory:", hoặc postgresql://… (lưu bền; bảng nằm trong schema pg_schema).
+        migrate (chỉ PostgreSQL, ADDENDUM 01): lược đồ đã đủ → KHÔNG phát lệnh DDL nào, chạy được với tài khoản quyền
+        tối thiểu. Lược đồ thiếu: migrate=False → từ chối, báo chạy migration owner; None/True → thử migration (cần
+        quyền owner; thiếu quyền → báo lỗi rõ, không chạy nửa chừng)."""
         self.known_ids = known_ids
         raw = str(path)
         self.clock = clock
@@ -270,9 +331,23 @@ class Gateway3:
         if not self.db.pg:
             self.db.execute("PRAGMA journal_mode=WAL" if raw != ":memory:" else "PRAGMA journal_mode=MEMORY")
             self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript(SCHEMA)
-        if "fence" not in self.db.columns("tasks"):   # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
-            self.db.execute("ALTER TABLE tasks ADD COLUMN fence INTEGER NOT NULL DEFAULT 0")
+        if self.db.pg:
+            st = self.db.pg_state()
+            if not st["complete"]:
+                if migrate is False:
+                    raise GatewayError(f"Lược đồ {pg_schema} chưa đủ ({st}) — chạy migration bằng tài khoản owner: "
+                                       "python scripts/migrate_gw3_pg.py (tài khoản vận hành không có quyền DDL)")
+                try:
+                    self.db.migrate_pg_ddl()
+                except Exception as e:
+                    if psycopg is not None and isinstance(e, psycopg.errors.InsufficientPrivilege):
+                        raise GatewayError(f"Lược đồ {pg_schema} chưa đủ và tài khoản hiện tại không có quyền DDL — "
+                                           "chạy migration bằng tài khoản owner (scripts/migrate_gw3_pg.py)") from None
+                    raise
+        else:
+            self.db.executescript(SCHEMA)
+            if "fence" not in self.db.columns("tasks"):   # di trú cộng thêm cho kho cũ (trước P0 fencing), không xoá gì
+                self.db.execute("ALTER TABLE tasks ADD COLUMN fence INTEGER NOT NULL DEFAULT 0")
 
     # ---------- kiểm toán ----------
     def _audit(self, event: str, task_id: str | None, data: dict) -> None:

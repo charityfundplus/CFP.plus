@@ -77,7 +77,8 @@ class WorkOrderIn(BaseModel):
 
 def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None = None,
                repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
-               legacy_shared_token: bool = False, upgrade_db: str | None = None) -> FastAPI:
+               legacy_shared_token: bool = False, upgrade_db: str | None = None,
+               gw3_migrate: bool | None = None) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -95,7 +96,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         guess = pathlib.Path(__file__).resolve().parents[3]
         repo_root = str(guess) if (guess / "registry").is_dir() else None
     id_catalog = catalog.build(repo_root)                   # chỉ ID hiện hữu + ID Human Governance đã nêu tên
-    gw = Gateway3(gw3_path, known_ids=lambda i: i in id_catalog and not id_catalog[i]["conflict_range"])
+    gw = Gateway3(gw3_path, known_ids=lambda i: i in id_catalog and not id_catalog[i]["conflict_range"],
+                  migrate=gw3_migrate)   # ADDENDUM 01: tài khoản vận hành quyền tối thiểu → gw3_migrate=False
 
     def auth(authorization: str = Header(default="")) -> None:
         if not token:
@@ -387,7 +389,9 @@ def app_from_env() -> FastAPI:
                       os.getenv("CFPQ_REPO_ROOT") or None,
                       hg_token=os.getenv("CFPQ_HG_TOKEN") or None,
                       legacy_shared_token=False,   # dịch vụ thật: không bao giờ dùng đường token chung cũ
-                      upgrade_db=os.getenv("CFPQ_UPGRADE_DB") or None)
+                      upgrade_db=os.getenv("CFPQ_UPGRADE_DB") or None,
+                      # CFPQ_GW3_MIGRATE=0: không bao giờ chạy DDL khi khởi động (migration riêng bằng owner)
+                      gw3_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_GW3_MIGRATE", ""), None))
 
 
 class IssueIn(BaseModel):
