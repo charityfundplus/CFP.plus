@@ -28,10 +28,12 @@ from tests.test_p0_gw3_fencing import *  # noqa: E402,F401,F403
 from tests.test_p0_gw3_rejection_audit import *  # noqa: E402,F401,F403
 from tests.test_p0_gw3_rejection_limits import *  # noqa: E402,F401,F403
 from tests.test_sbt_gw3 import *  # noqa: E402,F401,F403
+from tests.test_p6c_gw3_batch import *  # noqa: E402,F401,F403  (24.900 việc theo lô < 60s, chạy trên PG)
 
 # Bài 24.900 việc < 60 giây giữ nguyên, chạy trên SQLite (tests/test_sbt_gw3.py). Trên PostgreSQL
 # mỗi lệnh là một lượt mạng nên thời gian phụ thuộc độ trễ, không phải thuật toán; không hạ ngưỡng
-# để đạt PASS. Ở đây chỉ đo và ghi lại tốc độ thật trên PostgreSQL (test_pg_throughput_measured).
+# để đạt PASS. Trên PostgreSQL, mốc 24.900 việc < 60 giây được kiểm qua đường gộp lô
+# (test_gw3_batch_throughput_24900_tasks, cùng ngưỡng); đường từng việc được đo ở test_pg_throughput_measured.
 test_gw3_throughput_24900_tasks = pytest.mark.skip(
     reason="ngưỡng 60 giây áp cho SQLite; PostgreSQL đo riêng, không hạ chuẩn")(test_gw3_throughput_24900_tasks)
 

@@ -198,6 +198,18 @@ class _DB:
             self._ensure()
             return self._run(sql, params)
 
+    def executemany(self, sql: str, rows: list) -> None:
+        """Ghi nhiều dòng trong giao dịch đang mở (PG: một lượt gửi theo lô)."""
+        if not rows:
+            return
+        with self._lock:
+            self._ensure()
+            if self.pg:
+                with self.conn.cursor() as cur:
+                    cur.executemany(sql.replace("?", "%s"), rows)
+            else:
+                self.conn.executemany(sql, rows)
+
     def executescript(self, script: str):
         with self._lock:
             if self.pg:
@@ -271,6 +283,21 @@ class Gateway3:
         h = hashlib.sha256((prev + body).encode()).hexdigest()
         self.db.execute("INSERT INTO audit(ts,event,task_id,data,prev_hash,hash) VALUES(?,?,?,?,?,?)",
                         (ts, event, task_id, canonical_json(data), prev, h))
+
+    def _audit_many(self, entries: list[tuple[str, str | None, dict]]) -> None:
+        """Như _audit cho từng mục, theo đúng thứ tự: cùng công thức băm, mỗi dòng nối vào dòng trước."""
+        if not entries:
+            return
+        row = self.db.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+        prev = row["hash"] if row else GENESIS
+        rows = []
+        for event, task_id, data in entries:
+            ts = self.clock()
+            body = canonical_json({"ts": ts, "event": event, "task_id": task_id, "data": data})
+            h = hashlib.sha256((prev + body).encode()).hexdigest()
+            rows.append((ts, event, task_id, canonical_json(data), prev, h))
+            prev = h
+        self.db.executemany("INSERT INTO audit(ts,event,task_id,data,prev_hash,hash) VALUES(?,?,?,?,?,?)", rows)
 
     def verify_audit(self) -> dict:
         prev = GENESIS
@@ -479,6 +506,162 @@ class Gateway3:
         except Exception:
             self.db.execute("ROLLBACK")
             raise
+
+    # ---------- đường gộp lô (P6c): cùng luật, cùng sự kiện kiểm toán từng việc, ít giao dịch hơn ----------
+    BATCH_MAX = 5000
+
+    def submit_many(self, items: list[dict]) -> list[dict]:
+        """Nhận nhiều việc trong một giao dịch. Mỗi mục như submit(): kind, owner_sbt, payload, idem_key?, branch?,
+        max_attempts?. Cùng idem_key → trả việc cũ. Cùng nội dung đang chạy → mục đó REJECTED (OVERLAP), các mục
+        khác vẫn nhận. Mỗi việc mới có đúng một dòng TASK_SUBMITTED như submit()."""
+        if not 1 <= len(items) <= self.BATCH_MAX:
+            raise GatewayError(f"Số mục trong 1..{self.BATCH_MAX}")
+        prepared = []
+        for it in items:
+            kind, owner, payload = it["kind"], it["owner_sbt"], it["payload"]
+            branch, max_attempts = it.get("branch"), it.get("max_attempts", 3)
+            if not owner.isdigit():
+                raise GatewayError("owner_sbt phải là ID Số hiện hữu")
+            if self.known_ids is not None and not self.known_ids(owner):
+                raise GatewayError(f"owner_sbt {owner} không có trong danh mục ID hiện hữu")
+            if branch is not None and branch not in BRANCHES:
+                raise GatewayError(f"branch phải thuộc {BRANCHES}")
+            ck = sha256_of({"kind": kind, "owner": owner, "payload": payload})
+            prepared.append((kind, owner, payload, it.get("idem_key") or ck, ck, branch, max_attempts))
+        out: list[dict | None] = [None] * len(prepared)
+        self._tx()
+        try:
+            keys = [p[3] for p in prepared]
+            old = {}
+            for i in range(0, len(keys), 500):
+                part = keys[i:i + 500]
+                for r in self.db.execute(f"SELECT task_id, idem_key, status FROM tasks WHERE idem_key IN "
+                                         f"({','.join('?' * len(part))})", part):
+                    old[r["idem_key"]] = r
+            cks = sorted({p[4] for p in prepared})
+            active = set()
+            for i in range(0, len(cks), 500):
+                part = cks[i:i + 500]
+                active |= {r["content_key"] for r in self.db.execute(
+                    f"SELECT content_key FROM tasks WHERE status IN ('QUEUED','LEASED') AND content_key IN "
+                    f"({','.join('?' * len(part))})", part)}
+            rows, audits, seen = [], [], {}
+            for n, (kind, owner, payload, idem, ck, branch, max_attempts) in enumerate(prepared):
+                if idem in old:
+                    out[n] = {"task_id": old[idem]["task_id"], "status": old[idem]["status"], "duplicate": True}
+                    continue
+                if idem in seen:
+                    out[n] = {"task_id": seen[idem], "status": "QUEUED", "duplicate": True}
+                    continue
+                if ck in active:
+                    out[n] = {"task_id": None, "status": "REJECTED", "duplicate": False,
+                              "error": "OVERLAP: việc cùng nội dung đang chạy — chống chồng chéo"}
+                    continue
+                now = self.clock()
+                tid = "T-" + uuid.UUID(int=int(hashlib.sha256((idem + str(now)).encode()).hexdigest()[:32], 16)).hex[:16]
+                rows.append((tid, idem, ck, kind, owner, branch, canonical_json(payload), "QUEUED",
+                             max_attempts, now, now, now))
+                audits.append(("TASK_SUBMITTED", tid, {"kind": kind, "owner_sbt": owner, "branch": branch,
+                                                       "content_key": ck}))
+                seen[idem], out[n] = tid, {"task_id": tid, "status": "QUEUED", "duplicate": False}
+                active.add(ck)
+            self.db.executemany("INSERT INTO tasks(task_id,idem_key,content_key,kind,owner_sbt,branch,payload,status,"
+                                "max_attempts,not_before,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            self._audit_many(audits)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return out  # type: ignore[return-value]
+
+    def claim_many(self, worker_id: str, n: int, missions: frozenset[str] | set[str] | None = None) -> list[dict]:
+        """Như claim() nhưng giao tối đa n việc (không vượt max_leases) trong một giao dịch, mỗi việc một fence
+        và một dòng TASK_LEASED riêng."""
+        if not 1 <= n <= 16:
+            raise GatewayError("n trong 1..16")
+        self._tx()
+        try:
+            w = self.db.execute("SELECT * FROM workers WHERE worker_id=?", (worker_id,)).fetchone()
+            if not w:
+                raise GatewayError("Tác nhân chưa đăng ký")
+            self._reap_locked()
+            now = self.clock()
+            self.db.execute("UPDATE workers SET last_seen=? WHERE worker_id=?", (now, worker_id))
+            held = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_owner=?",
+                                   (worker_id,)).fetchone()[0]
+            k = min(n, w["max_leases"] - held)
+            if k <= 0:
+                self.db.execute("COMMIT")
+                return []
+            caps = json.loads(w["capabilities"])
+            marks = ",".join("?" * len(caps)) or "''"
+            extra, args = "", ()
+            if missions is not None:
+                ms = sorted(missions)
+                col = "(payload::json->>'mission_key')" if self.db.pg else "json_extract(payload, '$.mission_key')"
+                extra = f" AND {col} IN ({','.join('?' * len(ms)) or chr(39) * 2})"
+                args = tuple(ms)
+            picked = self.db.execute(
+                f"SELECT * FROM tasks WHERE status='QUEUED' AND not_before<=? AND kind IN ({marks}) "
+                f"AND (branch IS NULL OR branch=?){extra} ORDER BY created, task_id LIMIT ?",
+                (now, *caps, w["branch"], *args, k)).fetchall()
+            ups, audits, out = [], [], []
+            for row in picked:
+                fence = row["fence"] + 1
+                ups.append((worker_id, now + self.lease_s, worker_id, w["sbt_id"], now, fence, row["task_id"]))
+                audits.append(("TASK_LEASED", row["task_id"], {"worker_id": worker_id, "sbt_id": w["sbt_id"],
+                                                               "lease_until": now + self.lease_s, "fence": fence}))
+                out.append({**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED", "fence": fence})
+            self.db.executemany("UPDATE tasks SET status='LEASED', lease_owner=?, lease_until=?, executor=?, "
+                                "executor_sbt=?, updated=?, fence=? WHERE task_id=? AND status='QUEUED'", ups)
+            self._audit_many(audits)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return out
+
+    def complete_many(self, worker_id: str, results: list[tuple[str, dict, int | None]]) -> list[str]:
+        """Nộp nhiều kết quả (task_id, result, fence) trong một giao dịch. Mục nào không còn giữ lease hợp lệ hoặc sai
+        fence thì đi lại đường complete() riêng sau đó, nên vẫn bị từ chối và ghi kiểm toán như cũ.
+        Trả về trạng thái từng mục: REVIEW_REQUIRED hoặc thông báo từ chối."""
+        if not 1 <= len(results) <= 16:
+            raise GatewayError("Số mục trong 1..16")
+        ok_ids, retry, res = set(), [], ["REJECTED"] * len(results)
+        self._tx()
+        try:
+            ids = [t for t, _, _ in results]
+            rows = {r["task_id"]: r for r in self.db.execute(
+                f"SELECT * FROM tasks WHERE task_id IN ({','.join('?' * len(ids))})", ids)}
+            now = self.clock()
+            ups, audits = [], []
+            for i, (task_id, result, fence) in enumerate(results):
+                r = rows.get(task_id)
+                good = (r is not None and r["status"] == "LEASED" and r["lease_owner"] == worker_id
+                        and r["lease_until"] >= now and fence is not None and not isinstance(fence, bool)
+                        and fence == r["fence"] and task_id not in ok_ids)
+                if not good:
+                    retry.append((i, task_id, result, fence))
+                    continue
+                ok_ids.add(task_id)
+                res[i] = "REVIEW_REQUIRED"
+                ups.append((canonical_json(result), now, task_id))
+                audits.append(("TASK_RESULT", task_id, {"worker_id": worker_id, "result_sha256": sha256_of(result),
+                                                        "fence": fence}))
+            self.db.executemany("UPDATE tasks SET status='REVIEW_REQUIRED', result=?, lease_owner=NULL, "
+                                "lease_until=NULL, updated=? WHERE task_id=?", ups)
+            self._audit_many(audits)
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        for i, task_id, result, fence in retry:
+            try:
+                self.complete(task_id, worker_id, result, fence=fence)
+                res[i] = "REVIEW_REQUIRED"
+            except GatewayError as e:
+                res[i] = str(e)
+        return res
 
     def fail(self, task_id: str, worker_id: str, error: str, retryable: bool = True, fence: int | None = None) -> str:
         self._tx()
