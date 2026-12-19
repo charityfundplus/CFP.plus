@@ -23,21 +23,21 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 $base = if ($BaseUrl) { $BaseUrl.TrimEnd("/") } else { "https://raw.githubusercontent.com/charityfundplus/cfp.plus/$Commit/sandbox/windows-supervisor" }
 # Đường dẫn tương đối → SHA256 mong đợi (sinh lúc đóng gói; tệp nào lệch là dừng)
 $Files = [ordered]@{
-    "BAN-VA-v0.4.md" = "3aa34f2fa358f1336d197051948dabc0c638c04b945692e5ef412a32ca761ba3"
+    "BAN-VA-v0.4.md" = "9a9c9e0957b7fe3f6497051e52524da164661b41cad3c78b32ec4a8e606d0564"
     "README.md" = "6749a61994d6b043609ab5854cd79eb500803b64255dcf54d086afb9a69dd008"
     "backup-temporal-db.ps1" = "8d6652c720069c0e209408c6b432ae825c0db3c03f8306aa769c5ea6d4b1bc6c"
     "cfp_sqlite_backup.py" = "4411b85e247556eb1b97d4499ae60af750ddfbbc88ee25f365b168ae0cd49c4f"
     "diagnose.ps1" = "cb181a60d1de305ca3d60888cd842e3404dffcd37db5ee6cb65a4e450b19fd58"
     "discover-config.ps1" = "a8cae0d037e4b2fd249195d814ac2d741564147ea9b7e10b4972887e8b1f2455"
     "export-status.ps1" = "87a4aff6efbb0f9a2b1518a923a2e349e56774304c79c1198b7dbbcf40b0b543"
-    "register-supervisor.ps1" = "fcb2d6225ff3493e91e41407b4f247df01f05b89c89840109a227112b5ca6c00"
+    "register-supervisor.ps1" = "8bf6ea8c92b1b8bd26ba468407f5030f806f70aa2ffb21ef3819a23c5db7662d"
     "supervisor.example.json" = "2dccf2f7e6a8a053481df876ad7117513fbcb36a8ff040ef0aacd22b2d4d144a"
     "supervisor.ps1" = "cd88c8c38964fed7650c07b7c75b0b4077109dd8ad8aa3755f87082be244b22c"
     "test-recovery.ps1" = "b5d9d8dee98a23e41fee9b51735aaba3369e51d6a176173bc2d0008678222ea9"
     "nhan-dien-tien-trinh.ps1" = "c8c028379022d0336e03f6b9be6e1748a8bf18e10d7c2efdc33c18fa63abc6da"
     "giao-lenovo/kiem-db-dang-chay.ps1" = "d3166b7c516c25cbe63d7a43713419b35eefe3d81a1cf2c2b44b87bfe30781ea"
     "giao-lenovo/CHAY-GIAO-VIEC.ps1" = "88dc257716e4c5d3fac42d6aeb161dd9047688baa8df450032649b271b8f5f41"
-    "giao-lenovo/GIAO-VIEC.md" = "fa86bde182b52b981a70821b778c38cd3595e83b0b09f3b06f09c3862ff7868d"
+    "giao-lenovo/GIAO-VIEC.md" = "ab60dd8c3764bb58eb7691e5a4e87ba5625b1ed455e07b0ffe8abf06e33e9999"
 }
 $wc = New-Object Net.WebClient
 $bad = @()

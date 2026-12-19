@@ -2,6 +2,11 @@
 
 Nền: commit Supervisor của Claude Code `9edf680` trên `sandbox/cfp-backend-integration`. Trước khi nhánh được viết lại lịch sử (head mới 4d27571) commit này mang mã `6c9265a`; thư mục `sandbox/windows-supervisor` hai bên giống hệt. Bản vá đặt lên head `4d27571`.
 
+## Bản vá 0014 (19/12/2026, trên 0165e3e, theo 87783 trước khi đăng ký Supervisor chạy nền)
+- `register-supervisor.ps1` thêm cờ `-KhongTuChayLai`: không có nhịp gác 5 phút, không RestartCount; chỉ AtStartup (S4U) và AtLogOn. Không có cờ thì giữ nguyên hành vi cũ. Sau khi đăng ký in ra RestartCount và số kích hoạt để đối chiếu.
+- Không đổi supervisor.ps1 hay bộ chạy giao việc (vẫn 0.4.2.2). Chỉ chế độ Observe, không Enforce.
+- Kiểm bằng giả lập các lệnh Task Scheduler: S4U có 2 kích hoạt, RestartCount 0; Interactive 1 kích hoạt; không cờ thì 3 kích hoạt, RestartCount 999 như cũ.
+
 ## v0.4.2.2 (18/12/2026, bản vá 0013 trên bc59c15, theo hai ghi chú m4, m5 của 87783 khi PASS v0.4.2.1)
 - **m4, thay `supervisor.json` cũ không được làm mất tệp cũ.** Trước khi đổi tên: đọc SHA256 tệp cũ và bản mới vừa kiểm ĐẠT; bản `supervisor.cu-<giờ>.json` phải chưa tồn tại (không ghi đè). `Move-Item -ErrorAction Stop` trong try/catch; sau khi đổi tên, bản `.cu` phải có và đúng SHA256 tệp cũ; `Copy-Item -ErrorAction Stop`; sau khi chép, `supervisor.json` phải đúng SHA256 bản mới. Lỗi ở bất kỳ bước nào: đưa tệp cũ về chỗ cũ nếu đã chuyển, giữ nguyên tệp cũ, `step3.ok=false`, không chạy Observe. `tong-ket.json` ghi `step3.existing_config.sha256_old`, `sha256_new`, `backup_sha256`, `replace_ok`, `replace_error`, `restore`, `sha256_after`, `old_kept`.
 - **m5, bước 6 phải thuộc lần chạy này.** Lấy mã thoát bước 6 (`status_check.step6_exit_code`, `step6_error`) và kiểm `generated_utc7` của `status-lenovo.json` trong state không cũ hơn lúc lần chạy bắt đầu. `generated_utc7` do `export-status.ps1` ghi đến phút (UTC+7), nên so với lúc bắt đầu làm tròn xuống phút. Không đạt: YELLOW kèm lý do, không áp trần lên tệp cũ, không chép `status-lenovo.json/.md` cũ; `status-lenovo.json` công khai là tệp tóm tắt mức trần kèm `status_check`. Mã 0 thêm điều kiện `status_check.fresh`.
