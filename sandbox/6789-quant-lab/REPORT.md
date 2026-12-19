@@ -317,3 +317,21 @@ Toàn bộ: **362 kiểm thử • 298 đạt • 0 lỗi • 64 bỏ qua (Postg
 **PostgreSQL thật: NOT VERIFIED trong phiên này** (cài Postgres cục bộ bị chặn ở sandbox). 87783/Duet chạy:
 `CFPQ_TEST_PG_URL=postgresql+psycopg://<user tạo được role>@<host>:<port>/<db> python -m pytest -p no:cacheprovider tests`.
 Triển khai Supabase: owner chạy `scripts/migrate_gw3_pg.py --runtime-role <role>`; dịch vụ dùng tài khoản vận hành + `CFPQ_GW3_MIGRATE=0`.
+
+# P8 • Nhân rộng bằng cấu hình • việc định kỳ cho SLT và SPM (2026-12-19 UTC+7)
+
+Chỉ đạo Human Governance 19/12/2026 11:52 UTC+7: hoàn thiện 1 SBT, 1 Team SBT, Tổng Team 111 SBT; nhân rộng bằng cấu
+hình trên Backend chung; chuyển việc định kỳ sang SPM và SLT để tiết kiệm hạn mức AI.
+
+- `config/sbt_mau.json`: host (368), ba nhánh gốc và vai (6789 SLT, 6788 STT, 6776 SPM), số vị trí Team mỗi nhánh,
+  Tổng Team 111 (host + 110), khung nhân rộng, việc định kỳ của từng nhánh.
+- `scripts/build_sbt_368_sandbox.py <ra> [cấu hình]`: đọc cấu hình; nhân rộng = đổi `host` sang ID Số đã có trong danh
+  mục, không sửa mã. Chặn: host hoặc thành viên ngoài danh mục (không cấp ID mới), nhánh khác ba nhánh gốc, Team ngoài
+  1–4 vị trí, Tổng Team khác 111. Bản 368 mặc định cho kết quả như trước.
+- `scripts/dinh_ky.py <nhánh> <ra>`: chạy tất định các việc định kỳ của SLT (báo cáo giờ, dựng thử SBT) và SPM (kiểm
+  SHA256SUMS Backend và Link Mẫu 368); không phiên AI, không token, không ghi kho, không mạng. Có sẵn phép kiểm bảng
+  SHA256 ghim của lệnh một dòng Lenovo (`@ghim_lenovo`), dùng trên nhánh có gói Lenovo. Chưa đăng ký lịch nào:
+  Task Scheduler hay cron bật sau khi HUB 69 được nghiệm thu.
+- `tests/test_p8_nhan_rong_cau_hinh.py`: dựng trọn bộ cho host 69 bằng cấu hình, số vị trí Team theo cấu hình, chặn ID
+  mới và cấu hình sai, việc định kỳ đạt trên cây sạch, chặn script ngoài scripts/ và đường dẫn thoát ra ngoài, phát
+  hiện bảng ghim bị sửa. Không tự ACK: chờ 87783.

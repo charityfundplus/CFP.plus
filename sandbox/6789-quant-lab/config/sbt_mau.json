@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "mo_ta": "Cấu hình dựng 1 Siêu Bộ Tam, 1 Team Siêu Bộ Tam và Tổng Team 111 trên Backend chung (Sandbox, DRY-RUN). Nhân rộng = đổi host sang một ID Số đã có trong danh mục, không sửa mã.",
+    "nguyen_tac": "Không cấp ID mới (host và thành viên phải có sẵn trong danh mục, có trang, không thuộc dải xung đột). Không bỏ phiếu thay ai. Không tự ACK. SANDBOX PRACTICE GO • PRODUCTION NO GO.",
+    "nguon": "HG 17/12/2026: 368 là Siêu Bộ Tam mẫu; ba nhánh gốc 6789 (SLT), 6788 (STT), 6776 (SPM)."
+  },
+  "host": "368",
+  "nhanh": {"6789": "SLT", "6788": "STT", "6776": "SPM"},
+  "vi_tri_team_moi_nhanh": 2,
+  "tong_team": {"kind": "TONG_TEAM_111", "so_thanh_vien_ngoai_host": 110},
+  "khung_nhan_rong": ["TEAM_NGAY_366", "DU_AN_GOC_200", "LUOI_249x10x10"],
+  "viec_dinh_ky": {
+    "_ghi_chu": "Việc định kỳ chạy bằng script tất định, không cần phiên AI. Chỉ khai báo; chưa đăng ký Task Scheduler hay lịch nào (chờ nghiệm thu HUB 69).",
+    "6789": [
+      {"ma": "bao_cao_gio", "lenh": ["scripts/hourly_report.py"], "lich": "mỗi giờ"},
+      {"ma": "dung_thu_sbt", "lenh": ["scripts/build_sbt_368_sandbox.py", "{OUT}/dung-thu"], "lich": "mỗi ngày 05:00 UTC+7"}
+    ],
+    "6776": [
+      {"ma": "kiem_sha256sums", "lenh": ["@sha256sums", "SHA256SUMS"], "lich": "mỗi giờ"},
+      {"ma": "kiem_sha256sums_linkmau", "lenh": ["@sha256sums", "linkmau-368/SHA256SUMS"], "lich": "mỗi giờ"}
+    ]
+  }
+}

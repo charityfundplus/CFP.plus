@@ -9,7 +9,9 @@ thu". Không cấp ID mới.
 Không cấp execute_approved (cổng Human Governance tắt khi dựng), nên việc dừng ở "Đã giao, chờ nhận".
 Token operator sinh ngẫu nhiên mỗi lần chạy và không ghi ra đĩa; manifest không chứa token.
 
-Dùng:  python scripts/build_sbt_368_sandbox.py <thư_mục_ra_mới>
+Dùng:  python scripts/build_sbt_368_sandbox.py <thư_mục_ra_mới> [config/sbt_mau.json]
+
+Nhân rộng: chép config/sbt_mau.json, đổi "host" sang một ID Số đã có trong danh mục; không sửa mã.
 """
 
 from __future__ import annotations
@@ -25,9 +27,25 @@ from cfpq.api import create_app
 from cfpq.gw3 import KINDS
 from cfpq.sbt import catalog
 
-HOST = "368"
-BR = ("6789", "6788", "6776")
-SCALE = ("TEAM_NGAY_366", "DU_AN_GOC_200", "LUOI_249x10x10")
+CFG_DEFAULT = pathlib.Path(__file__).resolve().parents[1] / "config" / "sbt_mau.json"
+
+
+def load_cfg(path: str | pathlib.Path = CFG_DEFAULT) -> dict:
+    """Cấu hình nhân rộng (config/sbt_mau.json). Chỉ nhận ba nhánh gốc; không có trường nào tạo ID."""
+    cfg = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    if sorted(cfg["nhanh"]) != ["6776", "6788", "6789"]:
+        raise SystemExit("Cấu hình phải có đúng ba nhánh gốc 6789, 6788, 6776")
+    if not (1 <= int(cfg["vi_tri_team_moi_nhanh"]) <= 4):
+        raise SystemExit("vi_tri_team_moi_nhanh ngoài khoảng 1–4")
+    if int(cfg["tong_team"]["so_thanh_vien_ngoai_host"]) != 110:
+        raise SystemExit("Tổng Team 111 = host + 110 Siêu Bộ Tam")
+    return cfg
+
+
+_CFG = load_cfg()
+HOST = _CFG["host"]
+BR = tuple(_CFG["nhanh"])
+SCALE = tuple(_CFG["khung_nhan_rong"])
 
 
 UNASSIGNED = "Chưa chỉ định"                         # vị trí trống, không phải danh tính
@@ -44,15 +62,21 @@ def ok(r, code: int = 200) -> dict:
     return r.json()
 
 
-def main(out: pathlib.Path) -> dict:
+def main(out: pathlib.Path, cfg_path: str | pathlib.Path | None = None) -> dict:
+    global HOST, BR, SCALE
+    cfg = load_cfg(cfg_path or CFG_DEFAULT)
+    HOST, BR, SCALE = cfg["host"], tuple(cfg["nhanh"]), tuple(cfg["khung_nhan_rong"])
+    slots, n_members = int(cfg["vi_tri_team_moi_nhanh"]), int(cfg["tong_team"]["so_thanh_vien_ngoai_host"])
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} đã có dữ liệu, không ghi đè")
     out.mkdir(parents=True, exist_ok=True)
     repo = pathlib.Path(__file__).resolve().parents[3]
     cat = catalog.build(repo)
     if HOST not in cat or cat[HOST]["conflict_range"]:
-        raise SystemExit("368 không có trong danh mục hiện hữu")
-    members = sorted(i for i, v in cat.items() if v["has_page"] and not v["conflict_range"] and i != HOST)[:110]
+        raise SystemExit(f"{HOST} không có trong danh mục hiện hữu (không cấp ID mới)")
+    members = sorted(i for i, v in cat.items() if v["has_page"] and not v["conflict_range"] and i != HOST)[:n_members]
+    if len(members) != n_members:
+        raise SystemExit(f"Danh mục chỉ có {len(members)} ID có trang, cần {n_members} (không cấp ID mới)")
     op = secrets.token_urlsafe(24)
     c = TestClient(create_app(op, str(out / "gw3.sqlite"), f"sqlite:///{out / 'sbt.sqlite'}", str(repo)))
     OP = {"Authorization": f"Bearer {op}"}
@@ -62,7 +86,7 @@ def main(out: pathlib.Path) -> dict:
 
     # 1. Siêu Bộ Tam 368 + Team Siêu Bộ Tam (Team trong Team)
     ok(c.post("/sbt", json={"id": HOST, "leads": leads(HOST)}, headers=opw()), 201)
-    sup = {b: [{"agent": f"{UNASSIGNED} • {b} • vị trí {k}", "role": "vị trí trống, chờ chỉ định"} for k in (1, 2)]
+    sup = {b: [{"agent": f"{UNASSIGNED} • {b} • vị trí {k}", "role": "vị trí trống, chờ chỉ định"} for k in range(1, slots + 1)]
            for b in BR}
     ok(c.put(f"/sbt/{HOST}/team", json={"support": sup}, headers=opw()))
 
@@ -74,7 +98,7 @@ def main(out: pathlib.Path) -> dict:
 
     # Tạo nhiệm vụ chỉ qua cổng Human Governance (write_noncanonical). Bản dựng thử chạy với cổng HG đóng,
     # nên không tạo nhiệm vụ: ghi lại rằng token trưởng nhánh bị từ chối và nhiệm vụ chờ Human Governance.
-    m_try = c.post(f"/sbt/{HOST}/missions", json={"title": "Website và Link Mẫu 368 (mẫu)"}, headers=tok["6789"])
+    m_try = c.post(f"/sbt/{HOST}/missions", json={"title": f"Website và Link Mẫu {HOST} (mẫu)"}, headers=tok["6789"])
     if m_try.status_code != 403:
         raise SystemExit(f"token trưởng nhánh tạo được nhiệm vụ ({m_try.status_code}) — trái THIET-KE điểm 1")
     mission = {"status": "CHO_HUMAN_GOVERNANCE", "lead_token_http": m_try.status_code}
@@ -95,7 +119,7 @@ def main(out: pathlib.Path) -> dict:
 
     # 4. Giao việc qua Gateway 3.0 (chờ nhận: nhận việc cần execute_approved do Human Governance cấp)
     kind = sorted(KINDS)[0]
-    task = ok(c.post(f"/sbt/{HOST}/gw3/tasks", json={"kind": kind, "seed": 368, "idem_key": "sandbox-368-1"},
+    task = ok(c.post(f"/sbt/{HOST}/gw3/tasks", json={"kind": kind, "seed": 368, "idem_key": f"sandbox-{HOST}-1"},
                      headers=tok["6789"]))
     hg = c.post("/auth/hg-grants", json={"credential_id": "x", "scope": "execute_approved", "hg_ref": "x"})
 
@@ -133,15 +157,19 @@ def main(out: pathlib.Path) -> dict:
     (out / "site" / HOST / "office.html").write_text(c.get(f"/sbt/{HOST}/office/page", headers=OP).text,
                                                      encoding="utf-8")
     prof = ok(c.get(f"/sbt/{HOST}/office", headers=OP))
-    (out / "office_368.json").write_text(json.dumps(prof, ensure_ascii=False, indent=1), encoding="utf-8")
-    (out / "report_368.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / f"office_{HOST}.json").write_text(json.dumps(prof, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / f"report_{HOST}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     handoff = ok(c.get(f"/sbt/{HOST}/handoff", headers=OP))      # chưa có việc kiểm chứng thì gói bàn giao trống
-    (out / "handoff_368.json").write_text(json.dumps(handoff, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / f"handoff_{HOST}.json").write_text(json.dumps(handoff, ensure_ascii=False, indent=1), encoding="utf-8")
     sbt = ok(c.get(f"/sbt/{HOST}", headers=OP))
+    # HG 19/12/2026: Một ID Số = Một Link Mẫu = Một SBT = Một Team chủ nhà
+    one = {"id_so": HOST, "link_mau": sbt["link_mau"], "sbt": sbt["id"], "team_chu_nha": sbt["host_team"]}
+    if not (sbt["id"] == sbt["host_team"] == HOST and sbt["link_mau"].rstrip("/").rsplit("/", 1)[-1] == HOST):
+        raise SystemExit(f"Vi phạm Một ID Số = Một Link Mẫu = Một SBT = Một Team chủ nhà: {one}")
     dec_now = ok(c.get(f"/sbt/decisions/{dec['decision_key']}", headers=tok["6789"]))
     manifest = {
         "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO • không chứa token",
-        "host": HOST, "host_source": cat[HOST]["sources"], "host_in_registry_page": cat[HOST]["has_page"],
+        "host": HOST, "mot_id_mot_link_mot_sbt_mot_team": one, "host_source": cat[HOST]["sources"], "host_in_registry_page": cat[HOST]["has_page"],
         "sbt": {k: sbt[k] for k in ("id", "host_team", "link_mau", "website", "branches", "team")},
         "mission": mission, "decision": {"key": dec["decision_key"], "outcome": dec_now["outcome"],
                                                      "votes": len(dec_now["votes"])},
@@ -160,4 +188,5 @@ def main(out: pathlib.Path) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(pathlib.Path(sys.argv[1])), ensure_ascii=False, indent=1)[:4000])
+    cfg_arg = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    print(json.dumps(main(pathlib.Path(sys.argv[1]), cfg_arg), ensure_ascii=False, indent=1)[:4000])
