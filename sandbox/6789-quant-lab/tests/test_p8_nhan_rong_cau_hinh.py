@@ -73,6 +73,17 @@ def test_config_cannot_create_new_id(tmp_path):
         b.main(tmp_path / "o", _cfg(tmp_path, host=new_id))
 
 
+def test_host_without_registry_page_is_refused_except_hg_approved_368(tmp_path):
+    """87783 m1 (P8 1120b30): ID có trong danh mục nhưng chưa có trang (22682) không được dựng Link Mẫu."""
+    cat = catalog.build(REPO)
+    assert "22682" in cat and not cat["22682"]["has_page"] and not cat["368"]["has_page"]
+    b = _load("b_nopage", "scripts/build_sbt_368_sandbox.py")
+    with pytest.raises(SystemExit, match="chưa có trang"):
+        b.main(tmp_path / "o", _cfg(tmp_path, host="22682"))
+    assert not (tmp_path / "o" / "site").exists()
+    assert set(b.HG_HOST_NO_PAGE) == {"368"}                     # ngoại lệ duy nhất, chỉ đổi được bằng mã
+
+
 @pytest.mark.parametrize("bad", [{"nhanh": {"6789": "SLT", "6788": "STT"}},
                                  {"nhanh": {"6789": "SLT", "6788": "STT", "6776": "SPM", "9999": "X"}},
                                  {"vi_tri_team_moi_nhanh": 0},

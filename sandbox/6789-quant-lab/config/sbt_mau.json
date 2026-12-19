@@ -1,7 +1,7 @@
 {
   "_meta": {
     "mo_ta": "Cấu hình dựng 1 Siêu Bộ Tam, 1 Team Siêu Bộ Tam và Tổng Team 111 trên Backend chung (Sandbox, DRY-RUN). Nhân rộng = đổi host sang một ID Số đã có trong danh mục, không sửa mã.",
-    "nguyen_tac": "Không cấp ID mới (host và thành viên phải có sẵn trong danh mục, có trang, không thuộc dải xung đột). Không bỏ phiếu thay ai. Không tự ACK. SANDBOX PRACTICE GO • PRODUCTION NO GO.",
+    "nguyen_tac": "Không cấp ID mới (host và thành viên phải có sẵn trong danh mục, có trang, không thuộc dải xung đột; riêng host 368 chưa có trang được Human Governance duyệt làm mẫu 17/12/2026, ghi cứng trong mã). Không bỏ phiếu thay ai. Không tự ACK. SANDBOX PRACTICE GO • PRODUCTION NO GO.",
     "nguon": "HG 17/12/2026: 368 là Siêu Bộ Tam mẫu; ba nhánh gốc 6789 (SLT), 6788 (STT), 6776 (SPM)."
   },
   "host": "368",

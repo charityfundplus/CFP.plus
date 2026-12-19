@@ -30,6 +30,10 @@ from cfpq.sbt import catalog
 CFG_DEFAULT = pathlib.Path(__file__).resolve().parents[1] / "config" / "sbt_mau.json"
 
 
+# Chủ nhà chưa có trang trong Registry nhưng Human Governance đã duyệt làm mẫu (không mở rộng qua cấu hình).
+HG_HOST_NO_PAGE = {"368": "HG 17/12/2026: 368 là Siêu Bộ Tam mẫu trong Sandbox, Team chủ nhà theo PR #261"}
+
+
 def load_cfg(path: str | pathlib.Path = CFG_DEFAULT) -> dict:
     """Cấu hình nhân rộng (config/sbt_mau.json). Chỉ nhận ba nhánh gốc; không có trường nào tạo ID."""
     cfg = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
@@ -74,6 +78,9 @@ def main(out: pathlib.Path, cfg_path: str | pathlib.Path | None = None) -> dict:
     cat = catalog.build(repo)
     if HOST not in cat or cat[HOST]["conflict_range"]:
         raise SystemExit(f"{HOST} không có trong danh mục hiện hữu (không cấp ID mới)")
+    if not cat[HOST]["has_page"] and HOST not in HG_HOST_NO_PAGE:
+        raise SystemExit(f"{HOST} chưa có trang trong Registry: không dựng Link Mẫu cho ID chưa có trang "
+                         "(Một ID Số = Một Link Mẫu)")
     members = sorted(i for i, v in cat.items() if v["has_page"] and not v["conflict_range"] and i != HOST)[:n_members]
     if len(members) != n_members:
         raise SystemExit(f"Danh mục chỉ có {len(members)} ID có trang, cần {n_members} (không cấp ID mới)")
