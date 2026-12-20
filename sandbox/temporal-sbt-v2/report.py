@@ -19,8 +19,6 @@ def build_report(cfg, base_dir=None):
         f"- Có ID Số Sống thật: {s['co_id_that']} • Chờ Registry: {s['cho_registry']}",
         f"- WAV local: {s['wav_local'] if s['wav_local'] is not None else 'chưa có cột wav trong nguồn'}",
         f"- File lời đa ngôn ngữ thật: {lang_files} (tổng {sum(lang_files.values())})",
-        f"- Mục tiêu 1.110 SBT: hiện có {s['tong_tac_pham']} hồ sơ tác phẩm, "
-        f"còn thiếu {cfg['registry']['target_sbt'] - s['tong_tac_pham']} nút chờ Registry cấp ID thật",
         f"- Namespace: {cfg['temporal']['namespace']} • Task Queue: {len(cfg['task_queues'])}",
         f"- Server local: {cfg['temporal']['server_local']} • Server cloud: "
         f"{cfg['temporal']['server_cloud'] or 'CHƯA CẤU HÌNH (điểm nghẽn truy cập VPS Boston 2)'}",

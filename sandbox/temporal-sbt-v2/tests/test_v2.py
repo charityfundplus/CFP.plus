@@ -123,6 +123,12 @@ class TestGateway3Bridge(unittest.TestCase):
             summarize([{"ten": "A"}, {"ten": "A"}])
         with self.assertRaises(ValueError):
             summarize([{"ten": " "}])
+        import unicodedata
+        nfd = unicodedata.normalize("NFD", "Hồi Chuông Cảnh Báo")
+        with self.assertRaises(ValueError):                         # 87783 b10: cùng tên, khác cách mã hoá dấu
+            summarize([{"ten": "Hồi Chuông Cảnh Báo"}, {"ten": nfd}])
+        for cho in ("Chờ Registry", "CHỜ REGISTRY", unicodedata.normalize("NFD", "chờ Registry")):
+            self.assertEqual(summarize([{"tac_pham": "A", "id_so_song": cho}])["co_id_that"], 0, cho)
         s = summarize([{"tac_pham": "A", "id_so_song": "chờ Registry", "wav": "WAV local", "phan_loai": "x"},
                        {"tac_pham": "B", "id_so_song": "12345", "wav": "", "phan_loai": "x"}])
         self.assertEqual((s["co_id_that"], s["cho_registry"], s["wav_local"]), (1, 1, 1))
@@ -352,7 +358,8 @@ class TestRegistry(unittest.TestCase):
         cfg = load_config(); cfg["registry"]["csv_path"] = CSV
         txt = build_report(cfg)
         self.assertIn("Tác phẩm trong Registry CSV: 14", txt)
-        self.assertIn("còn thiếu 1096 nút", txt)
+        # 87783 b10: 14 tác phẩm không phải nút SBT; báo cáo không trừ vào 1.110 (10 Chương + 100 Con + 1.000 Cháu).
+        self.assertNotIn("1.110", txt); self.assertNotIn("nút", txt)
 
 
 if __name__ == "__main__":
