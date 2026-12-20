@@ -59,7 +59,9 @@ def tok(c, agent, sbt, branch, role="", mission=""):
 def leased_task(app, c):
     """Giao 1 việc bằng token tác nhân rồi để tác nhân nhận và 'treo' (lease quá hạn)."""
     lead = tok(c, "Lead SLT", "368", "6789")
-    m = c.post("/sbt/368/missions", json={"title": "Kiểm thử điều phối"}, headers=lead).json()["mission_key"]
+    # Tạo nhiệm vụ chỉ qua cổng Human Governance (cách A, có từ P3 sau 18/12): bước chuẩn bị, điều kiện kiểm không đổi.
+    from tests.test_p3_agent_auth import hg_mission
+    m = hg_mission(c, lead, "368", "Kiểm thử điều phối").json()["mission_key"]
     ex = tok(c, "6789-SBT-0", "368", "6789", role="executor", mission=m)
     assert c.post("/gw3/workers", json={"worker_id": "6789-SBT-0", "sbt_id": "368", "branch": "6789",
                                         "capabilities": ["selftest"]}, headers=ex).status_code == 200
