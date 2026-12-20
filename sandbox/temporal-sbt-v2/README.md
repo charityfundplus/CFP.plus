@@ -26,7 +26,9 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
   ReviewedFail ghi đúng hàng việc của Team (n1). Mỗi lịch có khoá `team` chọn hàng việc của Team sở hữu (mặc định
   điều phối 505; ra_soat_registry → registry_87728, 505 đồng ý 20/12 21:54Z).
 - Registry 14 tác phẩm: đặt CFP_REGISTRY_CSV tới danh sách nguồn Google Doc (stt, ten, ho_so_google_doc_id,
-  trang_thai_loi). Chưa bài nào có ID Số: tính chờ Registry, không gán ID mới; cột không có thì báo chưa có. Test n2 so đúng ghi chú kiểm chứng thật, last_error và câu dự phòng.
+  trang_thai_loi). Chưa bài nào có ID Số: tính chờ Registry, không gán ID mới; cột không có thì báo chưa có.
+  So "chờ" không phân biệt hoa thường, tên so sau chuẩn hoá NFC. Tác phẩm không phải nút SBT: báo cáo không
+  trừ vào 1.110 SBT nền (10 Chương + 100 Con + 1.000 Cháu) (87783 b10). Test n2 so đúng ghi chú kiểm chứng thật, last_error và câu dự phòng.
 - Namespace default hiện có; phân luồng bằng Task Queue theo Team (config.yaml task_queues).
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
 - Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua

@@ -51,7 +51,6 @@ resources:
     credit_budget: 0      # tạm ngưng chi phí: không credit
 registry:
   csv_path: "${CFP_REGISTRY_CSV:-../../10-tong-team-sbt-muse/16-ra-soat-14-tac-pham-2026-12-20.csv}"
-  target_sbt: 1110
 adapters:
   hub69: {enabled: false, dry_run: true, url: "${HUB69_URL:-}"}
   gateway30: {enabled: false, dry_run: true, url: "${GATEWAY30_URL:-}"}

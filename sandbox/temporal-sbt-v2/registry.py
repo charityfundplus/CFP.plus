@@ -2,7 +2,7 @@
 Nhận hai dạng CSV: bản rà soát cũ (tac_pham, id_so_song, wav, phan_loai) và danh sách nguồn Google Doc
 (stt, ten, ho_so_google_doc_id, trang_thai_loi; 20/12/2026). Cột nào không có thì báo None (chưa có trong nguồn),
 không tự suy ra; bài không có ID Số Sống tính là chờ Registry, không cấp ID mới."""
-import csv
+import csv, unicodedata
 from collections import Counter
 
 
@@ -11,13 +11,18 @@ def load_registry(csv_path):
         return list(csv.DictReader(f))
 
 
+def _nfc(v):
+    return unicodedata.normalize("NFC", v or "").strip()
+
+
 def _ten(r):
-    return (r.get("tac_pham") or r.get("ten") or "").strip()
+    return _nfc(r.get("tac_pham") or r.get("ten"))
 
 
 def _id(r):
-    v = (r.get("id_so_song") or "").strip()
-    return v if v and "chờ" not in v else ""
+    # 87783 b10: "Chờ Registry", "CHỜ" hay dấu mã hoá khác đều là chưa có ID (so không phân biệt hoa thường, NFC).
+    v = _nfc(r.get("id_so_song"))
+    return v if v and "chờ" not in v.casefold() else ""
 
 
 def summarize(rows):
@@ -25,7 +30,7 @@ def summarize(rows):
     ten = [_ten(r) for r in rows]
     if any(not t for t in ten):
         raise ValueError("Registry CSV có dòng thiếu tên tác phẩm")
-    if len(set(ten)) != len(ten):
+    if len({t.casefold() for t in ten}) != len(ten):   # NFC + không phân biệt hoa thường (87783 b10)
         raise ValueError("Registry CSV có tên tác phẩm trùng")
     return {
         "tong_tac_pham": len(rows),
