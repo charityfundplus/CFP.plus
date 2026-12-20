@@ -755,6 +755,33 @@ def test_home_five_groups_show_d_and_v(world):
             assert f"<strong>Nhóm {g}</strong>" in r.text, (path, g)
 
 
+def test_five_groups_grid_consistent_on_intro_pages(world):
+    """HG 20/12/2026 22:24Z mục 2: lưới 5 Nhóm trên /, /69/, /000/, /0123456789/ dùng cùng tên D & V • 000 • 135 • 246 • 789
+    và cùng cặp tên → liên kết: D & V → /0/, 000 → /000/ (theo trang chủ đã đạt). Nhóm 135/246/789 nếu có liên kết thì dẫn
+    tới Chương đầu của nhóm hoặc bản đồ /0123456789/. Không còn "Nhóm V"/"Nhóm 0" hay "V • 0 • 135"."""
+    import re
+    c = _anon(world)
+    card = re.compile(r'<(a|div) class="chapter-card"(?: href="([^"]*)")?><span class="chapter-id">([^<]*)</span>'
+                      r'<strong>Nhóm ([^<]*)</strong>')
+    must = {"D &amp; V": "/0/", "000": "/000/"}
+    allowed = {"135": {"/1/", "/0123456789/"}, "246": {"/2/", "/0123456789/"}, "789": {"/7/", "/0123456789/"}}
+    for path in ("/", "/69/", "/000/", "/0123456789/"):
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert "<strong>Nhóm V</strong>" not in r.text and "<strong>Nhóm 0</strong>" not in r.text, path
+        assert "V • 0 • 135" not in r.text, path
+        cards = {}
+        for tag, href, cid, name in card.findall(r.text):
+            if cid == name and (cid in must or cid in allowed):
+                assert cid not in cards, (path, cid)
+                cards[cid] = href if tag == "a" else None
+        assert set(cards) == set(must) | set(allowed), (path, sorted(cards))
+        for cid, href in must.items():
+            assert cards[cid] == href, (path, cid, cards[cid])
+        for cid, hrefs in allowed.items():
+            assert cards[cid] is None or cards[cid] in hrefs, (path, cid, cards[cid])
+
+
 def test_sandbox_website_flag_off(urls, monkeypatch):
     monkeypatch.setenv("CFP_SANDBOX_WEBSITE", "0")
     c = client(stores(urls))
