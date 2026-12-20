@@ -335,3 +335,17 @@ hình trên Backend chung; chuyển việc định kỳ sang SPM và SLT để t
 - `tests/test_p8_nhan_rong_cau_hinh.py`: dựng trọn bộ cho host 69 bằng cấu hình, số vị trí Team theo cấu hình, chặn ID
   mới và cấu hình sai, việc định kỳ đạt trên cây sạch, chặn script ngoài scripts/ và đường dẫn thoát ra ngoài, phát
   hiện bảng ghim bị sửa. Không tự ACK: chờ 87783.
+
+# P9 • Gateway 3.0 • gia hạn lease và chống thực thi lại cho Temporal V2 (2026-12-21 UTC+7)
+
+Quyết định Human Governance 20/12/2026 (03:19 UTC+7): Temporal V2 (gói 6873 Muse) gọi vào Gateway 3.0, không dựng
+kho lease thứ hai.
+- `Gateway3.renew(task_id, worker_id, fence)`: chỉ chủ lease còn hạn, đúng fence; lease mới = bây giờ + lease_s, không
+  cộng dồn; ghi LEASE_RENEWED. Bị từ chối (sai fence, không phải chủ, hết hạn, việc không ở LEASED) thì ghi kiểm toán
+  như /result và không đổi gì. Ngừng heartbeat thì lease hết hạn, reap xếp lại như cũ.
+- `POST /gw3/tasks/{id}/renew` {worker_id, fence}: cùng cổng kiểm như /result (token đúng tác nhân, vai executor,
+  fence số nguyên >= 1).
+- Việc đã xong (REVIEW_REQUIRED, REVIEWED_PASS) không được xếp lại: submit/submit_many cùng nội dung với idem_key khác
+  → ALREADY_DONE. Cùng idem_key vẫn trả việc cũ. REVIEWED_FAIL, BLOCKED làm lại được.
+- Không bảng mới, không cột mới, không quyền DB mới, không namespace, không VPS.
+- tests/test_p9_gw3_lease_renew.py (9 ca), chạy cả PG qua test_p6_gw3_pg.py.

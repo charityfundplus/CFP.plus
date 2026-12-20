@@ -50,6 +50,11 @@ class Gw3TaskIn(BaseModel):
     mission_key: str = Field(default="", max_length=36)
 
 
+class Gw3RenewIn(BaseModel):
+    worker_id: str
+    fence: Any = None          # kiểm kiểu trong handler như /result
+
+
 class Gw3ResultIn(BaseModel):
     worker_id: str
     # bắt buộc: số nguyên >= 1 nhận từ /claim (P0 F1). Kiểu được kiểm trong handler để mọi giá trị sai
@@ -296,6 +301,28 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
             return {"status": _g(gw.fail, task_id, body.worker_id, body.error, fence=body.fence)}
         _g(gw.complete, task_id, body.worker_id, body.result or {}, fence=body.fence)
         return {"status": "REVIEW_REQUIRED"}
+
+    @app.post("/gw3/tasks/{task_id}/renew")
+    def gw3_renew(task_id: str, body: Gw3RenewIn, p=Depends(who("execute_approved"))) -> dict:
+        """Gia hạn lease (heartbeat). Cùng cổng kiểm như /result: token đúng tác nhân, đúng vai executor của việc,
+        fence hợp lệ; mọi lần bị từ chối với việc có thật đều có dòng kiểm toán."""
+        f = body.fence
+        valid = isinstance(f, int) and not isinstance(f, bool) and f >= 1
+        logged = f if valid else None
+        try:
+            _same(p, body.worker_id)
+        except HTTPException:
+            gw.record_rejected_result(task_id, p.agent, "RENEW_TOKEN_NOT_FOR_WORKER", logged)
+            raise
+        try:
+            _role_on_task(p, "executor", task_id)
+        except HTTPException:
+            gw.record_rejected_result(task_id, body.worker_id, "RENEW_NOT_TASK_EXECUTOR", logged)
+            raise
+        if not valid:
+            gw.record_rejected_result(task_id, body.worker_id, "RENEW_INVALID_FENCE")
+            raise HTTPException(422, "fence phải là số nguyên >= 1 nhận từ /claim")
+        return _g(gw.renew, task_id, body.worker_id, fence=f)
 
     @app.post("/gw3/tasks/{task_id}/review")
     def gw3_review(task_id: str, body: Gw3ReviewIn, p=Depends(who("execute_approved"))) -> dict:

@@ -30,6 +30,9 @@ from ..core import ModelError, canonical_json, sha256_of
 
 STATUSES = ("QUEUED", "LEASED", "REVIEW_REQUIRED", "REVIEWED_PASS", "REVIEWED_FAIL", "BLOCKED")
 ACTIVE = ("QUEUED", "LEASED")
+# Đã xong (chờ kiểm hoặc đạt): cùng nội dung không được xếp lại để thực thi lần nữa. REVIEWED_FAIL, BLOCKED làm lại được.
+DONE = ("REVIEW_REQUIRED", "REVIEWED_PASS")
+DONE_SQL = "('REVIEW_REQUIRED','REVIEWED_PASS')"
 BRANCHES = ("6789", "6788", "6776")
 GENESIS = "0" * 64
 
@@ -446,6 +449,11 @@ class Gateway3:
         tid = "T-" + uuid.UUID(int=int(hashlib.sha256((idem_key + str(now)).encode()).hexdigest()[:32], 16)).hex[:16]
         self._tx()
         try:
+            done = self.db.execute(f"SELECT task_id, status FROM tasks WHERE content_key=? AND status IN {DONE_SQL} "
+                                   "ORDER BY created LIMIT 1", (content_key,)).fetchone()
+            if done:
+                raise GatewayError(f"ALREADY_DONE: việc cùng nội dung đã xong ({done['task_id']}, {done['status']}) "
+                                   "— không thực thi lại")
             self.db.execute("INSERT INTO tasks(task_id,idem_key,content_key,kind,owner_sbt,branch,payload,status,"
                             "max_attempts,not_before,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                             (tid, idem_key, content_key, kind, owner_sbt, branch, canonical_json(payload),
@@ -456,6 +464,9 @@ class Gateway3:
         except _INTEGRITY as e:
             self.db.execute("ROLLBACK")
             raise GatewayError("OVERLAP: việc cùng nội dung đang chạy — chống chồng chéo") from e
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
         return {"task_id": tid, "status": "QUEUED", "duplicate": False}
 
     def claim(self, worker_id: str, missions: frozenset[str] | set[str] | None = None) -> dict | None:
@@ -562,6 +573,27 @@ class Gateway3:
         self.record_rejected_result(task_id, worker_id, reason, fence)
         raise GatewayError(f"Tác nhân không giữ lease hợp lệ (hết hạn hoặc không phải chủ) • {reason}")
 
+    def renew(self, task_id: str, worker_id: str, fence: int | None = None) -> dict:
+        """Gia hạn lease (heartbeat của bước chạy dài, Temporal V2 gọi định kỳ). Chỉ chủ lease còn hạn, đúng fence;
+        lease mới = bây giờ + lease_s (không cộng dồn). Ngừng heartbeat thì lease hết hạn và reap xếp lại như cũ."""
+        self._tx()
+        try:
+            self._own_lease(task_id, worker_id, fence)
+            until = self.clock() + self.lease_s
+            self.db.execute("UPDATE tasks SET lease_until=?, updated=? WHERE task_id=?", (until, self.clock(), task_id))
+            self._audit("LEASE_RENEWED", task_id, {"worker_id": worker_id, "fence": fence, "lease_until": until})
+            self.db.execute("COMMIT")
+        except _StaleFence as e:
+            self.db.execute("ROLLBACK")
+            self._reject_stale(task_id, worker_id, fence, e.current)
+        except _NotLeaseHolder as e:
+            self.db.execute("ROLLBACK")
+            self._reject_not_holder(task_id, worker_id, fence, e.reason)
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return {"task_id": task_id, "lease_until": until, "fence": fence}
+
     def complete(self, task_id: str, worker_id: str, result: dict, fence: int | None = None) -> None:
         """fence: số nhận từ claim(); bắt buộc. Kết quả của lần giao cũ (kể cả cùng worker_id) bị từ chối."""
         self._tx()
@@ -620,6 +652,12 @@ class Gateway3:
                 active |= {r["content_key"] for r in self.db.execute(
                     f"SELECT content_key FROM tasks WHERE status IN ('QUEUED','LEASED') AND content_key IN "
                     f"({','.join('?' * len(part))})", part)}
+            done = set()
+            for i in range(0, len(cks), 500):
+                part = cks[i:i + 500]
+                done |= {r["content_key"] for r in self.db.execute(
+                    f"SELECT content_key FROM tasks WHERE status IN {DONE_SQL} AND content_key IN "
+                    f"({','.join('?' * len(part))})", part)}
             rows, audits, seen = [], [], {}
             for n, (kind, owner, payload, idem, ck, branch, max_attempts) in enumerate(prepared):
                 if idem in old:
@@ -627,6 +665,10 @@ class Gateway3:
                     continue
                 if idem in seen:
                     out[n] = {"task_id": seen[idem], "status": "QUEUED", "duplicate": True}
+                    continue
+                if ck in done:
+                    out[n] = {"task_id": None, "status": "REJECTED", "duplicate": False,
+                              "error": "ALREADY_DONE: việc cùng nội dung đã xong — không thực thi lại"}
                     continue
                 if ck in active:
                     out[n] = {"task_id": None, "status": "REJECTED", "duplicate": False,
