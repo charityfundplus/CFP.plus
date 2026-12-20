@@ -15,7 +15,9 @@ Vòng đời: QUEUED → LEASED → REVIEW_REQUIRED → REVIEWED_PASS | REVIEWED
 
 from __future__ import annotations
 
+import collections
 import hashlib
+import heapq
 import json
 import pathlib
 import re
@@ -542,45 +544,97 @@ class Gateway3:
                 out.append(("team", host, t))
         return out
 
-    def _hm_usage(self, scope: str, key: str, now: float, recent: list[tuple[str, str]] | None = None) -> dict:
-        """Đang chạy (LEASED) và số lần nhận việc trong 60 phút trượt của một phạm vi. Đếm từ bảng có sẵn
+    def _hm_json(self, field: str) -> str:
+        return f"(data::json->>'{field}')" if self.db.pg else f"json_extract(data, '$.{field}')"
+
+    def _hm_floor_seq(self, now: float) -> int:
+        """Cận dưới seq của cửa sổ 60 phút (đo tải 20/12: quét cả bảng audit mỗi lần nhận việc làm chậm dần theo cỡ
+        nhật ký). Mỗi lần chỉ dò tiếp từ cận cũ theo khoá chính. Đúng vì mọi dòng có seq nhỏ hơn cận cũ đã ngoài cửa sổ
+        khi cận được tính, và cửa sổ chỉ trượt về sau."""
+        start = now - HAN_MUC_WINDOW_S
+        floor = getattr(self, "_hm_floor", 0)
+        r = self.db.execute("SELECT MIN(seq) FROM audit WHERE seq>=? AND ts>=?", (floor, start)).fetchone()[0]
+        if r is None:
+            r = (self.db.execute("SELECT MAX(seq) FROM audit").fetchone()[0] or 0) + 1
+        self._hm_floor = r
+        return r
+
+    def _hm_usage(self, scope: str, key: str, now: float, floor: int | None = None) -> dict:
+        """Đang chạy (LEASED) và số lần nhận việc trong 60 phút trượt của một phạm vi. Đếm bằng SQL trên bảng có sẵn
         (tasks, workers, audit) — không thêm bảng, không đổi lược đồ, không cần quyền CSDL mới."""
         if scope == "sbt":
-            members, cond, args = {key}, "w.sbt_id=?", (key,)
-        elif scope == "nhanh":
-            members, cond, args = None, "w.branch=?", (key,)
+            ids = [key]
+        elif scope == "team":
+            ids = sorted(self.han_muc["team"][key]["thanh_vien"])
         else:
-            ms = sorted(self.han_muc["team"][key]["thanh_vien"])
-            members, cond, args = set(ms), f"w.sbt_id IN ({','.join('?' * len(ms))})", tuple(ms)
+            ids = None
+        if ids is None:
+            cond, args = "w.branch=?", (key,)
+        else:
+            cond, args = f"w.sbt_id IN ({','.join('?' * len(ids))})", tuple(ids)
         running = self.db.execute(f"SELECT COUNT(*) FROM tasks t JOIN workers w ON w.worker_id=t.lease_owner "
                                   f"WHERE t.status='LEASED' AND {cond}", args).fetchone()[0]
-        if recent is None:
-            recent = self._hm_recent(now)
-        if scope == "nhanh":
-            br = {r["worker_id"]: r["branch"] for r in self.db.execute("SELECT worker_id, branch FROM workers")}
-            hour = sum(1 for wid, _ in recent if br.get(wid) == key)
+        if floor is None:
+            floor = self._hm_floor_seq(now)
+        base = "SELECT COUNT(*) FROM audit WHERE seq>=? AND event='TASK_LEASED' AND ts>=?"
+        if ids is None:
+            hour = self.db.execute(f"{base} AND {self._hm_json('worker_id')} IN "
+                                   "(SELECT worker_id FROM workers WHERE branch=?)",
+                                   (floor, now - HAN_MUC_WINDOW_S, key)).fetchone()[0]
         else:
-            hour = sum(1 for _, sid in recent if sid in members)
+            hour = self.db.execute(f"{base} AND {self._hm_json('sbt_id')} IN ({','.join('?' * len(ids))})",
+                                   (floor, now - HAN_MUC_WINDOW_S, *ids)).fetchone()[0]
         return {"dong_thoi": running, "viec_moi_gio": hour}
 
-    def _hm_recent(self, now: float) -> list[tuple[str, str]]:
-        rows = self.db.execute("SELECT data FROM audit WHERE event='TASK_LEASED' AND ts>=?",
-                               (now - HAN_MUC_WINDOW_S,)).fetchall()
-        out = []
+    def _hm_sync(self, now: float) -> None:
+        """Bộ đếm "mỗi giờ" tăng dần cho đường nhận việc: chỉ đọc các dòng TASK_LEASED mới theo khoá chính (seq) rồi bỏ
+        các dòng ra khỏi cửa sổ 60 phút, nên chi phí mỗi lần nhận việc không tăng theo cỡ nhật ký hay số việc trong giờ.
+        Chỉ gọi trong giao dịch ghi (claim/claim_many giữ khoá ghi: SQLite BEGIN IMMEDIATE, PostgreSQL khoá tư vấn
+        chung), nên mọi dòng seq nhỏ hơn đã được ghi xong trước khi đọc. /gw3/status đếm thẳng bằng SQL, không dùng bộ này."""
+        c = getattr(self, "_hm_cache", None)
+        start = now - HAN_MUC_WINDOW_S
+        if c is None:
+            c = self._hm_cache = {"last": self._hm_floor_seq(now) - 1, "heap": [],
+                                  "sbt": collections.Counter(), "worker": collections.Counter()}
+        rows = self.db.execute("SELECT seq, ts, data FROM audit WHERE seq>? AND event='TASK_LEASED' ORDER BY seq",
+                               (c["last"],)).fetchall()
         for r in rows:
             d = json.loads(r["data"])
-            out.append((d.get("worker_id"), d.get("sbt_id")))
-        return out
+            if r["ts"] >= start:
+                heapq.heappush(c["heap"], (r["ts"], r["seq"], d.get("worker_id"), d.get("sbt_id")))
+                c["sbt"][d.get("sbt_id")] += 1
+                c["worker"][d.get("worker_id")] += 1
+            c["last"] = max(c["last"], r["seq"])
+        if not rows:
+            m = self.db.execute("SELECT MAX(seq) FROM audit").fetchone()[0]
+            if m is not None:
+                c["last"] = max(c["last"], m)
+        h = c["heap"]
+        while h and h[0][0] < start:
+            _, _, wid, sid = heapq.heappop(h)
+            c["sbt"][sid] -= 1
+            c["worker"][wid] -= 1
 
     def _hm_room(self, w: Any, now: float) -> int | None:
         """Số việc tác nhân còn được nhận theo hạn mức (None = không giới hạn)."""
         scopes = self._hm_scopes(w["sbt_id"], w["branch"])
         if not scopes:
             return None
-        recent = self._hm_recent(now)
+        self._hm_sync(now)
+        c = self._hm_cache
         room = None
         for scope, key, lim in scopes:
-            used = self._hm_usage(scope, key, now, recent)
+            if scope == "nhanh":
+                cond, args = "w.branch=?", (key,)
+                wids = [r[0] for r in self.db.execute("SELECT worker_id FROM workers WHERE branch=?", (key,))]
+                hour = sum(c["worker"][x] for x in wids)
+            else:
+                ids = [key] if scope == "sbt" else sorted(lim["thanh_vien"])
+                cond, args = f"w.sbt_id IN ({','.join('?' * len(ids))})", tuple(ids)
+                hour = sum(c["sbt"][x] for x in ids)
+            running = self.db.execute(f"SELECT COUNT(*) FROM tasks t JOIN workers w ON w.worker_id=t.lease_owner "
+                                      f"WHERE t.status='LEASED' AND {cond}", args).fetchone()[0]
+            used = {"dong_thoi": running, "viec_moi_gio": hour}
             for f in _HM_FIELDS:
                 if f in lim:
                     r = lim[f] - used[f]
@@ -593,7 +647,7 @@ class Gateway3:
         if hm is None:
             return {"cau_hinh": False}
         now = self.clock()
-        recent = self._hm_recent(now)
+        floor = self._hm_floor_seq(now)
         rows = []
         sbts = sorted(set(hm["sbt"]) | ({r["sbt_id"] for r in self.db.execute("SELECT sbt_id FROM workers")}
                                         if hm["mac_dinh_sbt"] else set()))
@@ -601,7 +655,7 @@ class Gateway3:
         items += [("nhanh", k, v) for k, v in sorted(hm["nhanh"].items())]
         items += [("team", k, v) for k, v in sorted(hm["team"].items())]
         for scope, key, lim in items:
-            used = self._hm_usage(scope, key, now, recent)
+            used = self._hm_usage(scope, key, now, floor)
             row = {"pham_vi": scope, "id": key}
             for f in _HM_FIELDS:
                 if f in lim:

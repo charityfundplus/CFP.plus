@@ -160,3 +160,43 @@ def test_shared_config_block_loads_and_status_via_api():
     assert {(x["pham_vi"], x["id"]) for x in hm["pham_vi"]} >= {("nhanh", "6789"), ("nhanh", "6788"), ("nhanh", "6776")}
     with pytest.raises(GatewayError):
         create_app("op-test", han_muc={"nhanh": {"1": {"dong_thoi": 1}}}, legacy_shared_token=True)
+
+
+def test_incremental_counter_matches_sql_status_while_window_slides():
+    """Bộ đếm tăng dần của đường nhận việc phải khớp số đếm SQL của /gw3/status khi cửa sổ 60 phút trượt."""
+    c = Clock()
+    gw = _gw(c, {"mac_dinh_sbt": {"viec_moi_gio": 1000}, "nhanh": {"6789": {"viec_moi_gio": 1000}}},
+             workers=(("a", "368", "6789", 4), ("b", "3680", "6789", 4)))
+    _fill(gw, 60)
+    for step in range(30):
+        for wid in ("a", "b"):
+            t = gw.claim(wid)
+            if t:
+                gw.complete(t["task_id"], wid, {"ok": True}, fence=t["fence"])
+        c.t += 300                                               # 30 bước × 5 phút: cửa sổ trượt qua nhiều dòng
+        gw._tx()
+        try:
+            gw._hm_sync(c.t)
+            gw.db.execute("COMMIT")
+        except Exception:
+            gw.db.execute("ROLLBACK")
+            raise
+        st = {(r["pham_vi"], r["id"]): r["viec_moi_gio"]["dang_dung"] for r in gw.status()["han_muc"]["pham_vi"]}
+        cache = gw._hm_cache
+        assert st[("sbt", "368")] == cache["sbt"]["368"] and st[("sbt", "3680")] == cache["sbt"]["3680"], step
+        assert st[("nhanh", "6789")] == cache["worker"]["a"] + cache["worker"]["b"], step
+
+
+def test_two_gateway_instances_share_quota_through_db(tmp_path):
+    """Hai tiến trình Gateway trên cùng kho: hạn mức tính trên dữ liệu chung, không theo bộ nhớ của từng tiến trình."""
+    c = Clock()
+    hm = {"mac_dinh_sbt": {"viec_moi_gio": 3}}
+    db = str(tmp_path / "g.db")
+    g1 = Gateway3(db, clock=c, lease_s=600.0, han_muc=hm)
+    g1.register_worker("a", "368", "6789", ["selftest"], max_leases=4)
+    g1.register_worker("b", "368", "6789", ["selftest"], max_leases=4)
+    g2 = Gateway3(db, clock=c, lease_s=600.0, han_muc=hm)
+    _fill(g1, 6)
+    assert g1.claim("a") and g1.claim("a")                       # g1 nhận 2
+    assert g2.claim("b") is not None                             # g2 thấy 2 của g1, còn 1
+    assert g1.claim("a") is None and g2.claim("b") is None       # SBT 368 đã đủ 3 trong giờ

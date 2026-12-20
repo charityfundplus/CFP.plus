@@ -22,7 +22,7 @@
     ]
   },
   "han_muc": {
-    "_ghi_chu": "Hạn mức SI AI ở phía máy chủ Gateway 3.0 (đề xuất 6776, chỉ đạo 20/12/2026 21:41Z mục 3). viec_moi_gio = số lần nhận việc trong 60 phút trượt; dong_thoi = việc đang LEASED cùng lúc. Phạm vi: mac_dinh_sbt (mỗi SBT thực thi), sbt (ghi đè theo ID Số), nhanh, team (host + thanh_vien, chỉ ID Số hiện hữu). team để trống cho tới khi Human Governance chốt Team SBT và Tổng SBT. Báo qua /gw3/status → han_muc. Worker chưa được bật.",
+    "_ghi_chu": "Hạn mức SI AI ở phía máy chủ Gateway 3.0 (đề xuất 6776, chỉ đạo 20/12/2026 21:41Z mục 3). viec_moi_gio = số lần nhận việc trong 60 phút trượt; dong_thoi = việc đang LEASED cùng lúc. Phạm vi: mac_dinh_sbt (mỗi SBT thực thi), sbt (ghi đè theo ID Số), nhanh, team (host + thanh_vien, chỉ ID Số hiện hữu). team để trống cho tới khi Human Governance chốt Team SBT và Tổng SBT. Báo qua /gw3/status → han_muc. Đây là GIỚI HẠN KỸ THUẬT để chặn quá tải và chống chiếm hàng việc, KHÔNG phải năng lực thực tế của một SBT hay SI AI: 120 việc/giờ chưa được kiểm thử tải với việc thật (chỉ đạo 20/12/2026 22:24Z mục 12). Worker chưa được bật.",
     "mac_dinh_sbt": {"viec_moi_gio": 120, "dong_thoi": 4},
     "sbt": {},
     "nhanh": {"6789": {"viec_moi_gio": 1000, "dong_thoi": 32},

@@ -367,4 +367,13 @@ Gateway 3.0, không thêm dịch vụ hay phí.
 - Đếm từ bảng sẵn có (tasks, workers, audit TASK_LEASED): không bảng mới, không cột mới, không quyền DB mới.
 - Dịch vụ (`app_from_env`) đọc `han_muc` từ config/sbt_mau.json của gói (đổi tệp bằng CFPQ_HAN_MUC_CONFIG).
   `create_app` không truyền han_muc thì như cũ.
-- tests/test_p11_gw3_han_muc.py (18 ca), chạy cả PG qua test_p6_gw3_pg.py. Worker chưa được bật.
+- tests/test_p11_gw3_han_muc.py (20 ca), chạy cả PG qua test_p6_gw3_pg.py. Worker chưa được bật.
+- Giới hạn kỹ thuật ≠ năng lực thực tế (chỉ đạo 22:24Z mục 12): 120 việc/giờ/SBT và 1000 việc/giờ/nhánh chỉ là trần chặn
+  quá tải. Năng lực thực tế của một SBT/SI AI phụ thuộc thời gian làm việc thật, hạn mức nền tảng của từng SI AI và Worker;
+  chưa đo. Đề xuất: khi Worker được duyệt, chạy thử tải theo lô (ví dụ 10, 30, 60, 120 việc/giờ cho 1 SBT) với việc thật
+  trong Sandbox, ghi thời gian xong, lỗi, REVIEWED_FAIL; chỉ hạ hoặc nâng trần theo số đo đó.
+- Đo tải chi phí của Gateway (scripts/do_tai_gw3_han_muc.py, SQLite tệp, 10 tác nhân, 2.000 việc nhận và xong):
+  bản đầu đọc và giải JSON mọi dòng TASK_LEASED trong 60 phút mỗi lần nhận việc nên chậm dần (2,6 ms/việc khi nhật ký
+  trống, 55 ms/việc khi đã có 20.000 lượt nhận trong giờ). Bản sửa: bộ đếm tăng dần trong giao dịch ghi (chỉ đọc dòng mới
+  theo seq, bỏ dòng ra khỏi cửa sổ bằng heap), /gw3/status đếm bằng SQL từ cận seq trượt. Sau sửa: 0,35–0,38 ms/việc ở
+  0, 5.000 và 20.000 dòng, ngang khi tắt hạn mức. Không thêm chỉ mục hay bảng.
