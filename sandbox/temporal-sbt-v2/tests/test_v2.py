@@ -10,7 +10,8 @@ from schedules import schedule_specs, schedule_payload
 from workflows import retry_of, steps_of, step_payload
 import gw3_bridge
 
-CSV = os.path.normpath(os.path.join(BASE, "../../10-tong-team-sbt-muse/16-ra-soat-14-tac-pham-2026-12-20.csv"))
+CSV = os.environ.get("CFP_REGISTRY_CSV") or os.path.normpath(
+    os.path.join(BASE, "../../10-tong-team-sbt-muse/16-ra-soat-14-tac-pham-2026-12-20.csv"))
 OWNER = "6776"   # ID Số hiện hữu (nhánh 6776 trong Gateway 3.0), chỉ dùng trong kiểm thử
 
 
@@ -116,6 +117,15 @@ class TestGateway3Bridge(unittest.TestCase):
         cfg["schedules"]["bao_cao_theo_gio"]["team"] = "khong_co"
         with self.assertRaises(ValueError):
             schedule_specs(cfg)
+
+    def test_registry_tu_choi_ten_trung_hoac_trong(self):
+        with self.assertRaises(ValueError):
+            summarize([{"ten": "A"}, {"ten": "A"}])
+        with self.assertRaises(ValueError):
+            summarize([{"ten": " "}])
+        s = summarize([{"tac_pham": "A", "id_so_song": "chờ Registry", "wav": "WAV local", "phan_loai": "x"},
+                       {"tac_pham": "B", "id_so_song": "12345", "wav": "", "phan_loai": "x"}])
+        self.assertEqual((s["co_id_that"], s["cho_registry"], s["wav_local"]), (1, 1, 1))
 
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
@@ -325,10 +335,24 @@ class TestWindows(unittest.TestCase):
             sys.modules.pop("healthcheck", None)
 
 
-@unittest.skipUnless(os.path.exists(CSV), "CSV Registry 14 tác phẩm không có trong gói (nằm ngoài, chờ 87728)")
+@unittest.skipUnless(os.path.exists(CSV), "CSV Registry 14 tác phẩm không có (đặt CFP_REGISTRY_CSV tới danh sách nguồn)")
 class TestRegistry(unittest.TestCase):
     def test_registry_that_14_tac_pham(self):
-        self.assertEqual(summarize(load_registry(CSV))["tong_tac_pham"], 14)
+        s = summarize(load_registry(CSV))
+        self.assertEqual(s["tong_tac_pham"], 14)
+        self.assertEqual(len(set(s["tac_pham"])), 14)                       # 14 tên khác nhau
+        self.assertEqual(s["co_id_that"] + s["cho_registry"], 14)
+        if s["co_ho_so_nguon"] is not None:                                # danh sách nguồn Google Doc 20/12
+            self.assertEqual(s["co_id_that"], 0)                            # chưa bài nào có ID Số: không tự gán
+            self.assertEqual(s["co_ho_so_nguon"], 14)
+            self.assertIsNone(s["wav_local"])                               # nguồn không có cột wav: không suy ra
+
+    def test_bao_cao_chay_voi_csv_that(self):
+        from report import build_report
+        cfg = load_config(); cfg["registry"]["csv_path"] = CSV
+        txt = build_report(cfg)
+        self.assertIn("Tác phẩm trong Registry CSV: 14", txt)
+        self.assertIn("còn thiếu 1096 nút", txt)
 
 
 if __name__ == "__main__":
