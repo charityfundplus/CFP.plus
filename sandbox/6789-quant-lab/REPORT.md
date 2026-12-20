@@ -349,3 +349,6 @@ kho lease thứ hai.
   → ALREADY_DONE. Cùng idem_key vẫn trả việc cũ. REVIEWED_FAIL, BLOCKED làm lại được.
 - Không bảng mới, không cột mới, không quyền DB mới, không namespace, không VPS.
 - tests/test_p9_gw3_lease_renew.py (9 ca), chạy cả PG qua test_p6_gw3_pg.py.
+- P9b `scripts/xuat_registry.py`: bảng đối chiếu ID hiện hữu (CSV + JSON) ghép Registry 1,558 (SHA256 kiểm cứng) với danh
+  mục Backend; mỗi ID một dòng: trạng thái nguồn, vai, chương, nhóm, có trang, dải xung đột, có thể làm chủ nhà, Link
+  Mẫu, nguồn. Chỉ đọc, không ID mới. tests/test_p9_xuat_registry.py (3 ca).
