@@ -1000,10 +1000,14 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         except ValueError as ex:
             raise HTTPException(422, str(ex)) from None
 
+    # Hàm route KHÔNG có tham số: tham số mặc định của FastAPI sẽ thành tham số truy vấn (?_n=...).
+    def _js_route(name: str):
+        def _js():
+            return FileResponse(WEB_DIR / f"{name}.js", media_type="text/javascript")
+        return _js
+
     for _name in ("map", "linkmau"):
-        def _js(_n=_name):
-            return FileResponse(WEB_DIR / f"{_n}.js", media_type="text/javascript")
-        app.add_api_route(f"/_internal/{_name}/{_name}.js", _js, include_in_schema=False)
+        app.add_api_route(f"/_internal/{_name}/{_name}.js", _js_route(_name), include_in_schema=False)
 
     @app.get("/_internal/map/", include_in_schema=False)
     def map_page():
@@ -1047,9 +1051,19 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         site_root = WEB_DIR.parents[2]
         office_on = st.office is not None
 
+        INTRO_SLUGS = ("bo-tam-co-dong",)
+        _site_real = site_root.resolve()
+
         def site_page(rel: Path, cid: str | None) -> Response:
-            f = site_root / rel
-            if not f.is_file():
+            # Chỉ phục vụ: index.html gốc, <ID số>/index.html, <slug giới thiệu có tên>/index.html.
+            parts = Path(rel).parts
+            ok = (parts == ("index.html",)
+                  or (len(parts) == 2 and parts[1] == "index.html"
+                      and (re.fullmatch(r"[0-9]{1,32}", parts[0]) or parts[0] in INTRO_SLUGS)))
+            if not ok:
+                raise HTTPException(404)
+            f = (site_root / rel).resolve()
+            if _site_real not in f.parents or not f.is_file():
                 raise HTTPException(404)
             links = [("/_internal/office/", "HUB 69 • Văn Phòng SI AI"),
                      ("/_internal/forum/sieu-bo-doi/", "Diễn Đàn Siêu Bộ Đôi"),
@@ -1102,12 +1116,19 @@ def create_app(stores: Stores | None = None) -> FastAPI:
 
         # Trang giới thiệu cố định (không phải route ID số, không cấp ID): chỉ các thư mục có tên trong danh sách này.
         # HG 20/12/2026 mục 11: giới thiệu Bộ Tam cơ động 4498 • 58 • 505 và ba nhánh 6789 • 6788 • 6776.
-        for _slug in ("bo-tam-co-dong",):
-            def _intro(_s=_slug):
-                return site_page(Path(_s) / "index.html", None)
-            app.add_api_route(f"/{_slug}/", _intro, methods=["GET"], include_in_schema=False)
-            app.add_api_route(f"/{_slug}", lambda _s=_slug: RedirectResponse(f"/{_s}/"), methods=["GET"],
-                              include_in_schema=False)
+        # Hàm route không tham số (closure), để không có tham số truy vấn nào đổi được đường dẫn.
+        def _intro_routes(slug: str):
+            def page():
+                return site_page(Path(slug) / "index.html", None)
+
+            def redirect():
+                return RedirectResponse(f"/{slug}/")
+            return page, redirect
+
+        for _slug in INTRO_SLUGS:
+            _page, _redir = _intro_routes(_slug)
+            app.add_api_route(f"/{_slug}/", _page, methods=["GET"], include_in_schema=False)
+            app.add_api_route(f"/{_slug}", _redir, methods=["GET"], include_in_schema=False)
 
         @app.get("/robots.txt", include_in_schema=False)
         def site_robots():  # bản sandbox không được lập chỉ mục

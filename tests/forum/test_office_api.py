@@ -663,6 +663,44 @@ def test_intro_page_bo_tam_co_dong(world, urls, monkeypatch):
     assert src.split("<body", 1)[1].split(">", 1)[1].strip()[:200] in r.text
 
 
+def test_route_params_not_query_injectable(world):
+    """87783 (5289cd5): tham số mặc định của hàm route thành tham số truy vấn. ?_s= / ?_n= không được đổi file
+    trả về hay chuyển hướng ra ngoài; site_page chỉ phục vụ index.html gốc, <ID số>/ và slug giới thiệu có tên."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    c = _anon(world)
+    base = c.get("/bo-tam-co-dong/").text
+    for q in ("review", "id", "sandbox/6789-quant-lab/linkmau-368", "../services", "/etc", "//evil.example",
+              "https://evil.example"):
+        r = c.get("/bo-tam-co-dong/", params={"_s": q})
+        assert r.status_code == 200 and r.text == base, q
+        r = c.get("/bo-tam-co-dong", params={"_s": q}, follow_redirects=False)
+        assert r.status_code in (307, 308) and r.headers["location"] == "/bo-tam-co-dong/", q
+    other = (root / "review" / "index.html").read_text(encoding="utf-8")[:200]
+    assert other not in c.get("/bo-tam-co-dong/", params={"_s": "review"}).text
+    for name in ("map", "linkmau"):
+        good = c.get(f"/_internal/{name}/{name}.js")
+        assert good.status_code == 200
+        for q in ("../../../search", "agent", "office", "/etc/passwd"):
+            r = c.get(f"/_internal/{name}/{name}.js", params={"_n": q})
+            assert r.status_code == 200 and r.content == good.content, (name, q)
+    for path in ("/review/", "/id/", "/sandbox/", "/../review/"):
+        assert c.get(path).status_code == 404, path
+
+
+def test_site_page_refuses_paths_outside_page_dirs(world):
+    """Không đường dẫn mã hóa nào (..%2F, %2e%2e, /0/../) lấy được nội dung trang ngoài thư mục trang."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    secrets = [(root / d / "index.html").read_text(encoding="utf-8").split("<body", 1)[-1][:300]
+               for d in ("review", "id")]
+    c = _anon(world)
+    for path in ("/review/index.html", "/id/", "/..%2Freview/", "/%2e%2e/review/", "/0/../review/",
+                 "/bo-tam-co-dong/..%2Freview/", "/bo-tam-co-dong%2F..%2Freview/"):
+        r = c.get(path)
+        assert all(x not in r.text for x in secrets), path
+
+
 def test_sandbox_website_flag_off(urls, monkeypatch):
     monkeypatch.setenv("CFP_SANDBOX_WEBSITE", "0")
     c = client(stores(urls))
