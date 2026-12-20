@@ -99,6 +99,16 @@ def failed_review(r):
     return r["status"] in ("duplicate_reviewed_fail",)
 
 
+CHUA_RO_HANG_VIEC = "chua_ro_hang_viec"
+
+
+def with_task_queue(payload, task_queue):
+    """87783 n1 (b7): mỗi bước mang tên hàng việc (Task Queue) của workflow, để việc kiểm trượt chuyển đúng Team.
+    Giữ giá trị đã có trong payload (Schedule/người gửi đặt); thiếu thì lấy hàng việc đang chạy."""
+    tq = payload.get("task_queue") or task_queue or ""
+    return {**payload, "task_queue": tq}
+
+
 def handoff_info(gw, r, payload):
     """Thông tin chuyển việc kiểm trượt về Team phụ trách: nguyên nhân lấy từ Gateway (ghi chú kiểm chứng), không bịa.
     Team sửa xong gửi lại bằng idempotency_key mới; Gateway cho làm lại việc REVIEWED_FAIL (P9)."""
@@ -108,7 +118,7 @@ def handoff_info(gw, r, payload):
     except Exception:
         pass
     return {"task_id": r.get("task_id"), "owner_sbt": str(payload.get("owner_sbt")), "kind": payload.get("kind"),
-            "task_queue": payload.get("task_queue") or "", "idempotency_key": payload.get("idempotency_key"),
+            "task_queue": payload.get("task_queue") or CHUA_RO_HANG_VIEC, "idempotency_key": payload.get("idempotency_key"),
             "nguyen_nhan": "; ".join(x.get("note", "") for x in (t.get("reviews") or []) if x.get("note"))
                            or t.get("last_error") or "chưa có ghi chú kiểm chứng trong Gateway"}
 

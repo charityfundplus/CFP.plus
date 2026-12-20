@@ -22,6 +22,8 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
   làm lại, workflow dừng với lỗi không thử lại ReviewedFail (505 giữ nguyên 20/12 21:14Z). Chi tiết lỗi chuyển việc về
   Team phụ trách: task_id, owner_sbt, task_queue, nguyên nhân lấy từ ghi chú kiểm chứng trong Gateway; Team sửa xong
   gửi lại bằng idempotency_key mới để kiểm lại.
+- 87783 (b7): mỗi bước luôn mang tên hàng việc (Schedule đặt sẵn; workflow gửi tay thì lấy hàng việc đang chạy), nên
+  ReviewedFail ghi đúng hàng việc của Team (n1). Test n2 so đúng ghi chú kiểm chứng thật, last_error và câu dự phòng.
 - Namespace default hiện có; phân luồng bằng Task Queue theo Team (config.yaml task_queues).
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
 - Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua

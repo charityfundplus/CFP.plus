@@ -27,6 +27,7 @@ if HAS_TEMPORAL:
     @activity.defn(name="xu_ly_buoc")
     async def xu_ly_buoc(payload: dict) -> dict:
         cfg = load_config()
+        payload = gw3_bridge.with_task_queue(payload, activity.info().task_queue)   # 87783 n1
         r = gw3_bridge.run_step(_gw(cfg), payload, worker_id(cfg), gw3_bridge.executor_for(cfg, payload["kind"]),
                                 renew_every_s=float(cfg["gw3"]["renew_every_s"]),
                                 exec_for=lambda k: gw3_bridge.executor_for(cfg, k))

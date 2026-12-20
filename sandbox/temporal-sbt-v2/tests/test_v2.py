@@ -6,8 +6,8 @@ os.environ.setdefault("CFP_BACKEND_PATH", os.path.normpath(os.path.join(BASE, ".
 from config import load_config, server_address
 from registry import load_registry, summarize
 from adapters import build_adapters
-from schedules import schedule_specs
-from workflows import retry_of, steps_of
+from schedules import schedule_specs, schedule_payload
+from workflows import retry_of, steps_of, step_payload
 import gw3_bridge
 
 CSV = os.path.normpath(os.path.join(BASE, "../../10-tong-team-sbt-muse/16-ra-soat-14-tac-pham-2026-12-20.csv"))
@@ -81,6 +81,43 @@ class TestGateway3Bridge(unittest.TestCase):
             self.assertTrue(ve["nguyen_nhan"])
             r4 = gw3_bridge.run_step(gw, step("k-lai-sua-1"), "w-local", ex)   # Team sửa, gửi lại khoá mới
             self.assertTrue(gw3_bridge.finished(r4), r4)
+
+    def test_n1_moi_buoc_mang_ten_hang_viec(self):
+        # 87783 n1 (b7): hàng việc không được trống ở bất kỳ đường nào vào bước.
+        cfg = load_config()
+        for spec in schedule_specs(cfg):
+            p = schedule_payload(cfg, spec)
+            self.assertEqual(p["task_queue"], cfg["task_queues"]["dieu_phoi_505"])
+            st = step_payload(p, 0, "selftest", "hang-khac")
+            self.assertEqual(st["task_queue"], cfg["task_queues"]["dieu_phoi_505"])   # giữ hàng việc của Schedule
+            self.assertEqual(st["idempotency_key"], f"{spec['id']}-0-selftest")
+        st = step_payload({"idempotency_key": "k"}, 1, "selftest", "cfp-6776-backend")   # workflow gửi tay, thiếu tq
+        self.assertEqual((st["task_queue"], st["idempotency_key"]), ("cfp-6776-backend", "k-1-selftest"))
+        self.assertEqual(gw3_bridge.with_task_queue({"kind": "x"}, "cfp-6873-muse")["task_queue"], "cfp-6873-muse")
+        self.assertEqual(gw3_bridge.with_task_queue({"task_queue": "cfp-505-dieu-phoi"}, "cfp-6873-muse")["task_queue"],
+                         "cfp-505-dieu-phoi")
+
+    def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
+        # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg)
+            gw3_bridge.register(cfg, gw, "w-local", ["selftest"])
+            gw.register_worker("w-kiem", "87783", "6789", ["selftest"], max_leases=1)   # người kiểm độc lập
+            ex = lambda p, s: {"all_checks_pass": True}
+            r1 = gw3_bridge.run_step(gw, step("k-n2"), "w-local", ex)
+            ve0 = gw3_bridge.handoff_info(gw, r1, step("k-n2"))   # chưa kiểm, chưa lỗi: đúng câu dự phòng
+            self.assertEqual(ve0["nguyen_nhan"], "chưa có ghi chú kiểm chứng trong Gateway")
+            self.assertEqual(ve0["task_queue"], gw3_bridge.CHUA_RO_HANG_VIEC)   # thiếu tq thì nói rõ, không để trống
+            ghi_chu = "SHA256SUMS lệch 1 dòng (n2-kiem-that)"
+            self.assertEqual(gw.review(r1["task_id"], "w-kiem", "FAIL", ghi_chu), "REVIEWED_FAIL")
+            r2 = gw3_bridge.run_step(gw, step("k-n2"), "w-local", ex)
+            self.assertTrue(gw3_bridge.failed_review(r2), r2)
+            ve = gw3_bridge.handoff_info(gw, r2, gw3_bridge.with_task_queue(step("k-n2"), "cfp-6776-backend"))
+            self.assertEqual(ve["nguyen_nhan"], ghi_chu)
+            self.assertEqual((ve["task_queue"], ve["owner_sbt"], ve["task_id"]), ("cfp-6776-backend", OWNER, r1["task_id"]))
+            gw.db.execute("UPDATE tasks SET last_error=? WHERE task_id=?", ("loi-thuc-thi-x", r1["task_id"]))
+            gw.db.execute("DELETE FROM reviews WHERE task_id=?", (r1["task_id"],))   # chỉ trong DB thử: không còn ghi chú
+            self.assertEqual(gw3_bridge.handoff_info(gw, r2, step("k-n2"))["nguyen_nhan"], "loi-thuc-thi-x")
 
     def test_thieu_id_tac_nhan_thi_tu_choi(self):
         with tempfile.TemporaryDirectory() as d:
