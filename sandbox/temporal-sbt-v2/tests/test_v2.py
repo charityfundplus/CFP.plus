@@ -137,6 +137,67 @@ class TestGateway3Bridge(unittest.TestCase):
                        {"tac_pham": "B", "id_so_song": "12345", "wav": "", "phan_loai": "x"}])
         self.assertEqual((s["co_id_that"], s["cho_registry"], s["wav_local"]), (1, 1, 1))
 
+    def test_ho_so_hai_may_khong_vi_pham_worker_tat(self):
+        import kiem_may
+        for ten, site in (("lenovo.env.mau", "lenovo"), ("vps.env.mau", "vps_boston2")):
+            kq = kiem_may.kiem(os.path.join(BASE, "may", ten))
+            self.assertEqual((kq["vi_pham"], kq["site"], kq["worker_chay"]), ([], site, False), kq)
+            self.assertTrue(any("Human Governance" in c for c in kq["cho"]))
+        self.assertTrue(any("kiểm kê" in c for c in kiem_may.kiem(os.path.join(BASE, "may", "vps.env.mau"))["cho"]))
+        self.assertNotIn("CFP_GW3_URL", os.environ)                  # không để lại biến môi trường sau khi kiểm
+
+    def test_ho_so_may_bat_vi_pham(self):
+        import kiem_may
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "xau.env")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("TEAM=khong_co\nCFP_GW3_TOKEN=abc\nTEMPORAL_NAMESPACE=cfp-moi\n"
+                        "CFP_GW3_URL=http://x.example\nCFP_WORKER_BRANCH=9999\nCFP_WORKER_SBT=abc\n")
+            vp = " | ".join(kiem_may.kiem(p)["vi_pham"])
+            for tu in ("bí mật", "namespace", "https", "6789/6788/6776", "task_queues", "ID Số"):
+                self.assertIn(tu, vp)
+            self.assertNotIn("abc", vp.replace("ID Số", ""))            # không in lại giá trị bí mật
+
+    def test_0013_chan_csdl_truc_tiep_moi_dang(self):
+        # 87783 (0013 không đạt): chỉ chặn postgresql:// là thiếu.
+        with tempfile.TemporaryDirectory() as d:
+            for db in ("postgres://u:p@h/db", "postgresql+psycopg://h/db", "POSTGRESQL://h/db", "pg://h/db",
+                       "host=h dbname=x user=u", "sqlite:///x.db"):
+                cfg = cfg_tmp(d); cfg["gw3"]["url"] = ""; cfg["gw3"]["db"] = db
+                with self.assertRaises(RuntimeError, msg=db):
+                    gw3_bridge.open_gateway(cfg)
+                self.assertTrue(gw3_bridge.is_db_url(db), db)
+            self.assertFalse(gw3_bridge.is_db_url(os.path.join(d, "gw3.db")))
+
+    def test_0013_gateway_chi_dung_may_sandbox(self):
+        h = gw3_bridge.GW3_HOST
+        gw3_bridge.check_gw3_url(f"https://{h}", allow_loopback=False)
+        gw3_bridge.check_gw3_url(f"https://{h}:443/", allow_loopback=False)
+        for xau in (f"http://{h}", f"https://u:p@{h}", f"https://{h}:8443", f"https://{h}.evil.example",
+                    "https://evil.example", f"https://evil.example/{h}", "http://127.0.0.1:8000"):
+            with self.assertRaises(ValueError, msg=xau):
+                gw3_bridge.check_gw3_url(xau, allow_loopback=False)
+        with self.assertRaises(ValueError):
+            gw3_bridge.check_gw3_url("https://u:p@127.0.0.1:9")               # loopback cũng không được có mật khẩu
+        cfg = load_config(); cfg["gw3"]["url"] = "https://evil.example"
+        with self.assertRaises(ValueError):
+            gw3_bridge.open_gateway(cfg)
+
+    def test_0013_ho_so_may_chan_csdl_mat_khau_khoa_bi_mat(self):
+        import kiem_may
+        ca = {"CFP_GW3_DB=postgres://h/db": "CSDL", "TEMPORAL_SERVER_CLOUD=u:p@vps:7233": "@",
+              "CFP_GW3_AUTH=x": "bí mật", "TEMPORAL_TLS_CERT_DATA=x": "bí mật", "TEMPORAL_TLS_KEY=x": "bí mật",
+              "CFP_GW3_URL=https://evil.example": "CFP_GW3_URL", "CFP_GW3_URL=http://127.0.0.1:8000": "CFP_GW3_URL",
+              "CFP_GW3_URL=https://u:p@" + gw3_bridge.GW3_HOST: "@", "LA_KHOA_LA=1": "cho phép"}
+        with tempfile.TemporaryDirectory() as d:
+            for dong, tu in ca.items():
+                p = os.path.join(d, "h.env")
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write("TEAM=phan_mem_6776\n" + dong + "\n")
+                vp = " | ".join(kiem_may.kiem(p)["vi_pham"])
+                self.assertIn(tu, vp, dong)
+                self.assertNotIn("u:p", vp, dong)                          # không in lại mật khẩu
+
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
         with tempfile.TemporaryDirectory() as d:

@@ -45,3 +45,15 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
 đường /gw3 (tests/fake_gw3_http.py); kiểm trên API thật của Backend là phần của 87783, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
 
 Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-run, schedules (paused).
+
+## Hồ sơ hai máy (6776, 20/12/2026)
+
+- `may/lenovo.env.mau` (Lenovo Local, Temporal hiện hữu localhost:7233) và `may/vps.env.mau` (VPS Boston 2, địa chỉ
+  Temporal điền sau khi đối chiếu kiểm kê chỉ đọc). Cả hai: namespace default, hàng việc cfp-6776-backend, Gateway 3.0
+  qua https trên Render Sandbox, không token, không ID tác nhân (chờ Human Governance).
+- `python3 kiem_may.py` kiểm hai hồ sơ, không gọi mạng: vi phạm (bí mật trong tệp, observe_only khác true, namespace
+  khác default, Gateway không https, CSDL trực tiếp, nhánh lạ) thì thoát 1. Worker vẫn tắt (observe_only: true).
+- Theo 87783 (0013): chặn mọi dạng địa chỉ CSDL (luật is_pg_url của core cộng luật chặt của cầu nối: postgres*,
+  +driver, chữ hoa, ://, @, chuỗi khoá=giá trị) ở cả kiem_may.py và open_gateway; Gateway chỉ là
+  https://cfp-forum-office-sandbox-p0.onrender.com, không user:mật khẩu; hồ sơ máy chỉ nhận khoá trong danh sách cho phép.
+- `max_tasks_per_hour: 120` là trần kỹ thuật, không phải năng lực thật; chưa kiểm thử tải.

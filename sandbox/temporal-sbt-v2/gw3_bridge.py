@@ -6,7 +6,7 @@ có fence, complete() từ chối kết quả của lần giao cũ hoặc lease 
 renew() (Backend đang bổ sung) thì gọi trong lúc chạy; chưa có thì bước nào chạy quá lease_s sẽ bị Gateway thu
 hồi và kết quả cũ bị từ chối (không ghi đè), giới hạn này ghi trong status_note().
 """
-import os, sys, threading, time
+import os, re, sys, threading, time, urllib.parse
 
 
 def _backend_path(cfg):
@@ -44,6 +44,38 @@ def known_ids_from_registry(cfg):
     return lambda i: i in ids and not ids[i]["conflict_range"]
 
 
+GW3_HOST = "cfp-forum-office-sandbox-p0.onrender.com"   # Gateway 3.0 Sandbox duy nhất được phép (87783, 0013)
+LOOPBACK = ("127.0.0.1", "localhost")                   # chỉ cho kiểm thử trên cùng máy
+
+
+def is_db_url(v, core=None):
+    """Địa chỉ CSDL (không phải tệp SQLite thử). Dùng is_pg_url của core khi có, cộng luật chặt hơn: mọi dạng
+    postgres*/pg* (kể cả chữ hoa, +driver), mọi chuỗi có ://, có @, hoặc chuỗi khoá=giá trị kiểu libpq."""
+    s = str(v or "").strip()
+    if core is not None and core.is_pg_url(s):
+        return True
+    low = s.lower()
+    return (low.startswith(("postgres", "pg:", "pgsql")) or "://" in s or "@" in s
+            or bool(re.match(r"^[a-z_]+\s*=", low)))
+
+
+def check_gw3_url(url, allow_loopback=True):
+    """Gateway chỉ được là https://cfp-forum-office-sandbox-p0.onrender.com (cổng mặc định), không user:mật khẩu.
+    Loopback (127.0.0.1/localhost) chỉ để kiểm thử trên cùng máy; kiem_may không cho."""
+    u = urllib.parse.urlparse(str(url))
+    if u.username or u.password or "@" in u.netloc:
+        raise ValueError("Địa chỉ Gateway không được chứa tên đăng nhập hay mật khẩu")
+    host = (u.hostname or "").lower()
+    if allow_loopback and host in LOOPBACK:
+        return
+    try:
+        port = u.port
+    except ValueError:
+        port = -1
+    if u.scheme != "https" or host != GW3_HOST or port not in (None, 443):
+        raise ValueError(f"Gateway chỉ được là https://{GW3_HOST}")
+
+
 def _import_backend_cached():
     core = sys.modules.get("cfpq.gw3.core")
     if core is None:
@@ -55,19 +87,21 @@ def open_gateway(cfg, clock=None, known_ids=None):
     """Mặc định qua HTTP API của Gateway 3.0 (CFP_GW3_URL + token tác nhân): Worker không có quyền CSDL trực tiếp,
     PostgreSQL Sandbox chỉ chạm qua Gateway. Chế độ trong tiến trình (SQLite) chỉ dùng cho kiểm thử."""
     url = cfg["gw3"].get("url") or ""
+    db = str(cfg["gw3"]["db"])
     if url:
+        check_gw3_url(url)
         import gw3_http
         return gw3_http.GatewayHttp(url, os.environ.get("CFP_GW3_TOKEN", ""), lease_s=cfg["gw3"]["lease_s"])
-    if cfg["gw3"]["db"].startswith("postgresql://"):
-        raise RuntimeError("Không mở PostgreSQL trực tiếp từ Worker (chỉ đạo 505, 20/12): dùng CFP_GW3_URL")
+    if is_db_url(db):
+        raise RuntimeError("Không mở CSDL trực tiếp từ Worker (chỉ đạo 505, 20/12): dùng CFP_GW3_URL")
     Gateway3, *_ = _import_backend(cfg)
+    if is_db_url(db, sys.modules["cfpq.gw3.core"]):   # luật của core (87783, 0013)
+        raise RuntimeError("Không mở CSDL trực tiếp từ Worker (chỉ đạo 505, 20/12): dùng CFP_GW3_URL")
     kw = {"lease_s": float(cfg["gw3"]["lease_s"]),
           "known_ids": known_ids if known_ids is not None else known_ids_from_registry(cfg)}
     if clock is not None:
         kw["clock"] = clock
-    db = cfg["gw3"]["db"]
-    if not db.startswith("postgresql://"):
-        os.makedirs(os.path.dirname(os.path.abspath(db)) or ".", exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(db)) or ".", exist_ok=True)
     return Gateway3(db, **kw)
 
 

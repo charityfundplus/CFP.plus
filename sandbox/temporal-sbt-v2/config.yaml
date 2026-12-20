@@ -47,7 +47,7 @@ observe_only: true                            # worker.py không chạy khi true
 resources:
   si_ai_quota:
     max_concurrent_per_team: 2
-    max_tasks_per_hour: 120
+    max_tasks_per_hour: 120   # giới hạn kỹ thuật (trần), KHÔNG phải năng lực thật; chưa kiểm thử tải (chỉ đạo 22:24Z mục 12)
     credit_budget: 0      # tạm ngưng chi phí: không credit
 registry:
   csv_path: "${CFP_REGISTRY_CSV:-../../10-tong-team-sbt-muse/16-ra-soat-14-tac-pham-2026-12-20.csv}"
