@@ -87,15 +87,35 @@ class TestGateway3Bridge(unittest.TestCase):
         cfg = load_config()
         for spec in schedule_specs(cfg):
             p = schedule_payload(cfg, spec)
-            self.assertEqual(p["task_queue"], cfg["task_queues"]["dieu_phoi_505"])
+            self.assertEqual(p["task_queue"], cfg["task_queues"][spec["team"]])
+            self.assertTrue(p["task_queue"])
             st = step_payload(p, 0, "selftest", "hang-khac")
-            self.assertEqual(st["task_queue"], cfg["task_queues"]["dieu_phoi_505"])   # giữ hàng việc của Schedule
+            self.assertEqual(st["task_queue"], p["task_queue"])   # giữ hàng việc của Schedule
             self.assertEqual(st["idempotency_key"], f"{spec['id']}-0-selftest")
         st = step_payload({"idempotency_key": "k"}, 1, "selftest", "cfp-6776-backend")   # workflow gửi tay, thiếu tq
         self.assertEqual((st["task_queue"], st["idempotency_key"]), ("cfp-6776-backend", "k-1-selftest"))
         self.assertEqual(gw3_bridge.with_task_queue({"kind": "x"}, "cfp-6873-muse")["task_queue"], "cfp-6873-muse")
         self.assertEqual(gw3_bridge.with_task_queue({"task_queue": "cfp-505-dieu-phoi"}, "cfp-6873-muse")["task_queue"],
                          "cfp-505-dieu-phoi")
+
+    def test_cau_hinh_lich_da_duyet(self):
+        # 505 đồng ý 20/12 21:54Z (Sandbox): báo cáo giờ ở 505, rà soát Registry ở hàng việc 87728.
+        q = {x["id"]: x["task_queue"] for x in schedule_specs(load_config())}
+        self.assertEqual(q, {"cfp-bao_cao_theo_gio": "cfp-505-dieu-phoi", "cfp-ra_soat_registry": "cfp-87728-registry"})
+
+    def test_lich_chay_tren_hang_viec_team_so_huu(self):
+        # 87783 b8 (không chặn): lịch đặt theo hàng việc của Team sở hữu; thiếu team giữ 505; team lạ bị từ chối.
+        cfg = load_config()
+        cfg["schedules"]["ra_soat_registry"]["team"] = "registry_87728"
+        spec = {x["id"]: x for x in schedule_specs(cfg)}
+        self.assertEqual(spec["cfp-ra_soat_registry"]["task_queue"], cfg["task_queues"]["registry_87728"])
+        self.assertEqual(schedule_payload(cfg, spec["cfp-ra_soat_registry"])["task_queue"], "cfp-87728-registry")
+        del cfg["schedules"]["bao_cao_theo_gio"]["team"]
+        self.assertEqual({x["id"]: x for x in schedule_specs(cfg)}["cfp-bao_cao_theo_gio"]["task_queue"],
+                         cfg["task_queues"]["dieu_phoi_505"])
+        cfg["schedules"]["bao_cao_theo_gio"]["team"] = "khong_co"
+        with self.assertRaises(ValueError):
+            schedule_specs(cfg)
 
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).

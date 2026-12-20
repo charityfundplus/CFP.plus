@@ -1,8 +1,16 @@
 """Schedule báo cáo giờ + rà soát Registry, mặc định paused chờ 505 duyệt."""
 def schedule_specs(cfg):
-    return [{"id": f"cfp-{name}", "cron": s["cron"], "timezone": s["timezone"],
-             "paused": s["paused"], "task_queue": cfg["task_queues"]["dieu_phoi_505"]}
-            for name, s in cfg["schedules"].items()]
+    """Mỗi lịch chạy trên hàng việc của Team sở hữu (khoá `team` trong schedules, tên trong task_queues), để việc
+    kiểm trượt quay về đúng Team (87783 b8). Thiếu `team` thì giữ hàng việc điều phối 505 như trước.
+    Vẫn namespace default; chỉ phân luồng bằng Task Queue."""
+    out = []
+    for name, s in cfg["schedules"].items():
+        team = s.get("team", "dieu_phoi_505")
+        if team not in cfg["task_queues"]:
+            raise ValueError(f"lịch {name}: team {team!r} không có trong task_queues")
+        out.append({"id": f"cfp-{name}", "cron": s["cron"], "timezone": s["timezone"], "paused": s["paused"],
+                    "team": team, "task_queue": cfg["task_queues"][team]})
+    return out
 
 def schedule_payload(cfg, spec):
     """Payload Schedule mang task_queue để việc kiểm trượt chuyển đúng hàng việc (87783 n1, b7)."""

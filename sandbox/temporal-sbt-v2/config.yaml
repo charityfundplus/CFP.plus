@@ -22,10 +22,12 @@ schedules:
     cron: "0 * * * *"
     timezone: America/New_York
     paused: true          # chờ 505 duyệt mới kích hoạt
+    team: dieu_phoi_505   # báo cáo giờ thuộc điều phối 505
   ra_soat_registry:
     cron: "30 6 * * *"
     timezone: America/New_York
     paused: true
+    team: registry_87728  # 505 đồng ý 20/12 21:54Z (Sandbox): kiểm trượt quay về hàng việc Registry
 retry:
   initial_interval_s: 2
   backoff_coefficient: 2.0
