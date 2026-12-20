@@ -28,7 +28,8 @@ if HAS_TEMPORAL:
     async def xu_ly_buoc(payload: dict) -> dict:
         cfg = load_config()
         r = gw3_bridge.run_step(_gw(cfg), payload, worker_id(cfg), gw3_bridge.executor_for(cfg, payload["kind"]),
-                                renew_every_s=float(cfg["gw3"]["renew_every_s"]))
+                                renew_every_s=float(cfg["gw3"]["renew_every_s"]),
+                                exec_for=lambda k: gw3_bridge.executor_for(cfg, k))
         if r["status"] == "lease_lost":
             raise RuntimeError("lease_lost: " + r.get("detail", ""))   # để Temporal thử lại theo retry
         return r

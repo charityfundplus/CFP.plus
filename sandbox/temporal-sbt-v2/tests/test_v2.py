@@ -1,7 +1,7 @@
 import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(HERE, "..")
-sys.path.insert(0, BASE)
+sys.path.insert(0, BASE); sys.path.insert(0, HERE)
 os.environ.setdefault("CFP_BACKEND_PATH", os.path.normpath(os.path.join(BASE, "..", "6789-quant-lab")))
 from config import load_config, server_address
 from registry import load_registry, summarize
@@ -60,7 +60,7 @@ class TestGateway3Bridge(unittest.TestCase):
                 gw3_bridge.run_step(gw, step(), "w-local", ex_cham)
             msg = str(cm.exception)
             self.assertTrue("lease" in msg or "STALE_FENCE" in msg, msg)
-            self.assertEqual(cham["cloud1"]["status"], "duplicate_blocked")
+            self.assertEqual(cham["cloud1"]["status"], "duplicate_queued")   # đã thu hồi, đang chờ lùi trước khi giao lại
             self.assertEqual(cham["cloud"]["status"], "REVIEW_REQUIRED")   # cloud chạy lại và nộp được, một kết quả duy nhất
 
     def test_thieu_id_tac_nhan_thi_tu_choi(self):
@@ -149,6 +149,50 @@ class TestP9Renew(unittest.TestCase):
             orig = gw.submit
             gw.submit = lambda k, o, b, idem_key=None, **kw: orig(k, o, body, idem_key=idem_key, **kw)
             self.assertEqual(gw3_bridge.run_step(gw, step("k-b"), "w-cloud", ok)["status"], "already_done")
+
+
+class TestHttp(unittest.TestCase):
+    """Client HTTP (không quyền CSDL trực tiếp) trên máy chủ giả lập các đường /gw3 của Backend."""
+    def setUp(self):
+        import fake_gw3_http
+        self.d = tempfile.mkdtemp(); cfg = cfg_tmp(self.d)
+        self.inner = gw3_bridge.open_gateway(cfg)
+        self.srv = fake_gw3_http.serve(self.inner, "tok-kiem-thu")
+        self.cfg = load_config(); self.cfg["gw3"]["worker_sbt"] = OWNER
+        self.cfg["gw3"]["url"] = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        os.environ["CFP_GW3_TOKEN"] = "tok-kiem-thu"
+    def tearDown(self):
+        self.srv.shutdown(); os.environ.pop("CFP_GW3_TOKEN", None)
+
+    def test_mot_lan_chay_va_409_giu_thong_diep(self):
+        import threading
+        gws = [gw3_bridge.open_gateway(self.cfg) for _ in range(2)]
+        self.assertEqual(gws[0].backend, "http")
+        for i, g in enumerate(gws):
+            gw3_bridge.register(self.cfg, g, f"h{i}", ["selftest"])
+        kq, dem, rao = [], [], threading.Barrier(2)
+        def chay(i):
+            rao.wait(); kq.append(gw3_bridge.run_step(gws[i], step("k-http"), f"h{i}",
+                                                      lambda p, s: dem.append(i) or {"all_checks_pass": True})["status"])
+        ts = [threading.Thread(target=chay, args=(i,)) for i in range(2)]
+        [t.start() for t in ts]; [t.join() for t in ts]
+        self.assertEqual(kq.count("REVIEW_REQUIRED"), 1, kq)
+        self.assertEqual(len(dem), 1, kq)          # việc chỉ chạy một lần
+        with self.assertRaises(Exception) as cm:
+            gws[0].complete("T-khong-co", "h0", {}, fence=1)
+        self.assertIn("Không có việc", str(cm.exception))
+
+    def test_khong_mo_postgresql_truc_tiep_va_can_token(self):
+        cfg = load_config(); cfg["gw3"]["url"] = ""; cfg["gw3"]["db"] = "postgresql://x@h/db"
+        with self.assertRaises(RuntimeError):
+            gw3_bridge.open_gateway(cfg)
+        os.environ.pop("CFP_GW3_TOKEN", None)
+        with self.assertRaises(ValueError):
+            gw3_bridge.open_gateway(self.cfg)
+        cfg2 = load_config(); cfg2["gw3"]["url"] = "http://may-khac.example:8000"
+        os.environ["CFP_GW3_TOKEN"] = "x"
+        with self.assertRaises(ValueError):       # chỉ https, trừ máy cục bộ
+            gw3_bridge.open_gateway(cfg2)
 
 
 class TestExecutorThat(unittest.TestCase):

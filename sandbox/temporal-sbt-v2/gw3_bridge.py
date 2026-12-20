@@ -52,6 +52,14 @@ def _import_backend_cached():
 
 
 def open_gateway(cfg, clock=None, known_ids=None):
+    """Mặc định qua HTTP API của Gateway 3.0 (CFP_GW3_URL + token tác nhân): Worker không có quyền CSDL trực tiếp,
+    PostgreSQL Sandbox chỉ chạm qua Gateway. Chế độ trong tiến trình (SQLite) chỉ dùng cho kiểm thử."""
+    url = cfg["gw3"].get("url") or ""
+    if url:
+        import gw3_http
+        return gw3_http.GatewayHttp(url, os.environ.get("CFP_GW3_TOKEN", ""), lease_s=cfg["gw3"]["lease_s"])
+    if cfg["gw3"]["db"].startswith("postgresql://"):
+        raise RuntimeError("Không mở PostgreSQL trực tiếp từ Worker (chỉ đạo 505, 20/12): dùng CFP_GW3_URL")
     Gateway3, *_ = _import_backend(cfg)
     kw = {"lease_s": float(cfg["gw3"]["lease_s"]),
           "known_ids": known_ids if known_ids is not None else known_ids_from_registry(cfg)}
@@ -76,17 +84,18 @@ def register(cfg, gw, worker_id, kinds):
     gw.register_worker(worker_id, str(sbt), str(branch), sorted(kinds), max_leases=1)
 
 
-def run_step(gw, payload, worker_id, executor, renew_every_s=None):
+def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None):
     """Một bước, đúng một lần trên mọi tác nhân dùng chung kho Gateway.
     payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed."""
     key = payload["idempotency_key"]
     body = {"mission_key": key, "params": payload.get("params") or {}, "seed": payload.get("seed", 0)}
-    _, GatewayError, _ = _import_backend_cached()
     for lan in range(4):   # OVERLAP: hai tác nhân gửi cùng việc cùng lúc; gửi lại thì thấy việc đã có (duplicate)
         try:
             sub = gw.submit(payload["kind"], str(payload["owner_sbt"]), body, idem_key=key)
             break
-        except GatewayError as e:
+        except Exception as e:   # GatewayError (trong tiến trình) hoặc GatewayHttpError (409 qua HTTP)
+            if type(e).__name__ not in ("GatewayError", "GatewayHttpError"):
+                raise
             if str(e).startswith("ALREADY_DONE"):   # P9: việc cùng nội dung đã xong (idem_key khác) — không làm lại
                 return {"status": "already_done", "task_id": None, "detail": str(e)[:200]}
             if not str(e).startswith("OVERLAP") or lan == 3:
@@ -96,9 +105,25 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None):
             time.sleep(0.05 * (lan + 1))
     if sub["duplicate"] and sub["status"] not in ("QUEUED", "LEASED"):   # LEASED: claim() tự thu hồi lease quá hạn
         return {"status": "duplicate_" + sub["status"].lower(), "task_id": sub["task_id"]}
-    t = gw.claim(worker_id, {key})
-    if t is None:
-        return {"status": "duplicate_blocked", "task_id": sub["task_id"]}
+    for _ in range(50):
+        t = gw.claim(worker_id, {key})
+        if t is None:
+            st = gw.task(sub["task_id"])["status"] if hasattr(gw, "task") else "LEASED"
+            return {"status": "duplicate_" + st.lower() if st != "LEASED" else "duplicate_blocked",
+                    "task_id": sub["task_id"]}
+        fn = executor if t["kind"] == payload["kind"] else (exec_for(t["kind"]) if exec_for else None)
+        if fn is None:   # không tự làm hỏng việc của người khác: trả việc bằng fail có thử lại
+            gw.fail(t["task_id"], worker_id, f"tác nhân không có module {t['kind']}", fence=t["fence"])
+            continue
+        r = _execute(gw, t, worker_id, fn, renew_every_s)
+        if t["task_id"] == sub["task_id"]:
+            return r
+    return {"status": "duplicate_blocked", "task_id": sub["task_id"]}
+
+
+def _execute(gw, t, worker_id, executor, renew_every_s):
+    """Chạy một việc đã nhận: gia hạn theo nhịp, mất lease thì dừng (không nộp), xong thì nộp kèm fence."""
+    p = t["payload"]
     stop, lost = threading.Event(), {}
     if renew_every_s and hasattr(gw, "renew"):
         def _beat():
@@ -111,7 +136,7 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None):
                     return
         threading.Thread(target=_beat, daemon=True).start()
     try:
-        res = executor(body["params"], body["seed"])
+        res = executor(p.get("params") or {}, p.get("seed", 0))
     except Exception as e:
         stop.set()
         if lost:
@@ -119,8 +144,7 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None):
         return {"status": gw.fail(t["task_id"], worker_id, str(e)[:500], fence=t["fence"]), "task_id": t["task_id"]}
     stop.set()
     if lost:
-        # Module đang chạy không ngắt giữa chừng được; cầu nối dừng ở đây: không nộp kết quả, không gia hạn tiếp.
-        # Gateway thu hồi việc và giao lại; Temporal thấy lease_lost và thử lại theo chính sách retry.
+        # Module đang chạy không ngắt giữa chừng được; dừng ở đây: không nộp kết quả, không gia hạn tiếp.
         return {"status": "lease_lost", "task_id": t["task_id"], "detail": lost["error"]}
     gw.complete(t["task_id"], worker_id, res, fence=t["fence"])
     return {"status": "REVIEW_REQUIRED", "task_id": t["task_id"]}

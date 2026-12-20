@@ -35,7 +35,8 @@ gw3:
   # Gateway 3.0 hiện hữu (Backend f1f5357) làm hàng việc, lease, fencing; không có kho lease thứ hai.
   backend_path: "${CFP_BACKEND_PATH:-}"      # tới sandbox/6789-quant-lab của commit đã duyệt
   repo_root: "${CFP_REPO_ROOT:-}"            # gốc kho CFP.plus (có registry/); trống = hai cấp trên backend_path
-  db: "${CFP_GW3_DB:-./state/gw3.db}"         # SQLite: chống trùng trong một máy; postgresql://… chờ 505 quyết
+  url: "${CFP_GW3_URL:-}"                     # HTTP API Gateway 3.0 (PostgreSQL Sandbox phía sau); token: CFP_GW3_TOKEN
+  db: "${CFP_GW3_DB:-./state/gw3.db}"         # chỉ cho kiểm thử trong tiến trình khi url trống; không nhận postgresql://
   lease_s: 300
   renew_every_s: 60                           # chỉ dùng khi Gateway 3.0 có renew()
   worker_sbt: "${CFP_WORKER_SBT:-}"           # ID Số hiện hữu, không cấp mới

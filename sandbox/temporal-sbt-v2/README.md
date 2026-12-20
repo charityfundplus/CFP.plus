@@ -11,7 +11,11 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
   thì bước dừng, không nộp kết quả, trả lease_lost để Temporal thử lại. Việc cùng nội dung đã xong (ALREADY_DONE)
   trả already_done, không làm lại. Gateway chưa có renew thì bước chạy quá lease_s bị Gateway
   thu hồi, kết quả cũ bị từ chối (không ghi đè) và lần thử lại sau mới nộp được (kiểm thử có ca này).
-- Kho Gateway: CFP_GW3_DB. SQLite = chống trùng trong một máy. postgresql://… (xuyên Local–Cloud) chờ 505 quyết.
+- Chỉ đạo 505 (20/12 20:30Z): Worker dùng PostgreSQL Sandbox CHỈ qua Gateway 3.0. gw3_http.py gọi HTTP API hiện hữu
+  của Backend (/gw3/workers, /gw3/tasks, /claim, /result, /renew) bằng token riêng của tác nhân (CFP_GW3_URL,
+  CFP_GW3_TOKEN trong biến môi trường; chỉ https trừ máy cục bộ). Cầu nối từ chối postgresql:// trực tiếp.
+  Chế độ trong tiến trình (SQLite, CFP_GW3_DB) chỉ để kiểm thử khi CFP_GW3_URL trống.
+- Namespace default hiện có; phân luồng bằng Task Queue theo Team (config.yaml task_queues).
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
 - Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua
   register-supervisor.ps1). healthcheck.py chạy được trên Windows (không bắt buộc module resource).
@@ -23,6 +27,7 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
 
 ## Kiểm thử
     CFP_BACKEND_PATH=../6789-quant-lab python3 tests/test_v2.py -v
-15 ca: 13 đạt (3 ca P9 cần Backend 0f79ff1, không có thì bỏ qua), 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
+17 ca: 15 đạt khi có Backend P9 0f79ff1 (không có P9 thì 3 ca P9 bỏ qua). 2 ca HTTP chạy trên máy chủ giả lập
+đường /gw3 (tests/fake_gw3_http.py); kiểm trên API thật của Backend là phần của 87783, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
 
 Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-run, schedules (paused).
