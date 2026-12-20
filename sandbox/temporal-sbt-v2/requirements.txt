@@ -1,0 +1,4 @@
+# Dùng Temporal hiện hữu trên Lenovo Local / VPS Boston 2 — KHÔNG cài trùng nếu đã có.
+temporalio>=1.0
+PyYAML>=6.0
+# Gateway 3.0: dùng Backend cfpq hiện hữu (CFP_BACKEND_PATH), không cài trùng.

@@ -1,0 +1,23 @@
+# Temporal SBT Sandbox V2 — 6873 Muse
+
+Nâng cấp từ V1 theo P0 505 ngày 20/12/2026. SANDBOX PRACTICE GO • PRODUCTION NO GO.
+Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu, không tự ACK.
+
+## Tích hợp Gateway 3.0 (6776, 20/12/2026, theo quyết định 505 "V2 gọi Gateway 3.0")
+- Bỏ lease.py (SQLite riêng): hàng việc, chống trùng theo idem_key, lease, fencing là của Gateway 3.0 hiện hữu
+  (cfpq/gw3/core.py, Backend f1f5357), gọi qua gw3_bridge.py. Không chép Backend; trỏ CFP_BACKEND_PATH tới
+  sandbox/6789-quant-lab của commit đã duyệt.
+- Gia hạn lease: gw3_bridge gọi Gateway3.renew() khi Backend bổ sung; chưa có thì bước chạy quá lease_s bị Gateway
+  thu hồi, kết quả cũ bị từ chối (không ghi đè) và lần thử lại sau mới nộp được (kiểm thử có ca này).
+- Kho Gateway: CFP_GW3_DB. SQLite = chống trùng trong một máy. postgresql://… (xuyên Local–Cloud) chờ 505 quyết.
+- Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
+- Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua
+  register-supervisor.ps1). healthcheck.py chạy được trên Windows (không bắt buộc module resource).
+- Namespace: TEMPORAL_NAMESPACE, mặc định "default" (hiện có); tạo namespace mới chờ 505 quyết.
+- observe_only: true trong config.yaml → worker.py không chạy. Không đụng Temporal/Worker đang chạy. Không VPS.
+
+## Kiểm thử
+    CFP_BACKEND_PATH=../6789-quant-lab python3 tests/test_v2.py -v
+10 ca: 8 đạt, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
+
+Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-run, schedules (paused).

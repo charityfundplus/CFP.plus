@@ -1,0 +1,106 @@
+"""Cầu nối V2 -> Gateway 3.0 hiện hữu (cfpq.gw3, Backend f1f5357). Không có kho lease thứ hai.
+
+Chống trùng, lease, fencing đều do Gateway 3.0 làm: submit() theo idem_key không tạo trùng, claim() nguyên tử
+có fence, complete() từ chối kết quả của lần giao cũ hoặc lease hết hạn. Gia hạn lease: nếu Gateway 3.0 có
+renew() (Backend đang bổ sung) thì gọi trong lúc chạy; chưa có thì bước nào chạy quá lease_s sẽ bị Gateway thu
+hồi và kết quả cũ bị từ chối (không ghi đè), giới hạn này ghi trong status_note().
+"""
+import os, sys, threading
+
+
+def _backend_path(cfg):
+    p = cfg["gw3"].get("backend_path") or ""
+    if p and p not in sys.path:
+        sys.path.insert(0, p)
+
+
+def _import_backend(cfg):
+    """Chỉ nạp phần hàng việc của Gateway 3.0 (cfpq/gw3/core.py). Gói cfpq.gw3 khi nạp đầy đủ kéo theo mọi mô hình
+    (scipy…); máy chỉ điều phối không cần những thư viện đó."""
+    _backend_path(cfg)
+    import importlib, importlib.util, types
+    try:
+        if "cfpq.gw3" not in sys.modules:
+            cfpq = importlib.import_module("cfpq")
+            pkg = types.ModuleType("cfpq.gw3"); pkg.__path__ = [os.path.join(os.path.dirname(cfpq.__file__), "gw3")]
+            sys.modules["cfpq.gw3"] = pkg
+        core = importlib.import_module("cfpq.gw3.core")
+    except ImportError as e:
+        raise RuntimeError("Không thấy Backend cfpq (Gateway 3.0). Đặt CFP_BACKEND_PATH tới sandbox/6789-quant-lab "
+                           "của commit đã duyệt; không chép Backend sang đây.") from e
+    return core.Gateway3, core.GatewayError, core.BRANCHES
+
+
+def open_gateway(cfg, clock=None):
+    Gateway3, *_ = _import_backend(cfg)
+    kw = {"lease_s": float(cfg["gw3"]["lease_s"])}
+    if clock is not None:
+        kw["clock"] = clock
+    db = cfg["gw3"]["db"]
+    if not db.startswith("postgresql://"):
+        os.makedirs(os.path.dirname(os.path.abspath(db)) or ".", exist_ok=True)
+    return Gateway3(db, **kw)
+
+
+def status_note(gw):
+    return {"backend": gw.backend, "lease_s": gw.lease_s, "renew": hasattr(gw, "renew"),
+            "xuyen_site": gw.backend == "postgresql"}
+
+
+def register(cfg, gw, worker_id, kinds):
+    """worker_sbt phải là ID Số hiện hữu (không cấp ID mới); nhánh thuộc BRANCHES của Gateway."""
+    sbt, branch = cfg["gw3"]["worker_sbt"], cfg["gw3"]["worker_branch"]
+    if not sbt or not str(sbt).isdigit():
+        raise RuntimeError("Thiếu CFP_WORKER_SBT (ID Số hiện hữu của tác nhân) — không tự cấp ID")
+    gw.register_worker(worker_id, str(sbt), str(branch), sorted(kinds), max_leases=1)
+
+
+def run_step(gw, payload, worker_id, executor, renew_every_s=None):
+    """Một bước, đúng một lần trên mọi tác nhân dùng chung kho Gateway.
+    payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed."""
+    key = payload["idempotency_key"]
+    body = {"mission_key": key, "params": payload.get("params") or {}, "seed": payload.get("seed", 0)}
+    sub = gw.submit(payload["kind"], str(payload["owner_sbt"]), body, idem_key=key)
+    if sub["duplicate"] and sub["status"] not in ("QUEUED", "LEASED"):   # LEASED: claim() tự thu hồi lease quá hạn
+        return {"status": "duplicate_" + sub["status"].lower(), "task_id": sub["task_id"]}
+    t = gw.claim(worker_id, {key})
+    if t is None:
+        return {"status": "duplicate_blocked", "task_id": sub["task_id"]}
+    stop = threading.Event()
+    if renew_every_s and hasattr(gw, "renew"):
+        def _beat():
+            while not stop.wait(renew_every_s):
+                gw.renew(t["task_id"], worker_id, fence=t["fence"])
+        threading.Thread(target=_beat, daemon=True).start()
+    try:
+        res = executor(body["params"], body["seed"])
+    except Exception as e:
+        stop.set()
+        return {"status": gw.fail(t["task_id"], worker_id, str(e)[:500], fence=t["fence"]), "task_id": t["task_id"]}
+    stop.set()
+    gw.complete(t["task_id"], worker_id, res, fence=t["fence"])
+    return {"status": "REVIEW_REQUIRED", "task_id": t["task_id"]}
+
+
+def executor_for(cfg, kind):
+    """Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS); cần đủ thư viện của Backend."""
+    _backend_path(cfg)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "cfpq.gw3.worker", os.path.join(sys.modules["cfpq.gw3"].__path__[0], "worker.py")) if "cfpq.gw3" in sys.modules else None
+    if spec is None:
+        _import_backend(cfg)
+        return executor_for(cfg, kind)
+    mod = sys.modules.get("cfpq.gw3.worker")
+    if mod is None:
+        mod = importlib.util.module_from_spec(spec); sys.modules["cfpq.gw3.worker"] = mod
+        try:
+            spec.loader.exec_module(mod)
+        except ImportError as e:
+            del sys.modules["cfpq.gw3.worker"]
+            raise RuntimeError(f"Máy này thiếu thư viện của Backend cho module thật ({e.name}); "
+                               "dùng môi trường Python hiện hữu của Worker, không cài trùng") from e
+    KINDS = mod.KINDS
+    if kind not in KINDS:
+        raise RuntimeError(f"Gateway 3.0 không có module {kind!r}")
+    return KINDS[kind]
