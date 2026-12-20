@@ -70,14 +70,21 @@ _VER = re.compile(r"^0\.4\.2(\.[0-9]+)*\Z")
 def lenovo_supervisor(max_phut: str = "30") -> dict:
     """Supervisor Lenovo (6776): đọc heartbeat trong thư mục state (CFP_LENOVO_STATE_DIR), chỉ đọc, không gọi mạng.
     Đạt khi: heartbeat mới (≤ max_phut phút), chế độ Observe (chưa nghiệm thu thì không Enforce), trạng thái GREEN,
-    phiên bản 0.4.2(.x). Không chạy trên Lenovo (thiếu biến) thì KHÔNG đạt, ghi rõ lý do."""
+    phiên bản 0.4.2(.x). Thiếu CFP_LENOVO_STATE_DIR (máy khác Lenovo) thì BỎ QUA: ok=None kèm bo_qua, không tính
+    đạt cũng không tính trượt; main() báo tên việc trong danh sách bo_qua. Heartbeat sai dạng thì KHÔNG đạt, các việc
+    khác vẫn chạy."""
     d = os.environ.get("CFP_LENOVO_STATE_DIR", "")
     if not d:   # máy khác Lenovo: bỏ qua, ghi rõ; không tính là đạt
         return {"ok": None, "bo_qua": "chưa đặt CFP_LENOVO_STATE_DIR (việc này chỉ chạy trên Lenovo)"}
     f = pathlib.Path(d) / "supervisor-heartbeat.json"
     if not f.is_file():
         return {"ok": False, "loi": "không thấy supervisor-heartbeat.json"}
-    hb = json.loads(f.read_text(encoding="utf-8-sig"))
+    try:   # 87783 (d085a0a): tệp sai dạng chỉ làm việc này trượt, không dừng cả lượt kiểm
+        hb = json.loads(f.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        return {"ok": False, "loi": f"heartbeat không đọc được: {type(e).__name__}"}
+    if not isinstance(hb, dict):
+        return {"ok": False, "loi": f"heartbeat sai dạng: cần đối tượng JSON, gặp {type(hb).__name__}"}
     try:
         t = datetime.fromisoformat(str(hb.get("t_utc", "")).replace("Z", "+00:00"))
         tuoi = (datetime.now(timezone.utc) - t).total_seconds() / 60
@@ -129,7 +136,9 @@ def main(branch: str, out: pathlib.Path, cfg_path: pathlib.Path | None = None) -
     res = {j["ma"]: {"lich": j["lich"], **run(j, out)} for j in jobs}
     rep = {"nhanh": branch, "vai": cfg["nhanh"][branch], "bat_dau_utc7": started,
            "xong_utc7": datetime.now(UTC7).isoformat(timespec="seconds"), "viec": res,
-           "dat": all(v["ok"] for v in res.values() if not v.get("bo_qua")),
+           # 87783 (d085a0a): không việc nào thật sự chạy (mọi việc bỏ qua) thì không tính đạt.
+           "dat": any(not v.get("bo_qua") for v in res.values())
+                  and all(v["ok"] is True for v in res.values() if not v.get("bo_qua")),
            "bo_qua": sorted(k for k, v in res.items() if v.get("bo_qua")),
            "ghi_chu": "Chạy tất định, không phiên AI, không token, không ghi kho. Không tự ACK: kết quả chờ kiểm chứng."}
     (out / f"dinh-ky-{branch}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
