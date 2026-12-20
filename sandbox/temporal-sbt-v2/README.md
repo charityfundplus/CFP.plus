@@ -7,7 +7,9 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
 - Bỏ lease.py (SQLite riêng): hàng việc, chống trùng theo idem_key, lease, fencing là của Gateway 3.0 hiện hữu
   (cfpq/gw3/core.py, Backend f1f5357), gọi qua gw3_bridge.py. Không chép Backend; trỏ CFP_BACKEND_PATH tới
   sandbox/6789-quant-lab của commit đã duyệt.
-- Gia hạn lease: gw3_bridge gọi Gateway3.renew() khi Backend bổ sung; chưa có thì bước chạy quá lease_s bị Gateway
+- Gia hạn lease: gw3_bridge gọi Gateway3.renew() (Backend P9 0f79ff1) mỗi renew_every_s; renew thất bại (mất lease)
+  thì bước dừng, không nộp kết quả, trả lease_lost để Temporal thử lại. Việc cùng nội dung đã xong (ALREADY_DONE)
+  trả already_done, không làm lại. Gateway chưa có renew thì bước chạy quá lease_s bị Gateway
   thu hồi, kết quả cũ bị từ chối (không ghi đè) và lần thử lại sau mới nộp được (kiểm thử có ca này).
 - Kho Gateway: CFP_GW3_DB. SQLite = chống trùng trong một máy. postgresql://… (xuyên Local–Cloud) chờ 505 quyết.
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
@@ -21,6 +23,6 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
 
 ## Kiểm thử
     CFP_BACKEND_PATH=../6789-quant-lab python3 tests/test_v2.py -v
-12 ca: 10 đạt, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
+15 ca: 13 đạt (3 ca P9 cần Backend 0f79ff1, không có thì bỏ qua), 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
 
 Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-run, schedules (paused).

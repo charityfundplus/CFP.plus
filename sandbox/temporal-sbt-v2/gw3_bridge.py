@@ -1,5 +1,6 @@
 """Cầu nối V2 -> Gateway 3.0 hiện hữu (cfpq.gw3, Backend f1f5357). Không có kho lease thứ hai.
 
+Gia hạn lease dùng Gateway3.renew() (Backend P9 0f79ff1); renew thất bại = mất lease thì bước dừng, không nộp.
 Chống trùng, lease, fencing đều do Gateway 3.0 làm: submit() theo idem_key không tạo trùng, claim() nguyên tử
 có fence, complete() từ chối kết quả của lần giao cũ hoặc lease hết hạn. Gia hạn lease: nếu Gateway 3.0 có
 renew() (Backend đang bổ sung) thì gọi trong lúc chạy; chưa có thì bước nào chạy quá lease_s sẽ bị Gateway thu
@@ -86,6 +87,8 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None):
             sub = gw.submit(payload["kind"], str(payload["owner_sbt"]), body, idem_key=key)
             break
         except GatewayError as e:
+            if str(e).startswith("ALREADY_DONE"):   # P9: việc cùng nội dung đã xong (idem_key khác) — không làm lại
+                return {"status": "already_done", "task_id": None, "detail": str(e)[:200]}
             if not str(e).startswith("OVERLAP") or lan == 3:
                 if str(e).startswith("OVERLAP"):
                     return {"status": "overlap_blocked", "task_id": None}
@@ -96,18 +99,29 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None):
     t = gw.claim(worker_id, {key})
     if t is None:
         return {"status": "duplicate_blocked", "task_id": sub["task_id"]}
-    stop = threading.Event()
+    stop, lost = threading.Event(), {}
     if renew_every_s and hasattr(gw, "renew"):
         def _beat():
             while not stop.wait(renew_every_s):
-                gw.renew(t["task_id"], worker_id, fence=t["fence"])
+                try:
+                    gw.renew(t["task_id"], worker_id, fence=t["fence"])
+                except Exception as e:      # mất lease (hết hạn, fence cũ, không còn là chủ): dừng bước
+                    lost["error"] = str(e)[:300]
+                    stop.set()
+                    return
         threading.Thread(target=_beat, daemon=True).start()
     try:
         res = executor(body["params"], body["seed"])
     except Exception as e:
         stop.set()
+        if lost:
+            return {"status": "lease_lost", "task_id": t["task_id"], "detail": lost["error"]}
         return {"status": gw.fail(t["task_id"], worker_id, str(e)[:500], fence=t["fence"]), "task_id": t["task_id"]}
     stop.set()
+    if lost:
+        # Module đang chạy không ngắt giữa chừng được; cầu nối dừng ở đây: không nộp kết quả, không gia hạn tiếp.
+        # Gateway thu hồi việc và giao lại; Temporal thấy lease_lost và thử lại theo chính sách retry.
+        return {"status": "lease_lost", "task_id": t["task_id"], "detail": lost["error"]}
     gw.complete(t["task_id"], worker_id, res, fence=t["fence"])
     return {"status": "REVIEW_REQUIRED", "task_id": t["task_id"]}
 

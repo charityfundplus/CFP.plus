@@ -108,6 +108,49 @@ class TestRegistryVaOverlap(unittest.TestCase):
                 self.assertEqual(kq.count("REVIEW_REQUIRED"), 1, kq)
 
 
+class TestP9Renew(unittest.TestCase):
+    def _gw(self, d, clk=None):
+        cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg, clock=clk) if clk else gw3_bridge.open_gateway(cfg)
+        if not hasattr(gw, "renew"):
+            self.skipTest("Gateway 3.0 chưa có renew (cần Backend P9 0f79ff1)")
+        for w in ("w-local", "w-cloud"):
+            gw3_bridge.register(cfg, gw, w, ["selftest"])
+        return gw
+
+    def test_gia_han_giu_lease_qua_buoc_dai(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            gw = self._gw(d); gw.lease_s = 0.6
+            def dai(p, s):
+                time.sleep(1.5); return {"all_checks_pass": True}   # dài hơn lease, có gia hạn
+            r = gw3_bridge.run_step(gw, step(), "w-local", dai, renew_every_s=0.2)
+            self.assertEqual(r["status"], "REVIEW_REQUIRED")
+
+    def test_mat_lease_thi_dung_khong_nop(self):
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            gw = self._gw(d); gw.lease_s = 0.5
+            def dai(p, s):
+                time.sleep(0.9)  # nhịp gia hạn 0.7 s > lease 0.5 s: lease hết hạn trước nhịp đầu
+                return {"all_checks_pass": True}
+            r = gw3_bridge.run_step(gw, step(), "w-local", dai, renew_every_s=0.7)
+            self.assertEqual(r["status"], "lease_lost", r)
+            self.assertNotEqual(gw.task(r["task_id"])["status"], "REVIEW_REQUIRED")
+
+    def test_gui_lai_viec_da_xong_bang_khoa_moi(self):
+        with tempfile.TemporaryDirectory() as d:
+            gw = self._gw(d)
+            ok = lambda p, s: {"all_checks_pass": True}
+            self.assertEqual(gw3_bridge.run_step(gw, step("k-a"), "w-local", ok)["status"], "REVIEW_REQUIRED")
+            body = {"mission_key": "k-a", "params": {}, "seed": 7}
+            with self.assertRaises(Exception) as cm:      # Gateway P9 trả ALREADY_DONE khi idem_key mới, cùng nội dung
+                gw.submit("selftest", OWNER, body, idem_key="k-b")
+            self.assertTrue(str(cm.exception).startswith("ALREADY_DONE"))
+            orig = gw.submit
+            gw.submit = lambda k, o, b, idem_key=None, **kw: orig(k, o, body, idem_key=idem_key, **kw)
+            self.assertEqual(gw3_bridge.run_step(gw, step("k-b"), "w-cloud", ok)["status"], "already_done")
+
+
 class TestExecutorThat(unittest.TestCase):
     def test_selftest_cua_gateway(self):
         cfg = load_config()

@@ -27,8 +27,11 @@ if HAS_TEMPORAL:
     @activity.defn(name="xu_ly_buoc")
     async def xu_ly_buoc(payload: dict) -> dict:
         cfg = load_config()
-        return gw3_bridge.run_step(_gw(cfg), payload, worker_id(cfg), gw3_bridge.executor_for(cfg, payload["kind"]),
-                                   renew_every_s=float(cfg["gw3"]["renew_every_s"]))
+        r = gw3_bridge.run_step(_gw(cfg), payload, worker_id(cfg), gw3_bridge.executor_for(cfg, payload["kind"]),
+                                renew_every_s=float(cfg["gw3"]["renew_every_s"]))
+        if r["status"] == "lease_lost":
+            raise RuntimeError("lease_lost: " + r.get("detail", ""))   # để Temporal thử lại theo retry
+        return r
 
     @activity.defn(name="chuyen_kiem_chung")
     async def chuyen_kiem_chung(payload: dict) -> dict:
