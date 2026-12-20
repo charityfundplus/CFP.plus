@@ -1051,7 +1051,7 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         site_root = WEB_DIR.parents[2]
         office_on = st.office is not None
 
-        INTRO_SLUGS = ("bo-tam-co-dong", "trung-tam-tong-dieu-phoi")
+        INTRO_SLUGS = ("bo-tam-co-dong", "trung-tam-tong-dieu-phoi", "tong-team-111", "team-ngay-366")
         # Địa chỉ ID Số trỏ tới trang giới thiệu có tên (HG 20/12/2026 22:24Z mục 1, 8). Trang nằm ở thư mục có tên,
         # không phải <ID>/index.html, nên không đổi danh sách 146 ID đủ điều kiện làm chủ nhà và không cấp ID.
         INTRO_ID_ALIASES = {"505": "trung-tam-tong-dieu-phoi"}

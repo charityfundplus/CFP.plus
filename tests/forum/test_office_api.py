@@ -928,3 +928,72 @@ def test_van_phong_sieu_bo_doi_buttons_real(world):
     assert len(d["nav"]) == 13  # + Chương 0–9 (trang đã xuất bản)
     page = guest.get("/_internal/van-phong-sieu-bo-doi/")
     assert page.status_code == 200 and "noindex" in page.headers["x-robots-tag"]
+
+
+def test_registry_pages_tong_team_111_and_366_ngay(world):
+    """HG 20/12/2026 22:24Z (mục 3, 4) và 23:42Z: Tổng Team 111 = 1 Tổng SBT (HOLD, chưa gán ID) + 10 Chương + 100 Con theo
+    Registry; 82 Chuyên trách + 18 HOLD (không ID); 366 Team Ngày = 366 ID Ngày (MMDD) của Registry, DRY-RUN.
+    10 Chương mỗi trang có đúng 10 Con của Chương đó; Chương 0 chưa ghi nhóm (Registry 000 lệch thẻ D & V → /0/)."""
+    import datetime
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    c = _anon(world)
+    ids = lambda t: re.findall(r'data-id="([0-9]+)"', t)
+    tt = c.get("/tong-team-111/")
+    assert tt.status_code == 200 and "noindex" in tt.text and 'data-tong="HOLD"' in tt.text
+    assert c.get("/tong-team-111", follow_redirects=False).headers["location"] == "/tong-team-111/"
+    tiers = dict(re.findall(r'data-tier="([a-z-]+)"[^>]*>(.*?)</section>', tt.text, flags=re.S))
+    assert ids(tiers["chuong"]) == [str(d) for d in range(10)]
+    con = re.findall(r'data-tier="con" data-chapter="([0-9])">(.*?)</section>', tt.text, flags=re.S)
+    assert [ch for ch, _ in con] == [str(d) for d in range(10)]
+    for ch, blk in con:
+        got = ids(blk)
+        assert len(got) == 10 and all(len(i) == 2 and i[0] == ch for i in got), (ch, got)
+    ct = ids(tiers["chuyen-trach"])
+    assert len(ct) == 82 == len(set(ct)) and len(re.findall(r'data-hold="', tiers["chuyen-trach"])) == 18
+    nd = c.get("/team-ngay-366/")
+    assert nd.status_code == 200 and "noindex" in nd.text
+    days = ids(nd.text)
+    assert len(days) == 366 == len(set(days)) and len(re.findall(r'data-month="', nd.text)) == 12
+    for d in days:
+        datetime.date(2024, int(d[:2]), int(d[2:]))          # 2024 nhuận: 0229 hợp lệ, ngày sai sẽ lỗi
+    # Thẻ chỉ là liên kết khi trang ID có thật trong kho; còn lại hiển thị trạng thái nguồn.
+    for t in (tt.text, nd.text):
+        for i in re.findall(r'<a class="chapter-card" href="/([0-9]+)/" data-id="', t):
+            assert (root / i / "index.html").is_file(), i
+        for i in re.findall(r'<div class="chapter-card" data-id="([0-9]+)"', t):
+            assert not (root / i / "index.html").is_file(), i
+    group = {"1": "135", "3": "135", "5": "135", "2": "246", "4": "246", "6": "246", "7": "789", "8": "789", "9": "789"}
+    for ch in range(10):
+        r = c.get(f"/{ch}/")
+        blk = re.findall(r'<section class="section" data-registry="con" data-chapter="([0-9])">(.*?)</section>',
+                         r.text, flags=re.S)
+        assert len(blk) == 1 and blk[0][0] == str(ch), ch
+        got = ids(blk[0][1])
+        assert len(got) == 10 and all(len(i) == 2 and i[0] == str(ch) for i in got), (ch, got)
+        gl = re.findall(r'data-group="([0-9]+)"', blk[0][1])
+        assert gl == ([] if ch == 0 else [group[str(ch)]]), (ch, gl)
+    for p in ("/505/", "/0123456789/"):
+        t = c.get(p).text
+        assert 'href="/tong-team-111/"' in t and 'href="/team-ngay-366/"' in t, p
+
+
+def test_registry_pages_match_registry_1558():
+    """Các phần sinh từ Registry khớp đúng Registry 1,558 (commit 28eeb03, SHA256 kiểm cứng); bỏ qua nếu kho không có
+    commit đó (bản sao nông)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    raw = subprocess.run(["git", "show", "28eeb03:research/quantum-vault/evidence/6789-registry-coverage.json"],
+                         cwd=root, capture_output=True)
+    if raw.returncode != 0:
+        pytest.skip("kho không có commit 28eeb03")
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".json") as f:
+        f.write(raw.stdout)
+        f.flush()
+        r = subprocess.run([sys.executable, str(root / "scripts" / "build_registry_pages.py"), f.name, "--check"],
+                           capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
