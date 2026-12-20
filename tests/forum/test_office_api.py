@@ -642,10 +642,32 @@ def test_sandbox_website_entry_points(world, urls, monkeypatch):
     assert c.get("/_internal/site/sandbox.css").status_code == 200
 
 
+def test_intro_page_bo_tam_co_dong(world, urls, monkeypatch):
+    """HG 20/12/2026 mục 11: trang /bo-tam-co-dong/ chỉ đọc, có thanh lối vào sandbox, noindex; không mở route chữ khác."""
+    from pathlib import Path
+    c = _anon(world)
+    r = c.get("/bo-tam-co-dong/")
+    assert r.status_code == 200 and "noindex" in r.headers["x-robots-tag"]
+    assert 'data-testid="sandbox-entry"' in r.text and "4498" in r.text and "6776" in r.text
+    assert "<script" not in r.text.split('data-testid="sandbox-entry"')[0].split("<body", 1)[1]   # trang gốc không có script
+    assert c.get("/bo-tam-co-dong", follow_redirects=False).status_code in (307, 308)
+    for href in ("/", "/69/", "/_internal/catalog/", "/_internal/forum/sieu-bo-doi/", "/_internal/office/",
+                 "/_internal/ops/", "/styles.css"):
+        assert c.get(href).status_code == 200, href
+    # Link Mẫu 368 trên Render là ảnh chụp /sbt-view/368/ (CFPQ_MOUNT=1); 368 không có thư mục trang nên
+    # /_internal/linkmau/368/ là 404 — trang không được trỏ tới đó.
+    assert 'href="/sbt-view/368/"' in r.text and "/_internal/linkmau/368/" not in r.text
+    for bad in ("/bo-tam-khac/", "/services/", "/bo-tam-co-dong/../services/"):
+        assert c.get(bad).status_code == 404, bad
+    src = (Path(__file__).resolve().parents[2] / "bo-tam-co-dong" / "index.html").read_text(encoding="utf-8")
+    assert src.split("<body", 1)[1].split(">", 1)[1].strip()[:200] in r.text
+
+
 def test_sandbox_website_flag_off(urls, monkeypatch):
     monkeypatch.setenv("CFP_SANDBOX_WEBSITE", "0")
     c = client(stores(urls))
     assert c.get("/").status_code == 404 and c.get(f"/{CID}/").status_code == 404
+    assert c.get("/bo-tam-co-dong/").status_code == 404
     assert c.get("/api/health").status_code == 200
 
 

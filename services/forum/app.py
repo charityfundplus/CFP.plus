@@ -1100,6 +1100,15 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         def site_home():
             return site_page(Path("index.html"), None)
 
+        # Trang giới thiệu cố định (không phải route ID số, không cấp ID): chỉ các thư mục có tên trong danh sách này.
+        # HG 20/12/2026 mục 11: giới thiệu Bộ Tam cơ động 4498 • 58 • 505 và ba nhánh 6789 • 6788 • 6776.
+        for _slug in ("bo-tam-co-dong",):
+            def _intro(_s=_slug):
+                return site_page(Path(_s) / "index.html", None)
+            app.add_api_route(f"/{_slug}/", _intro, methods=["GET"], include_in_schema=False)
+            app.add_api_route(f"/{_slug}", lambda _s=_slug: RedirectResponse(f"/{_s}/"), methods=["GET"],
+                              include_in_schema=False)
+
         @app.get("/robots.txt", include_in_schema=False)
         def site_robots():  # bản sandbox không được lập chỉ mục
             return Response("User-agent: *\nDisallow: /\n", media_type="text/plain")
