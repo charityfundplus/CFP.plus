@@ -63,6 +63,20 @@ class TestGateway3Bridge(unittest.TestCase):
             self.assertEqual(cham["cloud1"]["status"], "duplicate_queued")   # đã thu hồi, đang chờ lùi trước khi giao lại
             self.assertEqual(cham["cloud"]["status"], "REVIEW_REQUIRED")   # cloud chạy lại và nộp được, một kết quả duy nhất
 
+    def test_temporal_chay_lai_buoc_da_xong_bao_xong_khong_lam_lai(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg); dem = []
+            gw3_bridge.register(cfg, gw, "w-local", ["selftest"])
+            ex = lambda p, s: dem.append(1) or {"all_checks_pass": True}
+            r1 = gw3_bridge.run_step(gw, step("k-lai"), "w-local", ex)
+            r2 = gw3_bridge.run_step(gw, step("k-lai"), "w-local", ex)      # Temporal thử lại cùng bước
+            self.assertTrue(gw3_bridge.finished(r1)); self.assertTrue(gw3_bridge.finished(r2), r2)
+            self.assertEqual(len(dem), 1)
+            gw.db.execute("UPDATE tasks SET status='REVIEWED_FAIL' WHERE task_id=?", (r1["task_id"],))
+            r3 = gw3_bridge.run_step(gw, step("k-lai"), "w-local", ex)
+            self.assertFalse(gw3_bridge.finished(r3)); self.assertTrue(gw3_bridge.failed_review(r3), r3)
+            self.assertEqual(len(dem), 1)                                 # không làm lại việc bị kiểm trượt
+
     def test_thieu_id_tac_nhan_thi_tu_choi(self):
         with tempfile.TemporaryDirectory() as d:
             cfg = cfg_tmp(d); cfg["gw3"]["worker_sbt"] = ""

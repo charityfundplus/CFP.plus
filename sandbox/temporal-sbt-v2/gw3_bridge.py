@@ -84,7 +84,8 @@ def register(cfg, gw, worker_id, kinds):
     gw.register_worker(worker_id, str(sbt), str(branch), sorted(kinds), max_leases=1)
 
 
-DONE_STATES = ("REVIEW_REQUIRED", "REVIEWED_PASS", "REVIEWED_FAIL")
+DONE_STATES = ("REVIEW_REQUIRED", "REVIEWED_PASS")
+# REVIEWED_FAIL (87783/505 tạm thời, hướng an toàn): không coi là xong, không làm lại; workflow dừng kèm lý do.
 NOT_FINISHED_IS_ERROR = "chua_nhan_duoc_viec"
 
 
@@ -92,6 +93,10 @@ def finished(r):
     """Bước chỉ tính là xong khi việc của mình đã có kết quả (do mình hoặc tác nhân khác) hoặc đã xong từ trước.
     Việc còn QUEUED/LEASED ở nơi khác, bị chặn, mất lease → chưa xong, Temporal phải thử lại."""
     return r["status"] in ("REVIEW_REQUIRED", "already_done") or bool(r.get("finished"))
+
+
+def failed_review(r):
+    return r["status"] in ("duplicate_reviewed_fail",)
 
 
 def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None):
@@ -122,7 +127,8 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None
                 raise
             time.sleep(0.05 * (lan + 1))
     if sub["duplicate"] and sub["status"] not in ("QUEUED", "LEASED"):   # LEASED: claim() tự thu hồi lease quá hạn
-        return {"status": "duplicate_" + sub["status"].lower(), "task_id": sub["task_id"]}
+        return {"status": "duplicate_" + sub["status"].lower(), "task_id": sub["task_id"],
+                "finished": sub["status"] in DONE_STATES}   # Temporal chạy lại bước đã xong: không làm lại, báo xong
     for _ in range(50):
         t = gw.claim(worker_id, {key})
         if t is None:
