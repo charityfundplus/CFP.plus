@@ -8,7 +8,15 @@ Chỉ chạy sau khi 87783 PASS bản Diễn Đàn có /api/office/hosts và b�
     BASE=https://cfp-forum-office-sandbox-p0.onrender.com python scripts/forum_mo_van_phong.py --ids 368 691181 --out mo-van-phong.json
     BASE=... python scripts/forum_mo_van_phong.py --lo 20     # lô kế tiếp: 20 ID đủ điều kiện chưa có Văn Phòng
 
-Chỉ gửi mật khẩu tới đúng địa chỉ Sandbox (SANDBOX_HOSTS); địa chỉ khác → dừng trước khi đăng nhập.
+Chỉ gửi mật khẩu tới đúng địa chỉ Sandbox: https://cfp-forum-office-sandbox-p0.onrender.com (khớp đúng tên máy,
+không userinfo, không đường dẫn/truy vấn), hoặc http://127.0.0.1 / http://localhost khi thử cục bộ. Khác → dừng.
+
+Chạy trực tiếp (không cần workflow; workflow_dispatch chỉ chạy được khi tệp workflow nằm trên main, mà main đang khóa):
+người giữ tài khoản governance Sandbox chạy trên máy mình, mật khẩu gõ ẩn, không lưu, không in:
+
+    pip install httpx==0.28.1
+    SMOKE_GOV_EMAIL=<email governance Sandbox> python scripts/forum_mo_van_phong.py --hoi-mat-khau --ids 368 691181
+    SMOKE_GOV_EMAIL=<email governance Sandbox> python scripts/forum_mo_van_phong.py --hoi-mat-khau --lo 20
 """
 
 from __future__ import annotations
@@ -19,9 +27,30 @@ import os
 import sys
 import time
 
+import getpass
+from urllib.parse import urlsplit
+
 import httpx
 
-SANDBOX_HOSTS = ("https://cfp-forum-office-sandbox-p0.onrender.com", "http://127.0.0.1:", "http://localhost:")
+SANDBOX_HOST = "cfp-forum-office-sandbox-p0.onrender.com"
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+
+
+def base_ok(base: str) -> bool:
+    """True chỉ khi base đúng là Diễn Đàn Sandbox (https, đúng tên máy, cổng mặc định) hoặc máy cục bộ (http)."""
+    try:
+        u = urlsplit(base)
+        port = u.port  # ValueError nếu cổng sai dạng
+    except ValueError:
+        return False
+    if u.username is not None or u.password is not None or "@" in u.netloc:
+        return False
+    if u.path not in ("", "/") or u.query or u.fragment:
+        return False
+    host = (u.hostname or "").lower()
+    if u.scheme == "https" and host == SANDBOX_HOST and port in (None, 443):
+        return True
+    return u.scheme == "http" and host in LOCAL_HOSTS
 
 
 def main() -> int:
@@ -30,9 +59,10 @@ def main() -> int:
     g.add_argument("--ids", nargs="+")
     g.add_argument("--lo", type=int, help="mở N ID đủ điều kiện kế tiếp chưa có Văn Phòng (1–50)")
     ap.add_argument("--out", default="mo-van-phong.json")
+    ap.add_argument("--hoi-mat-khau", action="store_true", help="gõ mật khẩu governance ẩn (không cần biến môi trường)")
     a = ap.parse_args()
     base = os.environ.get("BASE", "https://cfp-forum-office-sandbox-p0.onrender.com").rstrip("/")
-    if not base.startswith(SANDBOX_HOSTS):
+    if not base_ok(base):
         print("BASE không phải địa chỉ Diễn Đàn Sandbox — không gửi mật khẩu, dừng.")
         return 5
     if a.lo is not None and not 1 <= a.lo <= 50:
@@ -40,11 +70,14 @@ def main() -> int:
         return 2
     email = os.environ.get("SMOKE_GOV_EMAIL", "")
     pw = os.environ.get("SMOKE_GOV_PASSWORD") or os.environ.get("SMOKE_PASSWORD", "")
+    if not pw and a.hoi_mat_khau and base_ok(base):
+        pw = getpass.getpass("Mật khẩu governance Sandbox (gõ ẩn): ")
     if not email or not pw:
         print("Thiếu SMOKE_GOV_EMAIL hoặc mật khẩu governance (SMOKE_GOV_PASSWORD/SMOKE_PASSWORD) — không mở gì.")
         return 2
     out = {"base": base, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "results": []}
-    with httpx.Client(base_url=base, timeout=60, headers={"Origin": base, "X-CFP-Forum": "1"}) as c:
+    with httpx.Client(base_url=base, timeout=60, follow_redirects=False,
+                      headers={"Origin": base, "X-CFP-Forum": "1"}) as c:
         hosts = c.get("/api/office/hosts")
         if hosts.status_code != 200:
             print(f"/api/office/hosts trả {hosts.status_code}: bản deploy chưa có danh mục chủ nhà — dừng.")

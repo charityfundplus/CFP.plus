@@ -1,6 +1,7 @@
 name: Diễn Đàn Sandbox • mở Văn Phòng ID chủ nhà
 
-# Chỉ chạy tay (workflow_dispatch), sau khi bản có /api/office/hosts đã deploy lên Render Sandbox và 87783 kiểm đạt.
+# Chỉ chạy tay (workflow_dispatch; GitHub chỉ cho chạy khi tệp này có trên main — main đang khóa, nên cách chính là
+# chạy scripts/forum_mo_van_phong.py trực tiếp, xem đầu tệp script), sau khi bản có /api/office/hosts đã deploy lên Render Sandbox và 87783 kiểm đạt.
 # Ghi vào dữ liệu Sandbox qua API: mở Văn Phòng cho ID đủ điều kiện làm chủ nhà (danh mục Backend). Không cấp ID mới,
 # không đụng Production. Mật khẩu governance lấy từ GitHub Secrets, chỉ gửi tới đúng địa chỉ Sandbox.
 on:
@@ -26,9 +27,6 @@ jobs:
     timeout-minutes: 10
     env:
       BASE: https://cfp-forum-office-sandbox-p0.onrender.com
-      SMOKE_GOV_EMAIL: ${{ secrets.SMOKE_GOV_EMAIL }}
-      SMOKE_GOV_PASSWORD: ${{ secrets.SMOKE_GOV_PASSWORD }}
-      SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
       IDS: ${{ inputs.ids }}
       LO: ${{ inputs.lo }}
     steps:
@@ -44,6 +42,11 @@ jobs:
             echo "lần $i: HTTP $code"; [ "$code" = 200 ] && break; sleep 20
           done
       - name: Mở Văn Phòng
+        # Secrets chỉ có ở bước này (không ở bước cài thư viện hay đánh thức).
+        env:
+          SMOKE_GOV_EMAIL: ${{ secrets.SMOKE_GOV_EMAIL }}
+          SMOKE_GOV_PASSWORD: ${{ secrets.SMOKE_GOV_PASSWORD }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
         run: |
           set -o pipefail
           if [ -n "$LO" ]; then
