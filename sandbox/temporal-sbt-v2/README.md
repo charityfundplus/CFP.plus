@@ -15,6 +15,9 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
   của Backend (/gw3/workers, /gw3/tasks, /claim, /result, /renew) bằng token riêng của tác nhân (CFP_GW3_URL,
   CFP_GW3_TOKEN trong biến môi trường; chỉ https trừ máy cục bộ). Cầu nối từ chối postgresql:// trực tiếp.
   Chế độ trong tiến trình (SQLite, CFP_GW3_DB) chỉ để kiểm thử khi CFP_GW3_URL trống.
+- 87783 (b4): qua HTTP phải gửi kèm mission_key của nhiệm vụ đã cấp quyền cho token (thiếu thì từ chối gửi);
+  bước chỉ tính xong khi việc của mình đã có kết quả; chưa nhận được việc, việc còn ở nơi khác, mất lease → activity
+  báo lỗi để Temporal thử lại (gw3_bridge.finished).
 - Namespace default hiện có; phân luồng bằng Task Queue theo Team (config.yaml task_queues).
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
 - Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua
@@ -27,7 +30,7 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
 
 ## Kiểm thử
     CFP_BACKEND_PATH=../6789-quant-lab python3 tests/test_v2.py -v
-17 ca: 15 đạt khi có Backend P9 0f79ff1 (không có P9 thì 3 ca P9 bỏ qua). 2 ca HTTP chạy trên máy chủ giả lập
+18 ca: 16 đạt khi có Backend P9 0f79ff1 (không có P9 thì 3 ca P9 bỏ qua). 3 ca HTTP chạy trên máy chủ giả lập
 đường /gw3 (tests/fake_gw3_http.py); kiểm trên API thật của Backend là phần của 87783, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
 
 Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-run, schedules (paused).

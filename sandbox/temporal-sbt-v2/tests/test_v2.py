@@ -157,7 +157,7 @@ class TestHttp(unittest.TestCase):
         import fake_gw3_http
         self.d = tempfile.mkdtemp(); cfg = cfg_tmp(self.d)
         self.inner = gw3_bridge.open_gateway(cfg)
-        self.srv = fake_gw3_http.serve(self.inner, "tok-kiem-thu")
+        self.srv = fake_gw3_http.serve(self.inner, "tok-kiem-thu", missions={"nv-1"})   # token chỉ có nhiệm vụ nv-1
         self.cfg = load_config(); self.cfg["gw3"]["worker_sbt"] = OWNER
         self.cfg["gw3"]["url"] = f"http://127.0.0.1:{self.srv.server_address[1]}"
         os.environ["CFP_GW3_TOKEN"] = "tok-kiem-thu"
@@ -172,7 +172,7 @@ class TestHttp(unittest.TestCase):
             gw3_bridge.register(self.cfg, g, f"h{i}", ["selftest"])
         kq, dem, rao = [], [], threading.Barrier(2)
         def chay(i):
-            rao.wait(); kq.append(gw3_bridge.run_step(gws[i], step("k-http"), f"h{i}",
+            rao.wait(); kq.append(gw3_bridge.run_step(gws[i], {**step("k-http"), "mission_key": "nv-1"}, f"h{i}",
                                                       lambda p, s: dem.append(i) or {"all_checks_pass": True})["status"])
         ts = [threading.Thread(target=chay, args=(i,)) for i in range(2)]
         [t.start() for t in ts]; [t.join() for t in ts]
@@ -181,6 +181,16 @@ class TestHttp(unittest.TestCase):
         with self.assertRaises(Exception) as cm:
             gws[0].complete("T-khong-co", "h0", {}, fence=1)
         self.assertIn("Không có việc", str(cm.exception))
+
+    def test_thieu_hoac_sai_nhiem_vu_khong_bao_xong(self):
+        g = gw3_bridge.open_gateway(self.cfg); gw3_bridge.register(self.cfg, g, "h9", ["selftest"])
+        ok = lambda p, s: {"all_checks_pass": True}
+        with self.assertRaises(RuntimeError):                       # thiếu mission_key: từ chối gửi
+            gw3_bridge.run_step(g, step("k-thieu"), "h9", ok)
+        r = gw3_bridge.run_step(g, {**step("k-sai", seed=9), "mission_key": "nv-khac"}, "h9", ok)
+        self.assertFalse(gw3_bridge.finished(r), r)                 # không nhận được việc → chưa xong, phải thử lại
+        r2 = gw3_bridge.run_step(g, {**step("k-dung", seed=10), "mission_key": "nv-1"}, "h9", ok)
+        self.assertTrue(gw3_bridge.finished(r2), r2)
 
     def test_khong_mo_postgresql_truc_tiep_va_can_token(self):
         cfg = load_config(); cfg["gw3"]["url"] = ""; cfg["gw3"]["db"] = "postgresql://x@h/db"

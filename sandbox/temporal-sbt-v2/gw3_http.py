@@ -43,7 +43,8 @@ class GatewayHttp:
 
     def submit(self, kind, owner_sbt, payload, idem_key=None, **_):
         body = {"kind": kind, "owner_sbt": owner_sbt, "seed": int(payload.get("seed", 0)),
-                "params": payload.get("params") or {}, "idem_key": idem_key}
+                "params": payload.get("params") or {}, "idem_key": idem_key,
+                "mission_key": payload.get("mission_key") or ""}
         return self._req("POST", "/gw3/tasks", body)
 
     def claim(self, worker_id, missions=None):

@@ -84,11 +84,29 @@ def register(cfg, gw, worker_id, kinds):
     gw.register_worker(worker_id, str(sbt), str(branch), sorted(kinds), max_leases=1)
 
 
+DONE_STATES = ("REVIEW_REQUIRED", "REVIEWED_PASS", "REVIEWED_FAIL")
+NOT_FINISHED_IS_ERROR = "chua_nhan_duoc_viec"
+
+
+def finished(r):
+    """Bước chỉ tính là xong khi việc của mình đã có kết quả (do mình hoặc tác nhân khác) hoặc đã xong từ trước.
+    Việc còn QUEUED/LEASED ở nơi khác, bị chặn, mất lease → chưa xong, Temporal phải thử lại."""
+    return r["status"] in ("REVIEW_REQUIRED", "already_done") or bool(r.get("finished"))
+
+
 def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None):
     """Một bước, đúng một lần trên mọi tác nhân dùng chung kho Gateway.
     payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed."""
     key = payload["idempotency_key"]
-    body = {"mission_key": key, "params": payload.get("params") or {}, "seed": payload.get("seed", 0)}
+    if getattr(gw, "backend", "") == "http":
+        # Qua HTTP, việc tác nhân nhận được do nhiệm vụ trong token quyết định: phải gửi kèm đúng mã nhiệm vụ đã cấp
+        # quyền (87783, b4), nếu không worker không bao giờ nhận được việc nó vừa gửi.
+        mk = payload.get("mission_key") or ""
+        if not mk:
+            raise RuntimeError("Thiếu mission_key (nhiệm vụ đã cấp quyền cho token tác nhân) khi gửi việc qua HTTP")
+    else:
+        mk = key   # trong tiến trình (kiểm thử): lọc nhận việc theo khoá
+    body = {"mission_key": mk, "params": payload.get("params") or {}, "seed": payload.get("seed", 0)}
     for lan in range(4):   # OVERLAP: hai tác nhân gửi cùng việc cùng lúc; gửi lại thì thấy việc đã có (duplicate)
         try:
             sub = gw.submit(payload["kind"], str(payload["owner_sbt"]), body, idem_key=key)
@@ -110,6 +128,7 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None
         if t is None:
             st = gw.task(sub["task_id"])["status"] if hasattr(gw, "task") else "LEASED"
             return {"status": "duplicate_" + st.lower() if st != "LEASED" else "duplicate_blocked",
+                    "finished": st in DONE_STATES,
                     "task_id": sub["task_id"]}
         fn = executor if t["kind"] == payload["kind"] else (exec_for(t["kind"]) if exec_for else None)
         if fn is None:   # không tự làm hỏng việc của người khác: trả việc bằng fail có thử lại
