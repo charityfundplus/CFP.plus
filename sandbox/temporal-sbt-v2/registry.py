@@ -12,7 +12,8 @@ def load_registry(csv_path):
 
 
 def _nfc(v):
-    return unicodedata.normalize("NFC", v or "").strip()
+    # NFC + gộp mọi khoảng trắng liên tiếp (kể cả tab, khoảng trắng không ngắt) thành một (87783 sau b11).
+    return " ".join(unicodedata.normalize("NFC", v or "").split())
 
 
 def _ten(r):

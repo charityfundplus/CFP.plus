@@ -127,6 +127,10 @@ class TestGateway3Bridge(unittest.TestCase):
         nfd = unicodedata.normalize("NFD", "Hồi Chuông Cảnh Báo")
         with self.assertRaises(ValueError):                         # 87783 b10: cùng tên, khác cách mã hoá dấu
             summarize([{"ten": "Hồi Chuông Cảnh Báo"}, {"ten": nfd}])
+        for a, b in (("Bảo Vệ Sự Sống", "Bảo  Vệ   Sự Sống"), ("ALL WIN", "ALL\u00a0WIN"), ("ALL WIN", "ALL\tWIN ")):
+            with self.assertRaises(ValueError):                     # 87783 sau b11: khác số khoảng trắng vẫn trùng
+                summarize([{"ten": a}, {"ten": b}])
+        self.assertEqual(summarize([{"ten": "  Bảo  Vệ Sự Sống "}])["tac_pham"], ["Bảo Vệ Sự Sống"])
         for cho in ("Chờ Registry", "CHỜ REGISTRY", unicodedata.normalize("NFD", "chờ Registry")):
             self.assertEqual(summarize([{"tac_pham": "A", "id_so_song": cho}])["co_id_that"], 0, cho)
         s = summarize([{"tac_pham": "A", "id_so_song": "chờ Registry", "wav": "WAV local", "phan_loai": "x"},
