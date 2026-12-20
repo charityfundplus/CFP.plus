@@ -17,7 +17,7 @@ def build_report(cfg, base_dir=None):
         f"Sinh lúc: {time.strftime('%Y-%m-%d %H:%M:%S %Z')}",
         f"- Tác phẩm trong Registry CSV: {s['tong_tac_pham']}",
         f"- Có ID Số Sống thật: {s['co_id_that']} • Chờ Registry: {s['cho_registry']}",
-        f"- WAV local: {s['wav_local']}",
+        f"- WAV local: {s['wav_local'] if s['wav_local'] is not None else 'chưa có cột wav trong nguồn'}",
         f"- File lời đa ngôn ngữ thật: {lang_files} (tổng {sum(lang_files.values())})",
         f"- Mục tiêu 1.110 SBT: hiện có {s['tong_tac_pham']} hồ sơ tác phẩm, "
         f"còn thiếu {cfg['registry']['target_sbt'] - s['tong_tac_pham']} nút chờ Registry cấp ID thật",

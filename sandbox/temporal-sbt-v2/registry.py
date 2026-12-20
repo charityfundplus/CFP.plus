@@ -1,17 +1,39 @@
-"""Đọc Registry thật từ CSV 14 tác phẩm. Không ID giả, không số liệu cố định."""
-import csv, os
+"""Đọc Registry thật từ CSV 14 tác phẩm. Không ID giả, không số liệu cố định.
+Nhận hai dạng CSV: bản rà soát cũ (tac_pham, id_so_song, wav, phan_loai) và danh sách nguồn Google Doc
+(stt, ten, ho_so_google_doc_id, trang_thai_loi; 20/12/2026). Cột nào không có thì báo None (chưa có trong nguồn),
+không tự suy ra; bài không có ID Số Sống tính là chờ Registry, không cấp ID mới."""
+import csv
 from collections import Counter
+
 
 def load_registry(csv_path):
     with open(csv_path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
+
+def _ten(r):
+    return (r.get("tac_pham") or r.get("ten") or "").strip()
+
+
+def _id(r):
+    v = (r.get("id_so_song") or "").strip()
+    return v if v and "chờ" not in v else ""
+
+
 def summarize(rows):
+    cols = set(rows[0]) if rows else set()
+    ten = [_ten(r) for r in rows]
+    if any(not t for t in ten):
+        raise ValueError("Registry CSV có dòng thiếu tên tác phẩm")
+    if len(set(ten)) != len(ten):
+        raise ValueError("Registry CSV có tên tác phẩm trùng")
     return {
         "tong_tac_pham": len(rows),
-        "co_id_that": sum(1 for r in rows if r["id_so_song"].strip() and "chờ" not in r["id_so_song"]),
-        "cho_registry": sum(1 for r in rows if "chờ" in r["id_so_song"]),
-        "wav_local": sum(1 for r in rows if r["wav"].strip() == "WAV local"),
-        "phan_loai": dict(Counter(r["phan_loai"] for r in rows)),
-        "tac_pham": [r["tac_pham"] for r in rows],
+        "co_id_that": sum(1 for r in rows if _id(r)),
+        "cho_registry": sum(1 for r in rows if not _id(r)),
+        "wav_local": sum(1 for r in rows if (r.get("wav") or "").strip() == "WAV local") if "wav" in cols else None,
+        "phan_loai": dict(Counter(r["phan_loai"] for r in rows)) if "phan_loai" in cols else None,
+        "co_ho_so_nguon": sum(1 for r in rows if (r.get("ho_so_google_doc_id") or "").strip())
+                          if "ho_so_google_doc_id" in cols else None,
+        "tac_pham": ten,
     }
