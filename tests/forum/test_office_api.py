@@ -701,6 +701,26 @@ def test_site_page_refuses_paths_outside_page_dirs(world):
         assert all(x not in r.text for x in secrets), path
 
 
+def test_website_review_links_point_to_public_267(world):
+    """Nút Review trên các trang ID số trỏ /267/ (CMP Review, công khai) thay cho /review/ (nội bộ, 404 trên
+    Render Sandbox). Mọi liên kết nội bộ của 9 trang đã sửa mở được (không 404)."""
+    import re as _re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    c = _anon(world)
+    pages = sorted(d.name for d in root.iterdir() if d.is_dir() and _re.fullmatch(r"[0-9]{1,32}", d.name)
+                   and (d / "index.html").is_file())
+    assert pages
+    for pid in pages:
+        assert 'href="/review/"' not in (root / pid / "index.html").read_text(encoding="utf-8"), pid
+    assert c.get("/267/").status_code == 200
+    for pid in ("0", "2", "5", "69", "6910", "6911", "6984", "7", "8"):
+        r = c.get(f"/{pid}/")
+        assert r.status_code == 200 and 'href="/267/"' in r.text, pid
+        for h in sorted(set(_re.findall(r'href="(/[^"#?]*)"', r.text))):
+            assert c.get(h).status_code != 404, (pid, h)
+
+
 def test_sandbox_website_flag_off(urls, monkeypatch):
     monkeypatch.setenv("CFP_SANDBOX_WEBSITE", "0")
     c = client(stores(urls))

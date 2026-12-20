@@ -18,7 +18,7 @@ from pathlib import Path
 
 NAV = ('<header class="site-header"><a class="brand" href="/">CFP+</a><nav aria-label="Điều hướng HUB 69">'
        '<a href="/69/">HUB 69</a><a href="/000/">Giới Thiệu</a><a href="/0123456789/">10 Chương</a>'
-       '<a href="/6/">AI 🤖</a><a href="/28882/">CTTTC</a><a href="/review/">Review</a></nav></header>')
+       '<a href="/6/">AI 🤖</a><a href="/28882/">CTTTC</a><a href="/267/">CMP Review</a></nav></header>')
 SKIP = {"script", "style", "noscript", "template"}
 
 
