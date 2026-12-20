@@ -19,7 +19,9 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
   bước chỉ tính xong khi việc của mình đã có kết quả; chưa nhận được việc, việc còn ở nơi khác, mất lease → activity
   báo lỗi để Temporal thử lại (gw3_bridge.finished).
 - 87783 (b5): Temporal chạy lại bước mà việc đã xong từ trước → không làm lại, báo xong. Việc REVIEWED_FAIL → không
-  làm lại, workflow dừng với lỗi không thử lại ReviewedFail kèm lý do (hướng an toàn tạm thời, đổi được).
+  làm lại, workflow dừng với lỗi không thử lại ReviewedFail (505 giữ nguyên 20/12 21:14Z). Chi tiết lỗi chuyển việc về
+  Team phụ trách: task_id, owner_sbt, task_queue, nguyên nhân lấy từ ghi chú kiểm chứng trong Gateway; Team sửa xong
+  gửi lại bằng idempotency_key mới để kiểm lại.
 - Namespace default hiện có; phân luồng bằng Task Queue theo Team (config.yaml task_queues).
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
 - Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua

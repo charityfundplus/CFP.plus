@@ -76,6 +76,11 @@ class TestGateway3Bridge(unittest.TestCase):
             r3 = gw3_bridge.run_step(gw, step("k-lai"), "w-local", ex)
             self.assertFalse(gw3_bridge.finished(r3)); self.assertTrue(gw3_bridge.failed_review(r3), r3)
             self.assertEqual(len(dem), 1)                                 # không làm lại việc bị kiểm trượt
+            ve = gw3_bridge.handoff_info(gw, r3, {**step("k-lai"), "task_queue": "cfp-6776-backend"})
+            self.assertEqual((ve["owner_sbt"], ve["task_queue"]), (OWNER, "cfp-6776-backend"))
+            self.assertTrue(ve["nguyen_nhan"])
+            r4 = gw3_bridge.run_step(gw, step("k-lai-sua-1"), "w-local", ex)   # Team sửa, gửi lại khoá mới
+            self.assertTrue(gw3_bridge.finished(r4), r4)
 
     def test_thieu_id_tac_nhan_thi_tu_choi(self):
         with tempfile.TemporaryDirectory() as d:

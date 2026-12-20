@@ -32,8 +32,11 @@ if HAS_TEMPORAL:
                                 exec_for=lambda k: gw3_bridge.executor_for(cfg, k))
         if gw3_bridge.failed_review(r):   # việc đã bị kiểm trượt: dừng workflow, không đi tiếp, không thử lại
             from temporalio.exceptions import ApplicationError
-            raise ApplicationError(f"REVIEWED_FAIL: việc {r.get('task_id')} đã bị kiểm trượt — dừng workflow",
-                                   type="ReviewedFail", non_retryable=True)
+            # 505 (20/12 21:14Z, mục 3): dừng, ghi rõ nguyên nhân, chuyển về Team phụ trách sửa rồi kiểm lại.
+            ve = gw3_bridge.handoff_info(_gw(cfg), r, payload)
+            raise ApplicationError(f"REVIEWED_FAIL: việc {ve['task_id']} bị kiểm trượt — chuyển về Team phụ trách "
+                                   f"(SBT {ve['owner_sbt']}, hàng việc {ve['task_queue']}) sửa rồi gửi lại để kiểm lại",
+                                   ve, type="ReviewedFail", non_retryable=True)
         if not gw3_bridge.finished(r):   # lease_lost, chưa nhận được việc, việc còn ở nơi khác → thử lại
             raise RuntimeError(f"{gw3_bridge.NOT_FINISHED_IS_ERROR}: {r['status']} {r.get('detail', '')}")
         return r

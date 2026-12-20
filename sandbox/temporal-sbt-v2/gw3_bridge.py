@@ -99,6 +99,20 @@ def failed_review(r):
     return r["status"] in ("duplicate_reviewed_fail",)
 
 
+def handoff_info(gw, r, payload):
+    """Thông tin chuyển việc kiểm trượt về Team phụ trách: nguyên nhân lấy từ Gateway (ghi chú kiểm chứng), không bịa.
+    Team sửa xong gửi lại bằng idempotency_key mới; Gateway cho làm lại việc REVIEWED_FAIL (P9)."""
+    t = {}
+    try:
+        t = gw.task(r["task_id"]) or {}
+    except Exception:
+        pass
+    return {"task_id": r.get("task_id"), "owner_sbt": str(payload.get("owner_sbt")), "kind": payload.get("kind"),
+            "task_queue": payload.get("task_queue") or "", "idempotency_key": payload.get("idempotency_key"),
+            "nguyen_nhan": "; ".join(x.get("note", "") for x in (t.get("reviews") or []) if x.get("note"))
+                           or t.get("last_error") or "chưa có ghi chú kiểm chứng trong Gateway"}
+
+
 def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None):
     """Một bước, đúng một lần trên mọi tác nhân dùng chung kho Gateway.
     payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed."""
