@@ -83,7 +83,7 @@ class WorkOrderIn(BaseModel):
 def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None = None,
                repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
                legacy_shared_token: bool = False, upgrade_db: str | None = None,
-               gw3_migrate: bool | None = None) -> FastAPI:
+               gw3_migrate: bool | None = None, han_muc: dict | None = None) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -102,7 +102,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         repo_root = str(guess) if (guess / "registry").is_dir() else None
     id_catalog = catalog.build(repo_root)                   # chỉ ID hiện hữu + ID Human Governance đã nêu tên
     gw = Gateway3(gw3_path, known_ids=lambda i: i in id_catalog and not id_catalog[i]["conflict_range"],
-                  migrate=gw3_migrate)   # ADDENDUM 01: tài khoản vận hành quyền tối thiểu → gw3_migrate=False
+                  migrate=gw3_migrate,   # ADDENDUM 01: tài khoản vận hành quyền tối thiểu → gw3_migrate=False
+                  han_muc=han_muc)       # hạn mức SBT/nhánh/Team (None = không giới hạn); báo qua /gw3/status
 
     def auth(authorization: str = Header(default="")) -> None:
         if not token:
@@ -409,6 +410,17 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     return app
 
 
+def han_muc_from_config(path: str | None = None) -> dict | None:
+    """Khối "han_muc" trong cấu hình chung (mặc định config/sbt_mau.json của gói; CFPQ_HAN_MUC_CONFIG đổi tệp).
+    Không có tệp hoặc không có khối → None (không giới hạn). Cấu hình sai → Gateway3 từ chối khởi động (fail-closed)."""
+    import json
+    f = pathlib.Path(path or os.getenv("CFPQ_HAN_MUC_CONFIG") or
+                     pathlib.Path(__file__).resolve().parents[1] / "config" / "sbt_mau.json")
+    if not f.is_file():
+        return None
+    return json.loads(f.read_text(encoding="utf-8")).get("han_muc")
+
+
 def app_from_env() -> FastAPI:
     sbt_db = os.getenv("CFPQ_SBT_DB") or None
     # Khi bật Backend SBT qua biến môi trường, xác thực riêng từng tác nhân (P3) bật mặc định.
@@ -418,7 +430,8 @@ def app_from_env() -> FastAPI:
                       legacy_shared_token=False,   # dịch vụ thật: không bao giờ dùng đường token chung cũ
                       upgrade_db=os.getenv("CFPQ_UPGRADE_DB") or None,
                       # CFPQ_GW3_MIGRATE=0: không bao giờ chạy DDL khi khởi động (migration riêng bằng owner)
-                      gw3_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_GW3_MIGRATE", ""), None))
+                      gw3_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_GW3_MIGRATE", ""), None),
+                      han_muc=han_muc_from_config())
 
 
 class IssueIn(BaseModel):

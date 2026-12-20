@@ -20,5 +20,14 @@
       {"ma": "kiem_sha256sums_linkmau", "lenh": ["@sha256sums", "linkmau-368/SHA256SUMS"], "lich": "mỗi giờ"},
       {"ma": "lenovo_supervisor_observe", "lenh": ["@lenovo_supervisor", "30"], "lich": "mỗi giờ, chỉ trên Lenovo (CFP_LENOVO_STATE_DIR), sau nghiệm thu HUB 69"}
     ]
+  },
+  "han_muc": {
+    "_ghi_chu": "Hạn mức SI AI ở phía máy chủ Gateway 3.0 (đề xuất 6776, chỉ đạo 20/12/2026 21:41Z mục 3). viec_moi_gio = số lần nhận việc trong 60 phút trượt; dong_thoi = việc đang LEASED cùng lúc. Phạm vi: mac_dinh_sbt (mỗi SBT thực thi), sbt (ghi đè theo ID Số), nhanh, team (host + thanh_vien, chỉ ID Số hiện hữu). team để trống cho tới khi Human Governance chốt Team SBT và Tổng SBT. Báo qua /gw3/status → han_muc. Worker chưa được bật.",
+    "mac_dinh_sbt": {"viec_moi_gio": 120, "dong_thoi": 4},
+    "sbt": {},
+    "nhanh": {"6789": {"viec_moi_gio": 1000, "dong_thoi": 32},
+              "6788": {"viec_moi_gio": 1000, "dong_thoi": 32},
+              "6776": {"viec_moi_gio": 1000, "dong_thoi": 32}},
+    "team": {}
   }
 }

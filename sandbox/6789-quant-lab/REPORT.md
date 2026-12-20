@@ -352,3 +352,19 @@ kho lease thứ hai.
 - P9b `scripts/xuat_registry.py`: bảng đối chiếu ID hiện hữu (CSV + JSON) ghép Registry 1,558 (SHA256 kiểm cứng) với danh
   mục Backend; mỗi ID một dòng: trạng thái nguồn, vai, chương, nhóm, có trang, dải xung đột, có thể làm chủ nhà, Link
   Mẫu, nguồn. Chỉ đọc, không ID mới. tests/test_p9_xuat_registry.py (3 ca).
+
+# P11 • Gateway 3.0 • hạn mức và năng lực SI AI phía máy chủ (2026-12-21 UTC+7)
+
+Chỉ đạo 20/12/2026 21:41Z mục 3 (phần mềm quản lý hạn mức, tài nguyên và năng lực SI AI), đề xuất 6776: đặt ở
+Gateway 3.0, không thêm dịch vụ hay phí.
+- Khối `han_muc` trong config/sbt_mau.json: `viec_moi_gio` (số lần nhận việc trong 60 phút trượt) và `dong_thoi` (việc
+  LEASED cùng lúc) theo `mac_dinh_sbt` (mỗi SBT thực thi), `sbt` (ghi đè theo ID Số), `nhanh` (6789/6788/6776) và `team`
+  (host + thanh_vien). Mọi ID phải có trong danh mục; khoá lạ, nhánh lạ, số âm bị từ chối và Gateway không khởi động.
+  `team` để trống cho tới khi Human Governance chốt Team SBT và Tổng SBT.
+- claim/claim_many không giao thêm khi một phạm vi hết hạn mức; claim_many bị cắt theo phần còn lại. Lease quá hạn
+  được thu hồi trước khi đếm. Giá trị 0 tạm dừng phạm vi đó.
+- `/gw3/status` → `han_muc`: giới hạn, đang dùng, còn lại của từng phạm vi. Không cấu hình → `cau_hinh: false`.
+- Đếm từ bảng sẵn có (tasks, workers, audit TASK_LEASED): không bảng mới, không cột mới, không quyền DB mới.
+- Dịch vụ (`app_from_env`) đọc `han_muc` từ config/sbt_mau.json của gói (đổi tệp bằng CFPQ_HAN_MUC_CONFIG).
+  `create_app` không truyền han_muc thì như cũ.
+- tests/test_p11_gw3_han_muc.py (18 ca), chạy cả PG qua test_p6_gw3_pg.py. Worker chưa được bật.

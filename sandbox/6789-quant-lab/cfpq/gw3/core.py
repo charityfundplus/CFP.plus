@@ -306,6 +306,62 @@ def migrate_pg(url: str, schema: str = "cfpq_gw3", runtime_role: str | None = No
         db.close()
 
 
+
+# ---------- hạn mức & năng lực SI AI (chỉ đạo 20/12/2026 21:41Z mục 3, đề xuất 6776) ----------
+HAN_MUC_WINDOW_S = 3600.0
+_HM_FIELDS = ("viec_moi_gio", "dong_thoi")
+
+
+def _hm_limit(v: Any, where: str) -> dict:
+    if not isinstance(v, dict) or set(v) - set(_HM_FIELDS) or not set(v) & set(_HM_FIELDS):
+        raise GatewayError(f"han_muc.{where}: chỉ nhận {_HM_FIELDS}")
+    out = {}
+    for k in _HM_FIELDS:
+        if k in v:
+            x = v[k]
+            if not isinstance(x, int) or isinstance(x, bool) or not 0 <= x <= 1_000_000:
+                raise GatewayError(f"han_muc.{where}.{k} phải là số nguyên 0..1000000")
+            out[k] = x
+    return out
+
+
+def load_han_muc(cfg: dict | None, known_ids: Callable[[str], bool] | None = None) -> dict | None:
+    """Đọc khối "han_muc" của cấu hình chung (config/sbt_mau.json). Không có khối → không giới hạn (như trước).
+    Phạm vi: mac_dinh_sbt (mỗi SBT thực thi), sbt (ghi đè theo ID), nhanh (6789/6788/6776), team (host → thành viên).
+    Giới hạn: viec_moi_gio (số lần nhận việc trong 60 phút trượt), dong_thoi (việc đang LEASED cùng lúc).
+    Mọi ID phải là ID Số hiện hữu (không cấp ID mới); khoá lạ bị từ chối để cấu hình sai không lặng lẽ mất tác dụng."""
+    if cfg is None:
+        return None
+    if not isinstance(cfg, dict):
+        raise GatewayError("han_muc phải là object")
+    allowed = {"_ghi_chu", "mac_dinh_sbt", "sbt", "nhanh", "team"}
+    if set(cfg) - allowed:
+        raise GatewayError(f"han_muc: khoá lạ {sorted(set(cfg) - allowed)}")
+
+    def _id(x: str, where: str) -> str:
+        if not isinstance(x, str) or not re.fullmatch(r"[0-9]{1,32}", x):
+            raise GatewayError(f"han_muc.{where}: '{x}' không phải ID Số")
+        if known_ids is not None and not known_ids(x):
+            raise GatewayError(f"han_muc.{where}: ID {x} không có trong danh mục hiện hữu (không cấp ID mới)")
+        return x
+
+    out = {"mac_dinh_sbt": _hm_limit(cfg["mac_dinh_sbt"], "mac_dinh_sbt") if "mac_dinh_sbt" in cfg else None,
+           "sbt": {}, "nhanh": {}, "team": {}}
+    for k, v in (cfg.get("sbt") or {}).items():
+        out["sbt"][_id(k, "sbt")] = _hm_limit(v, f"sbt.{k}")
+    for k, v in (cfg.get("nhanh") or {}).items():
+        if k not in BRANCHES:
+            raise GatewayError(f"han_muc.nhanh: nhánh {k} không thuộc {BRANCHES}")
+        out["nhanh"][k] = _hm_limit(v, f"nhanh.{k}")
+    for k, v in (cfg.get("team") or {}).items():
+        _id(k, "team")
+        if not isinstance(v, dict) or not isinstance(v.get("thanh_vien"), list) or not v["thanh_vien"]:
+            raise GatewayError(f"han_muc.team.{k}: cần danh sách thanh_vien (ID Số hiện hữu)")
+        members = frozenset(_id(m, f"team.{k}.thanh_vien") for m in v["thanh_vien"]) | {k}
+        out["team"][k] = {"thanh_vien": members,
+                          **_hm_limit({x: y for x, y in v.items() if x != "thanh_vien"}, f"team.{k}")}
+    return out
+
 class Gateway3:
     # Giới hạn dòng kiểm toán "nộp bị từ chối" cho cùng một việc (87783, 18/12, ghi chú thấp):
     # trong mỗi cửa sổ, quá REJECT_MAX dòng thì ghi một dòng REJECTIONS_THROTTLED rồi bỏ qua tới hết cửa sổ.
@@ -317,13 +373,14 @@ class Gateway3:
     def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
                  known_ids: Callable[[str], bool] | None = None, pg_schema: str = "cfpq_gw3",
-                 migrate: bool | None = None):
+                 migrate: bool | None = None, han_muc: dict | None = None):
         """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại).
         path: tệp SQLite, ":memory:", hoặc postgresql://… (lưu bền; bảng nằm trong schema pg_schema).
         migrate (chỉ PostgreSQL, ADDENDUM 01): lược đồ đã đủ → KHÔNG phát lệnh DDL nào, chạy được với tài khoản quyền
         tối thiểu. Lược đồ thiếu: migrate=False → từ chối, báo chạy migration owner; None/True → thử migration (cần
         quyền owner; thiếu quyền → báo lỗi rõ, không chạy nửa chừng)."""
         self.known_ids = known_ids
+        self.han_muc = load_han_muc(han_muc, known_ids)   # None = không giới hạn (hành vi cũ)
         raw = str(path)
         self.clock = clock
         self.lease_s = lease_s
@@ -469,6 +526,92 @@ class Gateway3:
             raise
         return {"task_id": tid, "status": "QUEUED", "duplicate": False}
 
+    def _hm_scopes(self, sbt_id: str, branch: str) -> list[tuple[str, str, dict]]:
+        """Các phạm vi hạn mức áp cho một tác nhân (SBT thực thi, nhánh, các Team có SBT đó)."""
+        hm = self.han_muc
+        if hm is None:
+            return []
+        out = []
+        lim = hm["sbt"].get(sbt_id) or hm["mac_dinh_sbt"]
+        if lim:
+            out.append(("sbt", sbt_id, lim))
+        if branch in hm["nhanh"]:
+            out.append(("nhanh", branch, hm["nhanh"][branch]))
+        for host, t in sorted(hm["team"].items()):
+            if sbt_id in t["thanh_vien"]:
+                out.append(("team", host, t))
+        return out
+
+    def _hm_usage(self, scope: str, key: str, now: float, recent: list[tuple[str, str]] | None = None) -> dict:
+        """Đang chạy (LEASED) và số lần nhận việc trong 60 phút trượt của một phạm vi. Đếm từ bảng có sẵn
+        (tasks, workers, audit) — không thêm bảng, không đổi lược đồ, không cần quyền CSDL mới."""
+        if scope == "sbt":
+            members, cond, args = {key}, "w.sbt_id=?", (key,)
+        elif scope == "nhanh":
+            members, cond, args = None, "w.branch=?", (key,)
+        else:
+            ms = sorted(self.han_muc["team"][key]["thanh_vien"])
+            members, cond, args = set(ms), f"w.sbt_id IN ({','.join('?' * len(ms))})", tuple(ms)
+        running = self.db.execute(f"SELECT COUNT(*) FROM tasks t JOIN workers w ON w.worker_id=t.lease_owner "
+                                  f"WHERE t.status='LEASED' AND {cond}", args).fetchone()[0]
+        if recent is None:
+            recent = self._hm_recent(now)
+        if scope == "nhanh":
+            br = {r["worker_id"]: r["branch"] for r in self.db.execute("SELECT worker_id, branch FROM workers")}
+            hour = sum(1 for wid, _ in recent if br.get(wid) == key)
+        else:
+            hour = sum(1 for _, sid in recent if sid in members)
+        return {"dong_thoi": running, "viec_moi_gio": hour}
+
+    def _hm_recent(self, now: float) -> list[tuple[str, str]]:
+        rows = self.db.execute("SELECT data FROM audit WHERE event='TASK_LEASED' AND ts>=?",
+                               (now - HAN_MUC_WINDOW_S,)).fetchall()
+        out = []
+        for r in rows:
+            d = json.loads(r["data"])
+            out.append((d.get("worker_id"), d.get("sbt_id")))
+        return out
+
+    def _hm_room(self, w: Any, now: float) -> int | None:
+        """Số việc tác nhân còn được nhận theo hạn mức (None = không giới hạn)."""
+        scopes = self._hm_scopes(w["sbt_id"], w["branch"])
+        if not scopes:
+            return None
+        recent = self._hm_recent(now)
+        room = None
+        for scope, key, lim in scopes:
+            used = self._hm_usage(scope, key, now, recent)
+            for f in _HM_FIELDS:
+                if f in lim:
+                    r = lim[f] - used[f]
+                    room = r if room is None else min(room, r)
+        return max(room, 0) if room is not None else None
+
+    def han_muc_status(self) -> dict:
+        """Báo cáo hạn mức cho /gw3/status: giới hạn và mức đang dùng của từng phạm vi đã cấu hình."""
+        hm = self.han_muc
+        if hm is None:
+            return {"cau_hinh": False}
+        now = self.clock()
+        recent = self._hm_recent(now)
+        rows = []
+        sbts = sorted(set(hm["sbt"]) | ({r["sbt_id"] for r in self.db.execute("SELECT sbt_id FROM workers")}
+                                        if hm["mac_dinh_sbt"] else set()))
+        items = [("sbt", k, hm["sbt"].get(k) or hm["mac_dinh_sbt"]) for k in sbts]
+        items += [("nhanh", k, v) for k, v in sorted(hm["nhanh"].items())]
+        items += [("team", k, v) for k, v in sorted(hm["team"].items())]
+        for scope, key, lim in items:
+            used = self._hm_usage(scope, key, now, recent)
+            row = {"pham_vi": scope, "id": key}
+            for f in _HM_FIELDS:
+                if f in lim:
+                    row[f] = {"gioi_han": lim[f], "dang_dung": used[f], "con_lai": max(lim[f] - used[f], 0)}
+            if scope == "team":
+                row["thanh_vien"] = sorted(lim["thanh_vien"])
+            rows.append(row)
+        return {"cau_hinh": True, "cua_so_s": HAN_MUC_WINDOW_S,
+                "mac_dinh_sbt": hm["mac_dinh_sbt"], "pham_vi": rows}
+
     def claim(self, worker_id: str, missions: frozenset[str] | set[str] | None = None) -> dict | None:
         """Giao việc phù hợp nhất (cũ nhất, đúng năng lực, đúng nhánh) cho tác nhân; nguyên tử.
         missions: nếu có, chỉ nhận việc thuộc các nhiệm vụ này (quyền execute_approved theo nhiệm vụ)."""
@@ -483,6 +626,9 @@ class Gateway3:
             held = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_owner=?",
                                    (worker_id,)).fetchone()[0]
             if held >= w["max_leases"]:
+                self.db.execute("COMMIT")
+                return None
+            if self._hm_room(w, now) == 0:      # hết hạn mức SBT / nhánh / Team: không giao thêm (xem /gw3/status)
                 self.db.execute("COMMIT")
                 return None
             caps = json.loads(w["capabilities"])
@@ -707,6 +853,9 @@ class Gateway3:
             held = self.db.execute("SELECT COUNT(*) FROM tasks WHERE status='LEASED' AND lease_owner=?",
                                    (worker_id,)).fetchone()[0]
             k = min(n, w["max_leases"] - held)
+            room = self._hm_room(w, now)
+            if room is not None:
+                k = min(k, room)
             if k <= 0:
                 self.db.execute("COMMIT")
                 return []
@@ -893,7 +1042,7 @@ class Gateway3:
         workers = self.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0]
         return {"counts": counts, "oldest_queued_age_s": (now - oldest) if oldest else 0.0,
                 "expired_leases": expired, "workers": workers, "audit": self.verify_audit(),
-                "self_ack_possible": False}
+                "han_muc": self.han_muc_status(), "self_ack_possible": False}
 
     def list_tasks(self, owner_sbt: str | None = None, limit: int = 200) -> list[dict]:
         """Chỉ đọc: việc mới nhất (của 1 Siêu Bộ Tam nếu có owner_sbt) kèm số lượt kiểm, cho bảng giao/nhận/kiểm chứng."""
