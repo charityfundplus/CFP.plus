@@ -74,6 +74,40 @@ class TestGateway3Bridge(unittest.TestCase):
         self.assertNotIn("lease", load_config())
 
 
+class TestRegistryVaOverlap(unittest.TestCase):
+    def test_id_khong_co_trong_registry_bi_tu_choi(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg)     # danh mục thật từ registry/ của kho
+            gw3_bridge.register(cfg, gw, "w-local", ["selftest"])  # 6776 có trong danh mục
+            with self.assertRaises(Exception) as cm:
+                gw3_bridge.run_step(gw, {**step(), "owner_sbt": "99999999"}, "w-local", lambda p, s: {})
+            self.assertIn("99999999", str(cm.exception))
+            cfg2 = cfg_tmp(d); cfg2["gw3"]["worker_sbt"] = "99999999"
+            with self.assertRaises(Exception):
+                gw3_bridge.register(cfg2, gw, "w-bia", ["selftest"])
+
+    def test_hai_tac_nhan_gui_cung_luc_khong_loi_overlap(self):
+        import threading
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d)
+            for vong in range(20):
+                key = f"cfp-6776-selftest-v{vong}"; kq = []
+                gws = [gw3_bridge.open_gateway(cfg) for _ in range(2)]
+                for i, g in enumerate(gws):
+                    gw3_bridge.register(cfg, g, f"w{i}", ["selftest"])
+                rao = threading.Barrier(2)   # hai tác nhân gửi đúng cùng lúc (gọi submit trực tiếp: OVERLAP 40/40 vòng)
+                def chay(i):
+                    rao.wait()
+                    try:
+                        kq.append(gw3_bridge.run_step(gws[i], step(key), f"w{i}", lambda p, s: {"all_checks_pass": True})["status"])
+                    except Exception as e:
+                        kq.append("LOI:" + str(e)[:60])
+                ts = [threading.Thread(target=chay, args=(i,)) for i in range(2)]
+                [t.start() for t in ts]; [t.join() for t in ts]
+                self.assertFalse([k for k in kq if k.startswith("LOI")], kq)
+                self.assertEqual(kq.count("REVIEW_REQUIRED"), 1, kq)
+
+
 class TestExecutorThat(unittest.TestCase):
     def test_selftest_cua_gateway(self):
         cfg = load_config()

@@ -13,11 +13,14 @@ Không phí mới, không credit, không cấp ID mới, không xóa dữ liệu
 - Việc thật = module có sẵn của Gateway 3.0 (cfpq.gw3.worker.KINDS), mặc định selftest; cần thư viện của Backend.
 - Bỏ systemd/ và scripts/phuc-hoi.sh (tự phục hồi; Lenovo là Windows, dùng Task Scheduler sẵn có qua
   register-supervisor.ps1). healthcheck.py chạy được trên Windows (không bắt buộc module resource).
+- 87783 (4c1679c): Gateway nhận danh mục ID Registry thật (catalog.build như api.py của Backend; ID ngoài danh mục
+  như 99999999 bị từ chối; không đọc được danh mục thì không mở Gateway). Cầu nối bắt OVERLAP khi hai tác nhân gửi
+  cùng việc cùng lúc và gửi lại (thấy việc đã có), tối đa 4 lần.
 - Namespace: TEMPORAL_NAMESPACE, mặc định "default" (hiện có); tạo namespace mới chờ 505 quyết.
 - observe_only: true trong config.yaml → worker.py không chạy. Không đụng Temporal/Worker đang chạy. Không VPS.
 
 ## Kiểm thử
     CFP_BACKEND_PATH=../6789-quant-lab python3 tests/test_v2.py -v
-10 ca: 8 đạt, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
+12 ca: 10 đạt, 2 bỏ qua có lý do (máy kiểm thiếu scipy cho module thật; CSV Registry nằm ngoài gói).
 
 Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-run, schedules (paused).

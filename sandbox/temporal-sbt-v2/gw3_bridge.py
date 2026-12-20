@@ -5,7 +5,7 @@ có fence, complete() từ chối kết quả của lần giao cũ hoặc lease 
 renew() (Backend đang bổ sung) thì gọi trong lúc chạy; chưa có thì bước nào chạy quá lease_s sẽ bị Gateway thu
 hồi và kết quả cũ bị từ chối (không ghi đè), giới hạn này ghi trong status_note().
 """
-import os, sys, threading
+import os, sys, threading, time
 
 
 def _backend_path(cfg):
@@ -31,9 +31,29 @@ def _import_backend(cfg):
     return core.Gateway3, core.GatewayError, core.BRANCHES
 
 
-def open_gateway(cfg, clock=None):
+def known_ids_from_registry(cfg):
+    """Danh mục ID hiện hữu, đúng như api.py của Backend: catalog.build(repo_root), loại ID trong dải xung đột.
+    Không đọc được danh mục thì từ chối mở Gateway (không có chế độ nhận mọi ID)."""
+    _backend_path(cfg)
+    from cfpq.sbt import catalog
+    root = cfg["gw3"].get("repo_root") or os.path.normpath(os.path.join(cfg["gw3"]["backend_path"] or ".", "..", ".."))
+    ids = catalog.build(root)
+    if not ids:
+        raise RuntimeError(f"Danh mục ID Registry trống ở {root} — không mở Gateway")
+    return lambda i: i in ids and not ids[i]["conflict_range"]
+
+
+def _import_backend_cached():
+    core = sys.modules.get("cfpq.gw3.core")
+    if core is None:
+        raise RuntimeError("Gateway 3.0 chưa nạp — gọi open_gateway trước")
+    return core.Gateway3, core.GatewayError, core.BRANCHES
+
+
+def open_gateway(cfg, clock=None, known_ids=None):
     Gateway3, *_ = _import_backend(cfg)
-    kw = {"lease_s": float(cfg["gw3"]["lease_s"])}
+    kw = {"lease_s": float(cfg["gw3"]["lease_s"]),
+          "known_ids": known_ids if known_ids is not None else known_ids_from_registry(cfg)}
     if clock is not None:
         kw["clock"] = clock
     db = cfg["gw3"]["db"]
@@ -60,7 +80,17 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None):
     payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed."""
     key = payload["idempotency_key"]
     body = {"mission_key": key, "params": payload.get("params") or {}, "seed": payload.get("seed", 0)}
-    sub = gw.submit(payload["kind"], str(payload["owner_sbt"]), body, idem_key=key)
+    _, GatewayError, _ = _import_backend_cached()
+    for lan in range(4):   # OVERLAP: hai tác nhân gửi cùng việc cùng lúc; gửi lại thì thấy việc đã có (duplicate)
+        try:
+            sub = gw.submit(payload["kind"], str(payload["owner_sbt"]), body, idem_key=key)
+            break
+        except GatewayError as e:
+            if not str(e).startswith("OVERLAP") or lan == 3:
+                if str(e).startswith("OVERLAP"):
+                    return {"status": "overlap_blocked", "task_id": None}
+                raise
+            time.sleep(0.05 * (lan + 1))
     if sub["duplicate"] and sub["status"] not in ("QUEUED", "LEASED"):   # LEASED: claim() tự thu hồi lease quá hạn
         return {"status": "duplicate_" + sub["status"].lower(), "task_id": sub["task_id"]}
     t = gw.claim(worker_id, {key})
