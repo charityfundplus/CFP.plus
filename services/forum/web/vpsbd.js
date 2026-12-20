@@ -28,6 +28,6 @@
     });
     root.appendChild(el('section', { class: 'section' }, [el('h2', { text: 'Danh sách Siêu Bộ Đôi • Link Mẫu riêng' }), list]));
     root.appendChild(el('section', { class: 'section', 'data-testid': 'vpsbd-nav' }, [el('h2', { text: '5 Nhóm • 10 Chương' }),
-      el('ul', {}, d.nav.map(function (n) { return el('li', {}, [el('a', { href: n.url, rel: 'noopener', 'data-testid': 'vpsbd-nav-link', text: n.label })]); }))]));
+      el('ul', {}, d.nav.map(function (n) { return el('li', {}, [el('a', { href: (/^\/([0-9]{1,32}\/)?$/.test(n.sandbox_url || '') ? n.sandbox_url : n.url), title: 'Bản chính thức: ' + n.url, rel: 'noopener', 'data-testid': 'vpsbd-nav-link', text: n.label })]); }))]));
   }).catch(function (e) { root.textContent = e.message; });
 })();

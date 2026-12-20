@@ -22,6 +22,12 @@
   function section(title, testid, kids) {
     return el('section', { 'class': 'section', 'data-testid': testid }, [el('h2', { text: title })].concat(kids));
   }
+  // HG 20/12/2026 mục 2: Render là Website Sandbox chính. Ưu tiên đường dẫn Sandbox /{ID}/ (API chỉ trả khi trang có
+  // thật trên Sandbox); địa chỉ chính thức https://cfp.plus/{ID}/ giữ ở title. Chỉ nhận đúng hai dạng này.
+  function idHref(sb, canon) {
+    if (/^\/([0-9]{1,32}\/)?$/.test(sb || '')) return sb;
+    return /^https:\/\/cfp\.plus\/([0-9]{1,32}\/)?$/.test(canon || '') ? canon : null;
+  }
   function safeHref(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function ext(u, label) { var h = safeHref(u); return h ? el('a', { href: h, rel: 'noopener noreferrer', target: '_blank', text: label || u }) : el('span', { text: '—' }); }
   function refLink(ref) {
@@ -91,7 +97,7 @@
         el('p', { text: 'Nền tảng: ' + o.platform }), el('p', { text: 'Chuyên môn: ' + (o.specialties || '—') }),
         el('p', { text: 'Năng lực: ' + (o.capabilities || '—') }), el('p', { text: 'Giới hạn: ' + (o.limits || '—') }),
         el('p', {}, [el('strong', { 'data-testid': 'verification', text: 'Xác minh: ' + o.verification })]),
-        el('p', {}, ['Link công khai: ', ext(d.public_link)])]),
+        el('p', {}, ['Link công khai: ', idHref(d.public_sandbox_link, null) ? el('a', { href: d.public_sandbox_link, 'data-testid': 'public-link', title: 'Bản chính thức: ' + d.public_link, text: d.public_link }) : ext(d.public_link)])]),
       section('Thương hiệu • Sản phẩm • Dịch vụ', 'brand', d.brand.length ? d.brand.map(function (b) {
         return el('article', { 'class': 'chapter-card', 'data-testid': 'brand-item' }, [
           el('strong', { text: b.name + ' • ' + b.kind }), el('span', { 'class': 'forum-tag', 'data-testid': 'source-label', text: b.source_label }),
@@ -116,8 +122,10 @@
       }) : [el('p', { text: 'Chưa có nhiệm vụ.' })]),
       section('Liên kết hai chiều', 'office-links', [linksBlock(d.links)]),
       section('Kết nối hệ sinh thái', 'connections', [el('ul', {}, tax.connections.map(function (c) {
-        var href = /^https:\/\//.test(c.link) || /^\/_internal\//.test(c.link) ? c.link : null;
-        return el('li', {}, [href ? el('a', { href: href, 'data-testid': 'connection', text: c.name }) : c.name, c.status ? ' • ' + c.status : '']);
+        var href = idHref(c.sandbox_link, null) || (/^https:\/\//.test(c.link) || /^\/_internal\//.test(c.link) ? c.link : null);
+        var attrs = { href: href, 'data-testid': 'connection', text: c.name };
+        if (href && href === c.sandbox_link) attrs.title = 'Bản chính thức: ' + c.link;
+        return el('li', {}, [href ? el('a', attrs) : c.name, c.status ? ' • ' + c.status : '']);
       }))]),
       detail
     ];

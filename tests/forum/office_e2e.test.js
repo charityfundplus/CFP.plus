@@ -148,8 +148,16 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
   });
   await check('Kết nối hệ sinh thái: HUB 69, CMP 267, Sàn TMTC 8682, hai diễn đàn', async () => {
     const hrefs = await page.getByTestId('connection').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    for (const h of ['https://cfp.plus/69/', 'https://cfp.plus/267/', 'https://cfp.plus/8682/', '/_internal/forum/sieu-bo-doi/', '/_internal/forum/si-ai-hstdn/'])
+    // Sửa 20/12/2026 (HG mục 2: Render là Website Sandbox chính; cfp.plus đang 503): trên Sandbox các nút trang ID
+    // dẫn tới /{ID}/ cùng dịch vụ, địa chỉ chính thức giữ ở title. Không nới kiểm tra: thêm điều kiện trang Sandbox trả 200.
+    const titles = await page.getByTestId('connection').evaluateAll((as) => as.map((a) => a.getAttribute('title') || ''));
+    for (const h of ['/69/', '/267/', '/8682/', '/_internal/forum/sieu-bo-doi/', '/_internal/forum/si-ai-hstdn/'])
       assert(hrefs.includes(h), 'thiếu ' + h);
+    for (const id of ['69', '267', '8682']) {
+      assert(titles.includes('Bản chính thức: https://cfp.plus/' + id + '/'), 'thiếu địa chỉ chính thức ' + id);
+      assert((await page.request.get(base + '/' + id + '/')).status() === 200, 'trang Sandbox /' + id + '/ không mở được');
+    }
+    assert(!hrefs.some((h) => /^https:\/\/(www\.)?cfp\.plus\//.test(h)), 'còn nút dẫn ra cfp.plus');
     const r = await page.request.get(base + '/_internal/forum/sieu-bo-doi/'); assert(r.status() === 200);
   });
   await check('HUB 69 API: Văn Phòng 691121 + 2 diễn đàn + module thiếu được ghi trung thực', async () => {

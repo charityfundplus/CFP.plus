@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from services.forum.sitelinks import sandbox_path
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # 5 Nhóm theo chỉ đạo Human Governance (04/11/2026): DV • 000 • 135 • 246 • 789.
@@ -68,6 +70,7 @@ class Entity:
         return {"id": self.id, "type": self.type, "name": self.name, "parent_id": self.parent_id,
                 "status": self.status, "official_source": self.official_source,
                 "country_id": self.country_id, "link": f"https://cfp.plus/{self.id}/",
+                "sandbox_link": sandbox_path(f"https://cfp.plus/{self.id}/"),
                 "registry_source": self.source, "children": list(self.children)}
 
 

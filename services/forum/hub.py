@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from services.forum.registry import CHAPTERS, CONNECTIONS, GROUPS, Registry, group_of
+from services.forum.sitelinks import sandbox_path, with_sandbox
 
 # Trạng thái từng module theo phạm vi kiến trúc 04/11/2026. "implemented" chỉ dùng khi có code + test
 # trong repo này; không đồng nghĩa đã triển khai HTTPS/production.
@@ -57,12 +58,12 @@ def build_hub_router(registry: Registry, stores, forums_cfg: dict) -> APIRouter:
                            for o in c.execute(select(offices_t.c.canonical_id, offices_t.c.display_name,
                                                      offices_t.c.verification).order_by(offices_t.c.canonical_id))]
         return {
-            "hub": {"id": "69", "link": "https://cfp.plus/69/", "role": "Cổng kết nối thống nhất"},
-            "cmp": {"id": "267", "link": "https://cfp.plus/267/", "role": "Điều phối nhiệm vụ và bằng chứng"},
+            "hub": with_sandbox({"id": "69", "link": "https://cfp.plus/69/", "role": "Cổng kết nối thống nhất"}),
+            "cmp": with_sandbox({"id": "267", "link": "https://cfp.plus/267/", "role": "Điều phối nhiệm vụ và bằng chứng"}),
             "groups": GROUPS,
-            "chapters": [{"id": k, "name": v, "group": (group_of(k) or {}).get("code"), "link": f"https://cfp.plus/{k}/"}
-                         for k, v in CHAPTERS.items()],
-            "connections": CONNECTIONS,
+            "chapters": [with_sandbox({"id": k, "name": v, "group": (group_of(k) or {}).get("code"),
+                                       "link": f"https://cfp.plus/{k}/"}) for k, v in CHAPTERS.items()],
+            "connections": [with_sandbox(c) for c in CONNECTIONS],
             "forums": [{"key": k, "title": c.title, "public_read": c.public_read, "join_policy": c.join_policy,
                         "link": f"/_internal/forum/{k}/"} for k, c in forums_cfg.items()],
             "offices": offices,
@@ -86,7 +87,7 @@ def build_hub_router(registry: Registry, stores, forums_cfg: dict) -> APIRouter:
             out.append({"country_id": e.id, "name": e.name, "coverage": e.status,
                         "ai_country_id": ai_country.id if ai_country else None,
                         "developers": sum(1 for d in devs if d.type == "developer"),
-                        "link": f"https://cfp.plus/{e.id}/"})
+                        "link": f"https://cfp.plus/{e.id}/", "sandbox_link": sandbox_path(f"https://cfp.plus/{e.id}/")})
         return {"countries": out, "source": "registry/global-country-ai-index.json", "read_only": True}
 
     @r.get("/api/directory/{eid}", tags=["directory"])

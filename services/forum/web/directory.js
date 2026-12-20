@@ -15,6 +15,12 @@
       return r.json();
     });
   }
+  // HG 20/12/2026 mục 2: Render là Website Sandbox chính. Ưu tiên đường dẫn Sandbox /{ID}/ (API chỉ trả khi trang có
+  // thật trên Sandbox); địa chỉ chính thức https://cfp.plus/{ID}/ giữ ở title. Chỉ nhận đúng hai dạng này.
+  function idHref(sb, canon) {
+    if (/^\/([0-9]{1,32}\/)?$/.test(sb || '')) return sb;
+    return /^https:\/\/cfp\.plus\/([0-9]{1,32}\/)?$/.test(canon || '') ? canon : null;
+  }
   function section(title) { var s = el('section', '', { 'class': 'section' }); s.appendChild(el('h2', title)); root.appendChild(s); return s; }
   function render(h, d) {
     root.replaceChildren();
@@ -22,7 +28,7 @@
     var taxonomy = section('5 Nhóm • 10 Chương');
     taxonomy.appendChild(el('p', h.groups.map(function (g) { return g.name; }).join(' • ')));
     var chapters = el('ul');
-    h.chapters.forEach(function (c) { var li = el('li'); li.appendChild(el('a', 'Chương ' + c.id + ' • ' + c.name, { href: 'https://cfp.plus/' + encodeURIComponent(c.id) + '/' })); chapters.appendChild(li); });
+    h.chapters.forEach(function (c) { var li = el('li'); li.appendChild(el('a', 'Chương ' + c.id + ' • ' + c.name, { href: idHref(c.sandbox_link, c.link) || '#', title: 'Bản chính thức: ' + c.link, 'data-testid': 'directory-chapter' })); chapters.appendChild(li); });
     taxonomy.appendChild(chapters);
     var offices = section('Văn Phòng • Link riêng cố định');
     offices.appendChild(el('label', 'Tìm theo tên hoặc ID Registry', { 'for': 'office-search' }));
@@ -48,7 +54,7 @@
     var countryList = el('ul');
     d.countries.forEach(function (c) {
       var li = el('li');
-      li.appendChild(el('a', c.name + ' • ' + c.country_id, { href: 'https://cfp.plus/' + encodeURIComponent(c.country_id) + '/' }));
+      li.appendChild(el('a', c.name + ' • ' + c.country_id, { href: idHref(c.sandbox_link, c.link) || '#', title: 'Bản chính thức: ' + c.link, 'data-testid': 'directory-country' }));
       li.appendChild(el('span', ' • ' + c.coverage + ' • ' + c.developers + ' nhà phát triển'));
       countryList.appendChild(li);
     }); countries.appendChild(countryList);

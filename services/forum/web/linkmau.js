@@ -17,7 +17,7 @@
     document.querySelector('[data-testid=lm-heading]').textContent = d.id + ' • ' + d.profile.title + ' • Siêu Bộ Tam 3️⃣ • Văn Phòng Làm Việc';
     root.appendChild(sec('Trạng thái', 'lm-status', [
       el('p', { 'data-testid': 'lm-status-label', 'data-hold': String(d.status.hold), text: (d.status.hold ? '⛔ ' : '') + d.status.label }),
-      el('p', {}, [el('a', { href: d.canonical_url, rel: 'noopener', text: d.canonical_url }), el('small', { text: '  ' + d.version + ' • ' + d.classification })]),
+      el('p', {}, [el('a', { href: (/^\/([0-9]{1,32}\/)?$/.test(d.sandbox_url || '') ? d.sandbox_url : d.canonical_url), title: 'Bản chính thức: ' + d.canonical_url, rel: 'noopener', 'data-testid': 'lm-public-link', text: d.canonical_url }), el('small', { text: '  ' + d.version + ' • ' + d.classification })]),
       el('small', { text: 'Quyền xem: ' + d.access })
     ]));
     root.appendChild(sec('Hồ sơ • Vai trò', 'lm-profile', [el('p', { text: d.profile.description || '(chưa có mô tả)' }),

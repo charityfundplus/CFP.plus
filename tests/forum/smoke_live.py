@@ -221,6 +221,14 @@ def run(base: str, allow_http: bool, public_only: bool = False, user_only: bool 
                 "status": sorted({b["status"] for b in btns})}
     s.check("vpsbd", "Văn Phòng Siêu Bộ Đôi: mọi nút dẫn tới trang có thật (200), trạng thái nút thật", vpsbd)
 
+    def sandbox_links():  # HG 20/12/2026 mục 2: Render là Website Sandbox chính; nút trang ID dẫn tới /{ID}/ trên Sandbox
+        h = expect(guest.get("/api/hub/69"), 200)
+        sb = [x["sandbox_link"] for x in [h["hub"], h["cmp"]] + h["chapters"] + h["connections"] if x.get("sandbox_link")]
+        codes = {p: guest.get(p).status_code for p in sb}
+        assert sb and all(v == 200 for v in codes.values()), codes
+        return {"sandbox_links": len(sb), "paths_200": len(codes)}
+    s.check("sandbox-links", "Danh bạ HUB 69: liên kết trang ID dẫn tới /{ID}/ trên Sandbox, tất cả 200", sandbox_links)
+
     def website():
         hub = guest.get("/69/")
         assert hub.status_code == 200 and "data-cfp-search" in hub.text, "thiếu ô Tìm ID trên /69/"

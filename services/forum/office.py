@@ -22,6 +22,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 
 from services.forum.registry import CHAPTERS, CONNECTIONS, GROUPS, Registry, group_of
+from services.forum.sitelinks import sandbox_path, with_sandbox
 
 # Danh tính người gọi cho RLS theo người dùng (003_office_rls.sql). Middleware của app đặt giá trị này
 # cho mỗi request; mọi giao dịch Văn Phòng gửi nó vào Postgres bằng set_config('cfp.user_id', …, true).
@@ -463,10 +464,11 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
     # ---- taxonomy + registry (chỉ đọc)
     @r.get("/taxonomy")
     def taxonomy():
-        return {"groups": GROUPS, "chapters": [{"id": k, "name": v, "group": group_of(k)["code"] if group_of(k) else None,
-                                                "link": f"https://cfp.plus/{k}/"} for k, v in CHAPTERS.items()],
-                "hub": {"id": "69", "link": "https://cfp.plus/69/"}, "cmp": {"id": "267", "link": "https://cfp.plus/267/"},
-                "connections": CONNECTIONS}
+        return {"groups": GROUPS, "chapters": [with_sandbox({"id": k, "name": v, "group": group_of(k)["code"] if group_of(k) else None,
+                                                             "link": f"https://cfp.plus/{k}/"}) for k, v in CHAPTERS.items()],
+                "hub": with_sandbox({"id": "69", "link": "https://cfp.plus/69/"}),
+                "cmp": with_sandbox({"id": "267", "link": "https://cfp.plus/267/"}),
+                "connections": [with_sandbox(c) for c in CONNECTIONS]}
 
     @r.get("/registry/{eid}")
     def registry_entity(eid: str):
@@ -548,6 +550,7 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
                        "history": [_row(x) for x in hist if x["task_id"] == t["id"]],
                        "discussions": disc.get(t["id"], [])} for t in tasks],
             "links": links_of(f"office:{cid}", user), "public_link": f"https://cfp.plus/{cid}/",
+            "public_sandbox_link": sandbox_path(f"https://cfp.plus/{cid}/"),
             "developer": registry.get(e.parent_id).public() if e and e.parent_id and registry.get(e.parent_id) else None,
         }
 
@@ -875,7 +878,7 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
                   "pending_verification": "Chưa có Parent trong Registry — chờ xác minh"}[st]
         access = ov["visibility"] if ov else ("participant" if user else "public")
         return {
-            "id": cid, "canonical_url": it["canonical_url"], "version": it["version"], "classification": it["classification"],
+            "id": cid, "canonical_url": it["canonical_url"], "sandbox_url": sandbox_path(it["canonical_url"]), "version": it["version"], "classification": it["classification"],
             "profile": {"title": it["title"], "description": it["description"], "source": it["source"]},
             "parent": {"id": it["parent_id"], "status": st, "verified": False, "hold": it["hold"], "chain": chain},
             "status": {"code": st, "label": status, "hold": st in ("hold_conflict", "parent_hold")},
@@ -915,11 +918,12 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
              "note": "Evidence nộp trên nhiệm vụ được giao (người thực thi) → Review độc lập."},
             {"key": "ban-do", "label": "Bản đồ hệ sinh thái", "path": "/_internal/map/", "status": "open", "note": ""},
         ]
-        nav = [{"label": "5 Nhóm • 10 Chương", "url": "https://cfp.plus/0123456789/"},
-               {"label": "Nhóm 000 • CFP+ Là Gì", "url": "https://cfp.plus/000/"},
-               {"label": "HUB 69", "url": "https://cfp.plus/69/"}] + [
-              {"label": catalog.items[str(i)]["title"].split(" • CFP+")[0], "url": f"https://cfp.plus/{i}/"}
-              for i in range(10) if str(i) in catalog.items]
+        nav = [with_sandbox(n, "url", "sandbox_url") for n in
+               [{"label": "5 Nhóm • 10 Chương", "url": "https://cfp.plus/0123456789/"},
+                {"label": "Nhóm 000 • CFP+ Là Gì", "url": "https://cfp.plus/000/"},
+                {"label": "HUB 69", "url": "https://cfp.plus/69/"}] + [
+                {"label": catalog.items[str(i)]["title"].split(" • CFP+")[0], "url": f"https://cfp.plus/{i}/"}
+                for i in range(10) if str(i) in catalog.items]]
         with _connect() as c:
             offices = {o["canonical_id"]: o for o in c.execute(select(offices_t)).mappings()}
             pairs = c.execute(select(pairs_t.c.id, pairs_t.c.canonical_id, pairs_t.c.software)).mappings().all()
@@ -933,6 +937,7 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
             has_office = cid in offices
             rows.append({
                 "id": cid, "name": e.name if e else it["title"], "public_url": it["canonical_url"],
+                "public_sandbox_url": sandbox_path(it["canonical_url"]),
                 "id_status": {"hold_conflict": "HOLD", "parent_hold": "PARENT_HOLD", "registry": "CANDIDATE"}.get(
                     it["parent_status"], "UNVERIFIED"),
                 "pairs": [{"id": p["id"], "software": p["software"]} for p in pairs if p["canonical_id"] == cid],
