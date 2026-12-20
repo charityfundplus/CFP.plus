@@ -57,8 +57,15 @@
   }
  ],
  "nhom_5": {
-  "V": "Nhóm V: Public Gateway • trang chủ CFP+ (cổng công khai, không xếp ID theo chữ số đầu)",
-  "so": "0 • 135 • 246 • 789 (đếm theo chữ số đầu trong từng đội hình)"
+  "thu_tu": "D & V • 000 • 135 • 246 • 789",
+  "lien_ket": {
+   "D & V": "/0/",
+   "000": "/000/",
+   "135": "/1/",
+   "246": "/2/",
+   "789": "/7/"
+  },
+  "so": "Chương 0 • 135 • 246 • 789 (đếm theo chữ số đầu trong từng đội hình)"
  },
  "human_governance": "Kết quả đạt chỉ là đề xuất; quyết định chính thức chuyển Human Governance.",
  "note": "SANDBOX PRACTICE GO • PRODUCTION NO GO",

@@ -756,7 +756,8 @@ def test_home_five_groups_show_d_and_v(world):
 
 
 def test_five_groups_grid_consistent_on_intro_pages(world):
-    """HG 20/12/2026 22:24Z mục 2: lưới 5 Nhóm trên /, /69/, /000/, /0123456789/ dùng cùng tên D & V • 000 • 135 • 246 • 789
+    """HG 20/12/2026 22:24Z mục 2: lưới 5 Nhóm trên /, /69/, /000/, /0123456789/ và bảng Link Mẫu 368
+    (/sbt-view/368/board.html, ảnh chụp tĩnh trong kho) dùng cùng tên D & V • 000 • 135 • 246 • 789
     và cùng cặp tên → liên kết: D & V → /0/, 000 → /000/ (theo trang chủ đã đạt). Nhóm 135/246/789 nếu có liên kết thì dẫn
     tới Chương đầu của nhóm hoặc bản đồ /0123456789/. Không còn "Nhóm V"/"Nhóm 0" hay "V • 0 • 135"."""
     import re
@@ -765,9 +766,13 @@ def test_five_groups_grid_consistent_on_intro_pages(world):
                       r'<strong>Nhóm ([^<]*)</strong>')
     must = {"D &amp; V": "/0/", "000": "/000/"}
     allowed = {"135": {"/1/", "/0123456789/"}, "246": {"/2/", "/0123456789/"}, "789": {"/7/", "/0123456789/"}}
-    for path in ("/", "/69/", "/000/", "/0123456789/"):
-        r = c.get(path)
+    from pathlib import Path
+    board = Path(__file__).resolve().parents[2] / "sandbox/6789-quant-lab/linkmau-368/368/board.html"
+    pages = [(p, c.get(p)) for p in ("/", "/69/", "/000/", "/0123456789/")]
+    pages.append(("/sbt-view/368/board.html", type("R", (), {"status_code": 200, "text": board.read_text(encoding="utf-8")})))
+    for path, r in pages:
         assert r.status_code == 200, path
+        assert "Nhóm V:" not in r.text, path
         assert "<strong>Nhóm V</strong>" not in r.text and "<strong>Nhóm 0</strong>" not in r.text, path
         assert "V • 0 • 135" not in r.text, path
         cards = {}

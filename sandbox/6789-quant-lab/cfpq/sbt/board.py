@@ -21,7 +21,8 @@ STAGES = (  # trạng thái Gateway 3.0 -> cột trên bảng
     ("BLOCKED", "Bị chặn"),
 )
 NOTE = "SANDBOX PRACTICE GO • PRODUCTION NO GO"
-NHOM_V = "Nhóm V: Public Gateway • trang chủ CFP+ (cổng công khai, không xếp ID theo chữ số đầu)"
+# 5 Nhóm theo Human Governance 20/12/2026 22:24Z mục 2; cặp tên → liên kết giống /, /69/, /000/, /0123456789/.
+NHOM_5 = (("D & V", "/0/"), ("000", "/000/"), ("135", "/1/"), ("246", "/2/"), ("789", "/7/"))
 
 
 def _e(x: object) -> str:
@@ -44,7 +45,8 @@ def build_report(sbt: dict, tasks: list[dict], gw_status: dict, formations: list
         "self_ack_possible": bool(gw_status.get("self_ack_possible")),
         "formations": [{"kind": f["kind"], "name": f["name"], "count": f["count"], "capacity": f["capacity"],
                         "status": f["status"], "dry_run": f["dry_run"]} for f in (formations or [])],
-        "nhom_5": {"V": NHOM_V, "so": "0 • 135 • 246 • 789 (đếm theo chữ số đầu trong từng đội hình)"},
+        "nhom_5": {"thu_tu": " • ".join(n for n, _ in NHOM_5), "lien_ket": dict(NHOM_5),
+                   "so": "Chương 0 • 135 • 246 • 789 (đếm theo chữ số đầu trong từng đội hình)"},
         "human_governance": "Kết quả đạt chỉ là đề xuất; quyết định chính thức chuyển Human Governance.",
         "note": NOTE, "generated_at": clock(),
     }
@@ -86,6 +88,8 @@ def render_board(sbt: dict, tasks: list[dict], report: dict) -> str:
             f" • thực hiện: {_e(t['executor'] or '-')} • lượt kiểm: {_e(t['reviews'])}</li>" for t in items
         ) or "<li>trống</li>"
         cols.append(f"<section class='panel'><h3>{_e(label)} ({len(items)})</h3><ul>{li}</ul></section>")
+    nhom = "".join(f'<a class="chapter-card" href="{_e(h)}"><span class="chapter-id">{_e(n)}</span>'
+                   f'<strong>Nhóm {_e(n)}</strong></a>' for n, h in NHOM_5)
     leads = "".join(f"<li>{_e(BRANCH_LABEL.get(b, b))}: {_e(a)}</li>" for b, a in sorted(sbt["branches"].items()))
     forms = "".join(f"<li>{_e(f['name'])}: {_e(f['count'])}/{_e(f['capacity'])} • {_e(f['status'])}"
                     f"{' • DRY-RUN' if f['dry_run'] else ''}</li>" for f in report["formations"]) or "<li>chưa có</li>"
@@ -103,7 +107,7 @@ def render_board(sbt: dict, tasks: list[dict], report: dict) -> str:
 {report['independent_review_done']} • Nhật ký Gateway 3.0 toàn vẹn: {'có' if report['gateway_audit_ok'] else 'KHÔNG'}
 • Tự ACK: {'có thể' if report['self_ack_possible'] else 'không thể'}</p>
 <h2>Đội hình</h2><ul>{forms}</ul>
-<p>5 Nhóm: V • 0 • 135 • 246 • 789. {_e(NHOM_V)}</p>
+<h2>5 Nhóm</h2><div class="chapter-grid">{nhom}</div>
 {''.join(cols)}
 <p>Trang chỉ đọc. Giao việc, nhận việc và kiểm chứng dùng API với token riêng của từng tác nhân.
 Kết quả đạt chỉ là đề xuất, chuyển Human Governance.</p>

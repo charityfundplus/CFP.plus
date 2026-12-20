@@ -31,6 +31,8 @@ chung", "Team chủ nhà: 368 • Dot". Registry gốc trên main chưa có mụ
 
 5 Nhóm (theo trang `/0123456789/`): V • 0 • 135 • 246 • 789. Nhóm V là Public Gateway (trang chủ), không xếp ID theo chữ số
 đầu; các đội hình đếm phủ 4 nhóm số và 10 Chương.
+Cập nhật 20/12/2026: theo Human Governance 22:24Z mục 2, 5 Nhóm là D & V • 000 • 135 • 246 • 789 (D & V → `/0/`, 000 → `/000/`);
+bảng 368 và `report_368.json` đã đổi theo, dòng trên là ghi chép P3 cũ.
 
 Giới hạn còn lại: Chuỗi kiểm toán chưa có điểm neo ngoài. Chương theo chữ số đầu của P2 lệch với 3680 thuộc Chương 0
 (PR #261), backend giữ trường `chapter` riêng chờ Human Governance chốt. Nhận việc thực tế cần Human Governance cấp

@@ -88,7 +88,15 @@ def test_board_follows_assign_claim_verify_handoff_and_report(c):
     assert c.get("/sbt/3680/report", headers=OP).json()["tasks_total"] == 0                 # chỉ việc của 368
     html = c.get("/sbt/368/board", headers=OP).text
     assert "Kiểm chứng đạt (1)" in html and "<form" not in html and "noindex" in html
-    assert "SANDBOX PRACTICE GO • PRODUCTION NO GO" in html and "5 Nhóm: V • 0 • 135 • 246 • 789" in html
+    assert "SANDBOX PRACTICE GO • PRODUCTION NO GO" in html and "V • 0 • 135" not in html and "Nhóm V:" not in html
+    # 5 Nhóm (HG 20/12/2026 22:24Z mục 2): cùng cặp tên → liên kết như /, /69/, /000/, /0123456789/
+    import re
+    pairs = re.findall(r'<a class="chapter-card" href="([^"]*)"><span class="chapter-id">([^<]*)</span>'
+                       r'<strong>Nhóm ([^<]*)</strong>', html)
+    assert [(n, h) for h, cid, n in pairs if cid == n] == [("D &amp; V", "/0/"), ("000", "/000/"), ("135", "/1/"),
+                                                         ("246", "/2/"), ("789", "/7/")]
+    assert rep["nhom_5"]["lien_ket"] == {"D & V": "/0/", "000": "/000/", "135": "/1/", "246": "/2/", "789": "/7/"}
+    assert rep["nhom_5"]["thu_tu"] == "D & V • 000 • 135 • 246 • 789" and "V" not in rep["nhom_5"]
 
 
 def test_board_and_report_are_read_only_and_need_a_token(c):
