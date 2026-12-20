@@ -2032,6 +2032,25 @@
     ]
    }
   },
+  "/api/office/hosts": {
+   "get": {
+    "operationId": "host_list_api_office_hosts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Host List",
+    "tags": [
+     "office"
+    ]
+   }
+  },
   "/api/office/linkmau/{cid}": {
    "get": {
     "operationId": "linkmau_api_office_linkmau__cid__get",

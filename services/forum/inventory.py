@@ -38,6 +38,7 @@ ROLE_RULES = {
     ("GET", "/api/office/tasks/{tid}/loop"): "người xem được nhiệm vụ (khác → 404) • vòng khép kín từ dữ liệu thật",
     ("GET", "/api/office/sieu-bo-doi"): "công khai (sandbox) • danh sách Siêu Bộ Đôi + nút điều hướng có trạng thái thật",
     ("GET", "/api/office/linkmau/{cid}"): "công khai: hồ sơ/Parent/HOLD • nhiệm vụ/Evidence/Review/lịch sử chỉ theo quyền",
+    ("GET", "/api/office/hosts"): "công khai, chỉ đọc: ID đủ điều kiện làm chủ nhà (danh mục Backend) và đã mở Văn Phòng hay chưa",
     ("GET", "/api/ecosystem"): "công khai • bản đồ 10 phân hệ, trạng thái chức năng thật",
     ("GET", "/api/ecosystem/ctttc/days"): "công khai • 366 vị trí ngày",
     ("GET", "/api/ecosystem/ctttc/date/{date_id}"): "công khai • kiểm tra Date ID YYYYMMDD",

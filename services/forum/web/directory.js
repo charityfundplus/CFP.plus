@@ -22,7 +22,7 @@
     return /^https:\/\/cfp\.plus\/([0-9]{1,32}\/)?$/.test(canon || '') ? canon : null;
   }
   function section(title) { var s = el('section', '', { 'class': 'section' }); s.appendChild(el('h2', title)); root.appendChild(s); return s; }
-  function render(h, d) {
+  function render(h, d, hs) {
     root.replaceChildren();
     root.appendChild(el('p', h.status, { 'role': 'status' }));
     var taxonomy = section('5 Nhóm • 10 Chương');
@@ -50,6 +50,22 @@
       count.textContent = found.length ? found.length + ' Văn Phòng' : 'Chưa có Văn Phòng phù hợp.';
     }
     input.addEventListener('input', filter); filter();
+    if (hs) {  // HG 20/12/2026 mục 5: đủ điều kiện làm chủ nhà ≠ đã mở Văn Phòng ≠ SBT đã kích hoạt
+      var hostSec = section('ID đủ điều kiện làm chủ nhà • danh mục Backend');
+      hostSec.appendChild(el('p', hs.eligible + ' ID đủ điều kiện • ' + hs.with_office + ' đã mở Văn Phòng • ' + hs.note,
+        { 'data-testid': 'hosts-count' }));
+      var det = el('details'); det.appendChild(el('summary', 'Chưa mở Văn Phòng (' + (hs.eligible - hs.with_office) + ')'));
+      var hl = el('ul', '', { 'class': 'office-grid' });
+      hs.hosts.forEach(function (x) {
+        if (x.office || !/^[0-9]{1,32}$/.test(x.id)) return;
+        var li = el('li', '', { 'data-testid': 'host-pending' });
+        var href = idHref(x.sandbox_link, null);
+        li.appendChild(href ? el('a', x.id + (x.name ? ' • ' + x.name : ''), { href: href, title: 'Bản chính thức: ' + x.link })
+                            : el('span', x.id + (x.name ? ' • ' + x.name : '') + ' • chưa có trang'));
+        hl.appendChild(li);
+      });
+      det.appendChild(hl); hostSec.appendChild(det);
+    }
     var countries = section('Danh bạ quốc gia • Registry chỉ đọc');
     var countryList = el('ul');
     d.countries.forEach(function (c) {
@@ -63,7 +79,8 @@
     root.setAttribute('data-ready', '1'); root.setAttribute('aria-busy', 'false');
   }
   function load() {
-    Promise.all([api('/api/hub/69'), api('/api/directory/countries')]).then(function (r) { render(r[0], r[1]); }).catch(function (e) {
+    Promise.all([api('/api/hub/69'), api('/api/directory/countries'),
+      api('/api/office/hosts').catch(function () { return null; })]).then(function (r) { render(r[0], r[1], r[2]); }).catch(function (e) {
       root.replaceChildren(el('p', e.message, { role: 'alert' }));
       var retry = el('button', 'Thử lại', { type: 'button' }); retry.addEventListener('click', load); root.appendChild(retry);
       root.setAttribute('aria-busy', 'false');

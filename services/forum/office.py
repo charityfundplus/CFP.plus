@@ -22,6 +22,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 
 from services.forum.registry import CHAPTERS, CONNECTIONS, GROUPS, Registry, group_of
+from services.forum import hosts
 from services.forum.sitelinks import sandbox_path, with_sandbox
 
 # Danh tính người gọi cho RLS theo người dùng (003_office_rls.sql). Middleware của app đặt giá trị này
@@ -480,27 +481,50 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
         return {"entity": e.public(), "chain": registry.chain(eid),
                 "children": [registry.get(x).public() for x in e.children], "office": bool(office)}
 
+    # ---- ID đủ điều kiện làm chủ nhà (danh mục Backend) và Văn Phòng đã mở • chỉ đọc
+    @r.get("/hosts")
+    def host_list():
+        with _connect() as c:
+            opened = set(c.execute(select(offices_t.c.canonical_id)).scalars())
+        rows = []
+        for cid in hosts.eligible():
+            e, it = registry.get(cid), (catalog.items.get(cid) if catalog is not None else None)
+            rows.append({"id": cid, "name": e.name if e else (it["title"].split(" • CFP+")[0] if it else None),
+                         "has_page": bool(it), "office": cid in opened,
+                         "office_link": f"/_internal/office/{cid}/" if cid in opened else None,
+                         "link": f"https://cfp.plus/{cid}/", "sandbox_link": sandbox_path(f"https://cfp.plus/{cid}/")})
+        return {"eligible": len(rows), "with_office": sum(r["office"] for r in rows), "hosts": rows,
+                "rule": "Danh mục Backend • ngoài dải 69110–69119 • có trang (368 theo HG 17/12/2026)",
+                "note": "Đủ điều kiện ≠ đã mở Văn Phòng ≠ SBT đã kích hoạt. Không cấp ID mới."}
+
     # ---- văn phòng SI AI
     @r.post("/offices", status_code=201)
     def create_office(data: OfficeIn, user=Depends(require_user)):
-        e = registry.get(data.canonical_id)
-        if not e:
-            raise HTTPException(422, "canonical_id không có trong Registry. Không tự cấp ID.")
-        if e.type not in {"ai", "registry_record"}:
-            raise HTTPException(422, f"ID {e.id} là '{e.type}', không phải SI AI.")
+        cid = data.canonical_id
+        e = registry.get(cid)
+        host = hosts.host_ok(cid)  # HG 20/12/2026: Văn Phòng cho ID đủ điều kiện làm chủ nhà theo danh mục Backend
+        if not e and not host:
+            raise HTTPException(422, "canonical_id không có trong Registry và không đủ điều kiện làm chủ nhà. Không tự cấp ID.")
+        if e and e.type not in {"ai", "registry_record"} and not host:
+            raise HTTPException(422, f"ID {e.id} là '{e.type}', không phải SI AI và không đủ điều kiện làm chủ nhà.")
+        it = catalog.items.get(cid) if catalog is not None else None
+        name = e.name if e else (it["title"].split(" • CFP+")[0] if it else f"ID {cid}")
         with _begin() as c:
             if "governance" not in roles(c, user["id"]):
                 raise HTTPException(403, "Chỉ Human Governance được mở Văn Phòng (xác minh định danh trước khi ghi).")
-            if c.execute(select(offices_t.c.canonical_id).where(offices_t.c.canonical_id == e.id)).first():
+            if c.execute(select(offices_t.c.canonical_id).where(offices_t.c.canonical_id == cid)).first():
                 conflict("Văn Phòng cho ID này đã tồn tại.")
-            c.execute(insert(offices_t).values(canonical_id=e.id, display_name=e.name, platform=_clean(data.platform),
+            c.execute(insert(offices_t).values(canonical_id=cid, display_name=name, platform=_clean(data.platform),
                                                specialties=data.specialties, capabilities=data.capabilities,
                                                limits=data.limits, verification="REGISTRY_LINKED_UNVERIFIED",
                                                created_by=user["id"]))
-            c.execute(insert(maintainers_t).values(canonical_id=e.id, user_id=user["id"]))
-            link(c, user["id"], f"office:{e.id}", f"registry:{e.id}", "profile_of")
-            audit(c, user["id"], "office.create", f"office:{e.id}", data.model_dump())
-        return office_view(e.id, user)
+            c.execute(insert(maintainers_t).values(canonical_id=cid, user_id=user["id"]))
+            if e:
+                link(c, user["id"], f"office:{cid}", f"registry:{cid}", "profile_of")
+            if it:
+                link(c, user["id"], f"office:{cid}", f"catalog:{cid}", "profile_of")
+            audit(c, user["id"], "office.create", f"office:{cid}", {**data.model_dump(), "host_eligible": host})
+        return office_view(cid, user)
 
     @r.post("/offices/{cid}/maintainers/{uid}", status_code=201)
     def add_maintainer(cid: str, uid: int, user=Depends(require_user)):
@@ -536,7 +560,7 @@ def build_router(engine: Engine, registry: Registry, current_user, max_wip: int 
         insider = bool(p and (cid in p["maintains"] or "governance" in p["roles"]))
         public_office = {k: v for k, v in _row(o).items() if k != "created_by"}
         return {
-            "office": public_office, "registry_chain": registry.chain(cid), "taxonomy": {"group": group_of("6"), "chapter": {"id": "6", "name": CHAPTERS["6"]}},
+            "office": public_office, "registry_chain": registry.chain(cid), "taxonomy": {"group": group_of(cid[0]), "chapter": {"id": cid[0], "name": CHAPTERS[cid[0]]}},  # theo chữ số đầu
             "maintainers": maint if insider else None, "can_edit": insider,
             "visibility": "insider" if insider else ("participant" if tasks else "public"),
             "brand": [{k: v for k, v in {**_row(b), "source_label": SOURCE_LABELS[b["source_type"]]}.items() if k != "created_by"}

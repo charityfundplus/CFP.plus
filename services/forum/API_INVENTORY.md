@@ -60,6 +60,7 @@ Sinh tự động bởi `python -m services.forum.inventory --write` • CI ki�
 | office | POST | `/api/office/enterprises` | đăng nhập |  | header X-CFP-Forum + Origin | cfp_office |
 | office | GET | `/api/office/enterprises/{eid}` | công khai (+phiên nếu có) |  |  | cfp_office |
 | office | GET | `/api/office/forum-links` | công khai (+phiên nếu có) | chỉ nhiệm vụ người xem được phép thấy • diễn đàn người xem đọc được |  | cfp_office (liên kết) + diễn đàn tương ứng (bài, qua đúng quy tắc diễn đàn) |
+| office | GET | `/api/office/hosts` | công khai | công khai, chỉ đọc: ID đủ điều kiện làm chủ nhà (danh mục Backend) và đã mở Văn Phòng hay chưa |  | cfp_office |
 | office | GET | `/api/office/linkmau/{cid}` | công khai (+phiên nếu có) | công khai: hồ sơ/Parent/HOLD • nhiệm vụ/Evidence/Review/lịch sử chỉ theo quyền |  | cfp_office |
 | office | GET | `/api/office/links` | công khai (+phiên nếu có) | ẩn liên kết tới nhiệm vụ/tài liệu không được xem |  | cfp_office |
 | office | POST | `/api/office/links` | đăng nhập | chủ sở hữu mục nguồn / maintainer / governance • đích phải được xem | header X-CFP-Forum + Origin | cfp_office |
