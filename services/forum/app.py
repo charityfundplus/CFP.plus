@@ -1051,7 +1051,10 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         site_root = WEB_DIR.parents[2]
         office_on = st.office is not None
 
-        INTRO_SLUGS = ("bo-tam-co-dong",)
+        INTRO_SLUGS = ("bo-tam-co-dong", "trung-tam-tong-dieu-phoi")
+        # Địa chỉ ID Số trỏ tới trang giới thiệu có tên (HG 20/12/2026 22:24Z mục 1, 8). Trang nằm ở thư mục có tên,
+        # không phải <ID>/index.html, nên không đổi danh sách 146 ID đủ điều kiện làm chủ nhà và không cấp ID.
+        INTRO_ID_ALIASES = {"505": "trung-tam-tong-dieu-phoi"}
         _site_real = site_root.resolve()
 
         def site_page(rel: Path, cid: str | None) -> Response:
@@ -1129,6 +1132,19 @@ def create_app(stores: Stores | None = None) -> FastAPI:
             _page, _redir = _intro_routes(_slug)
             app.add_api_route(f"/{_slug}/", _page, methods=["GET"], include_in_schema=False)
             app.add_api_route(f"/{_slug}", _redir, methods=["GET"], include_in_schema=False)
+
+        def _alias_routes(cid: str, slug: str):
+            def page():
+                return site_page(Path(slug) / "index.html", None)
+
+            def redirect():
+                return RedirectResponse(f"/{cid}/")
+            return page, redirect
+
+        for _cid, _slug in INTRO_ID_ALIASES.items():
+            _page, _redir = _alias_routes(_cid, _slug)
+            app.add_api_route(f"/{_cid}/", _page, methods=["GET"], include_in_schema=False)
+            app.add_api_route(f"/{_cid}", _redir, methods=["GET"], include_in_schema=False)
 
         @app.get("/robots.txt", include_in_schema=False)
         def site_robots():  # bản sandbox không được lập chỉ mục

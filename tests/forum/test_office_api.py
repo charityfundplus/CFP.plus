@@ -663,6 +663,28 @@ def test_intro_page_bo_tam_co_dong(world, urls, monkeypatch):
     assert src.split("<body", 1)[1].split(">", 1)[1].strip()[:200] in r.text
 
 
+def test_intro_page_505_alias(world, urls, monkeypatch):
+    """HG 20/12/2026 22:24Z mục 1, 8: /505/ là trang Trung Tâm Tổng Điều Phối, phục vụ từ thư mục có tên
+    (trung-tam-tong-dieu-phoi/), không phải <ID>/index.html, nên danh sách 146 ID chủ nhà không đổi."""
+    from pathlib import Path
+    from services.forum import hosts
+    root = Path(__file__).resolve().parents[2]
+    c = _anon(world)
+    r = c.get("/505/")
+    assert r.status_code == 200 and "noindex" in r.headers["x-robots-tag"]
+    assert 'data-testid="sandbox-entry"' in r.text and "Trung Tâm Tổng Điều Phối" in r.text
+    assert c.get("/505", follow_redirects=False).status_code in (307, 308)
+    assert c.get("/505", follow_redirects=False).headers["location"] == "/505/"
+    assert c.get("/trung-tam-tong-dieu-phoi/").text == r.text
+    assert not (root / "505").exists() and "505" not in hosts.eligible() and len(hosts.eligible()) == 146
+    for href in ("/69/", "/bo-tam-co-dong/", "/0123456789/", "/267/", "/_internal/ops/", "/_internal/office/",
+                 "/_internal/forum/sieu-bo-doi/", "/_internal/catalog/"):
+        assert c.get(href).status_code == 200, href
+    for q in ("review", "../services", "//evil.example"):
+        assert c.get("/505/", params={"_s": q}).text == r.text, q
+    assert 'href="/505/"' in c.get("/69/").text
+
+
 def test_route_params_not_query_injectable(world):
     """87783 (5289cd5): tham số mặc định của hàm route thành tham số truy vấn. ?_s= / ?_n= không được đổi file
     trả về hay chuyển hướng ra ngoài; site_page chỉ phục vụ index.html gốc, <ID số>/ và slug giới thiệu có tên."""
