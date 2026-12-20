@@ -61,7 +61,8 @@ def main() -> int:
     ap.add_argument("--out", default="mo-van-phong.json")
     ap.add_argument("--hoi-mat-khau", action="store_true", help="gõ mật khẩu governance ẩn (không cần biến môi trường)")
     a = ap.parse_args()
-    base = os.environ.get("BASE", "https://cfp-forum-office-sandbox-p0.onrender.com").rstrip("/")
+    # Bỏ khoảng trắng đầu/cuối trước khi kiểm (87783 trên 9c3125f); base_ok vẫn kiểm chặt chuỗi đã làm sạch.
+    base = os.environ.get("BASE", "https://cfp-forum-office-sandbox-p0.onrender.com").strip().rstrip("/")
     if not base_ok(base):
         print("BASE không phải địa chỉ Diễn Đàn Sandbox — không gửi mật khẩu, dừng.")
         return 5

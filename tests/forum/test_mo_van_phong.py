@@ -51,3 +51,36 @@ def test_main_stops_before_any_request_or_password_prompt(base, monkeypatch):
     monkeypatch.delenv("SMOKE_GOV_PASSWORD")
     monkeypatch.setattr(sys, "argv", ["x", "--hoi-mat-khau", "--lo", "2"])
     assert mvp.main() == 5
+
+
+@pytest.mark.parametrize("raw", [" https://cfp-forum-office-sandbox-p0.onrender.com",
+                                 "https://cfp-forum-office-sandbox-p0.onrender.com/ \n", "\thttp://127.0.0.1:8765  "])
+def test_main_strips_whitespace_before_check(raw, monkeypatch):
+    """87783 trên 9c3125f: khoảng trắng đầu/cuối được bỏ rồi mới kiểm; địa chỉ đúng vẫn đi tiếp tới bước đăng nhập."""
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def fake_client(*a, base_url=None, **k):
+        seen["base"] = base_url
+        raise Stop
+    monkeypatch.setattr(mvp.httpx, "Client", fake_client)
+    monkeypatch.setenv("BASE", raw)
+    monkeypatch.setenv("SMOKE_GOV_EMAIL", "gov@example.org")
+    monkeypatch.setenv("SMOKE_GOV_PASSWORD", "thu")
+    monkeypatch.setattr(sys, "argv", ["x", "--ids", "368"])
+    with pytest.raises(Stop):
+        mvp.main()
+    assert seen["base"] == raw.strip().rstrip("/") and mvp.base_ok(seen["base"])
+
+
+@pytest.mark.parametrize("raw", [" https://cfp-forum-office-sandbox-p0.onrender.com.evil.invalid ",
+                                 " http://127.0.0.1:80@evil.invalid\n", "https://cfp-forum-office-sandbox-p0.onrender.com @evil.invalid"])
+def test_whitespace_does_not_open_bypass(raw, monkeypatch):
+    monkeypatch.setattr(mvp.httpx, "Client", lambda *a, **k: (_ for _ in ()).throw(AssertionError("không được kết nối")))
+    monkeypatch.setenv("BASE", raw)
+    monkeypatch.setenv("SMOKE_GOV_EMAIL", "gov@example.org")
+    monkeypatch.setenv("SMOKE_GOV_PASSWORD", "khong-duoc-gui")
+    monkeypatch.setattr(sys, "argv", ["x", "--ids", "368"])
+    assert mvp.main() == 5
