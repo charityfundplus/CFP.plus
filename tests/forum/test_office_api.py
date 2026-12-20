@@ -743,6 +743,18 @@ def test_website_review_links_point_to_public_267(world):
             assert c.get(h).status_code != 404, (pid, h)
 
 
+def test_home_five_groups_show_d_and_v(world):
+    """HG 20/12/2026 22:24Z mục 2: 5 Nhóm = D & V • 000 • 135 • 246 • 789. Trang chủ ghi "Nhóm D & V" như /69/,
+    không còn thẻ "Nhóm 0"; thẻ vẫn dẫn tới /0/ như /69/."""
+    c = _anon(world)
+    for path in ("/", "/69/"):
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert '<strong>Nhóm D &amp; V</strong>' in r.text and '<strong>Nhóm 0</strong>' not in r.text, path
+        for g in ("000", "135", "246", "789"):
+            assert f"<strong>Nhóm {g}</strong>" in r.text, (path, g)
+
+
 def test_sandbox_website_flag_off(urls, monkeypatch):
     monkeypatch.setenv("CFP_SANDBOX_WEBSITE", "0")
     c = client(stores(urls))
