@@ -93,9 +93,9 @@ def test_board_follows_assign_claim_verify_handoff_and_report(c):
     import re
     pairs = re.findall(r'<a class="chapter-card" href="([^"]*)"><span class="chapter-id">([^<]*)</span>'
                        r'<strong>Nhóm ([^<]*)</strong>', html)
-    assert [(n, h) for h, cid, n in pairs if cid == n] == [("D &amp; V", "/0/"), ("000", "/000/"), ("135", "/1/"),
+    assert [(n, h) for h, cid, n in pairs if cid == n] == [("D &amp; V", "/505/"), ("000", "/000/"), ("135", "/1/"),
                                                          ("246", "/2/"), ("789", "/7/")]
-    assert rep["nhom_5"]["lien_ket"] == {"D & V": "/0/", "000": "/000/", "135": "/1/", "246": "/2/", "789": "/7/"}
+    assert rep["nhom_5"]["lien_ket"] == {"D & V": "/505/", "000": "/000/", "135": "/1/", "246": "/2/", "789": "/7/"}
     assert rep["nhom_5"]["thu_tu"] == "D & V • 000 • 135 • 246 • 789" and "V" not in rep["nhom_5"]
 
 

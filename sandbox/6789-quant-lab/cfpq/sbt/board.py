@@ -21,8 +21,9 @@ STAGES = (  # trạng thái Gateway 3.0 -> cột trên bảng
     ("BLOCKED", "Bị chặn"),
 )
 NOTE = "SANDBOX PRACTICE GO • PRODUCTION NO GO"
-# 5 Nhóm theo Human Governance 20/12/2026 22:24Z mục 2; cặp tên → liên kết giống /, /69/, /000/, /0123456789/.
-NHOM_5 = (("D & V", "/0/"), ("000", "/000/"), ("135", "/1/"), ("246", "/2/"), ("789", "/7/"))
+# 5 Nhóm theo Human Governance 20/12/2026 22:24Z mục 2; D & V dẫn tới /505/ (HG 23:47Z). Cặp tên → liên kết giống
+# /, /69/, /000/, /0123456789/.
+NHOM_5 = (("D & V", "/505/"), ("000", "/000/"), ("135", "/1/"), ("246", "/2/"), ("789", "/7/"))
 
 
 def _e(x: object) -> str:

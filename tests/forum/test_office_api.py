@@ -758,13 +758,13 @@ def test_home_five_groups_show_d_and_v(world):
 def test_five_groups_grid_consistent_on_intro_pages(world):
     """HG 20/12/2026 22:24Z mục 2: lưới 5 Nhóm trên /, /69/, /000/, /0123456789/ và bảng Link Mẫu 368
     (/sbt-view/368/board.html, ảnh chụp tĩnh trong kho) dùng cùng tên D & V • 000 • 135 • 246 • 789
-    và cùng cặp tên → liên kết: D & V → /0/, 000 → /000/ (theo trang chủ đã đạt). Nhóm 135/246/789 nếu có liên kết thì dẫn
+    và cùng cặp tên → liên kết: D & V → /505/ (HG 23:47Z), 000 → /000/. Nhóm 135/246/789 nếu có liên kết thì dẫn
     tới Chương đầu của nhóm hoặc bản đồ /0123456789/. Không còn "Nhóm V"/"Nhóm 0" hay "V • 0 • 135"."""
     import re
     c = _anon(world)
     card = re.compile(r'<(a|div) class="chapter-card"(?: href="([^"]*)")?><span class="chapter-id">([^<]*)</span>'
                       r'<strong>Nhóm ([^<]*)</strong>')
-    must = {"D &amp; V": "/0/", "000": "/000/"}
+    must = {"D &amp; V": "/505/", "000": "/000/"}
     allowed = {"135": {"/1/", "/0123456789/"}, "246": {"/2/", "/0123456789/"}, "789": {"/7/", "/0123456789/"}}
     from pathlib import Path
     board = Path(__file__).resolve().parents[2] / "sandbox/6789-quant-lab/linkmau-368/368/board.html"
@@ -933,7 +933,7 @@ def test_van_phong_sieu_bo_doi_buttons_real(world):
 def test_registry_pages_tong_team_111_and_366_ngay(world):
     """HG 20/12/2026 22:24Z (mục 3, 4) và 23:42Z: Tổng Team 111 = 1 Tổng SBT (HOLD, chưa gán ID) + 10 Chương + 100 Con theo
     Registry; 82 Chuyên trách + 18 HOLD (không ID); 366 Team Ngày = 366 ID Ngày (MMDD) của Registry, DRY-RUN.
-    10 Chương mỗi trang có đúng 10 Con của Chương đó; Chương 0 chưa ghi nhóm (Registry 000 lệch thẻ D & V → /0/)."""
+    10 Chương mỗi trang có đúng 10 Con của Chương đó, ghi nhóm theo Registry (Chương 0 thuộc Nhóm 000)."""
     import datetime
     import re
     from pathlib import Path
@@ -964,7 +964,7 @@ def test_registry_pages_tong_team_111_and_366_ngay(world):
             assert (root / i / "index.html").is_file(), i
         for i in re.findall(r'<div class="chapter-card" data-id="([0-9]+)"', t):
             assert not (root / i / "index.html").is_file(), i
-    group = {"1": "135", "3": "135", "5": "135", "2": "246", "4": "246", "6": "246", "7": "789", "8": "789", "9": "789"}
+    group = {"0": "000", "1": "135", "3": "135", "5": "135", "2": "246", "4": "246", "6": "246", "7": "789", "8": "789", "9": "789"}
     for ch in range(10):
         r = c.get(f"/{ch}/")
         blk = re.findall(r'<section class="section" data-registry="con" data-chapter="([0-9])">(.*?)</section>',
@@ -973,7 +973,7 @@ def test_registry_pages_tong_team_111_and_366_ngay(world):
         got = ids(blk[0][1])
         assert len(got) == 10 and all(len(i) == 2 and i[0] == str(ch) for i in got), (ch, got)
         gl = re.findall(r'data-group="([0-9]+)"', blk[0][1])
-        assert gl == ([] if ch == 0 else [group[str(ch)]]), (ch, gl)
+        assert gl == [group[str(ch)]], (ch, gl)
     for p in ("/505/", "/0123456789/"):
         t = c.get(p).text
         assert 'href="/tong-team-111/"' in t and 'href="/team-ngay-366/"' in t, p

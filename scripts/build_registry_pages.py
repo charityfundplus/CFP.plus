@@ -29,9 +29,8 @@ MONTH = ("Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6",
          "Tháng 11", "Tháng 12")
 CHAPTER = {"0": "Nền Tảng", "1": "Sự Sống", "2": "Con Người", "3": "Ba Quỹ", "4": "Tôn Giáo", "5": "Cộng Đồng",
            "6": "AI & Công Nghệ", "7": "Doanh Nghiệp", "8": "Tổ Chức", "9": "Quốc Gia"}
-# Chương 0: Registry ghi nhóm 000, còn lưới 5 Nhóm trên website (đã qua 87783) cho thẻ D & V dẫn tới /0/.
-# Chưa ghi nhóm trên trang Chương 0 cho tới khi Human Governance chốt; Chương 1–9 ghi theo Registry.
-NO_GROUP_LINE = {"0"}
+# Mọi Chương ghi nhóm theo Registry (Chương 0 thuộc Nhóm 000). Thẻ D & V trên lưới 5 Nhóm dẫn tới /505/ (HG 23:47Z).
+NO_GROUP_LINE: set[str] = set()
 
 e = lambda x: html.escape(str(x), quote=True)
 key = lambda i: (len(i), i)
