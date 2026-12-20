@@ -1,0 +1,63 @@
+name: Diễn Đàn Sandbox • mở Văn Phòng ID chủ nhà
+
+# Chỉ chạy tay (workflow_dispatch), sau khi bản có /api/office/hosts đã deploy lên Render Sandbox và 87783 kiểm đạt.
+# Ghi vào dữ liệu Sandbox qua API: mở Văn Phòng cho ID đủ điều kiện làm chủ nhà (danh mục Backend). Không cấp ID mới,
+# không đụng Production. Mật khẩu governance lấy từ GitHub Secrets, chỉ gửi tới đúng địa chỉ Sandbox.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'ID cách nhau bằng dấu cách (bỏ trống nếu dùng lô)'
+        default: '368 691181'
+      lo:
+        description: 'Hoặc: số ID đủ điều kiện kế tiếp chưa có Văn Phòng (1–50)'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forum-mo-van-phong
+  cancel-in-progress: false
+
+jobs:
+  mo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE: https://cfp-forum-office-sandbox-p0.onrender.com
+      SMOKE_GOV_EMAIL: ${{ secrets.SMOKE_GOV_EMAIL }}
+      SMOKE_GOV_PASSWORD: ${{ secrets.SMOKE_GOV_PASSWORD }}
+      SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+      IDS: ${{ inputs.ids }}
+      LO: ${{ inputs.lo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install httpx==0.28.1
+      - name: Đánh thức instance
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$BASE/api/health" || true)
+            echo "lần $i: HTTP $code"; [ "$code" = 200 ] && break; sleep 20
+          done
+      - name: Mở Văn Phòng
+        run: |
+          set -o pipefail
+          if [ -n "$LO" ]; then
+            [[ "$LO" =~ ^[0-9]{1,2}$ ]] || { echo "::error::lo không hợp lệ"; exit 2; }
+            python scripts/forum_mo_van_phong.py --lo "$LO" --out mo-van-phong.json | tee mo-van-phong.log
+          else
+            for x in $IDS; do [[ "$x" =~ ^[0-9]{1,32}$ ]] || { echo "::error::ID không hợp lệ"; exit 2; }; done
+            python scripts/forum_mo_van_phong.py --ids $IDS --out mo-van-phong.json | tee mo-van-phong.log
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forum-mo-van-phong
+          path: |
+            mo-van-phong.json
+            mo-van-phong.log
+          if-no-files-found: warn

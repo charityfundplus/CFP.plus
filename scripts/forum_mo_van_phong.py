@@ -6,6 +6,9 @@ Chỉ chạy sau khi 87783 PASS bản Diễn Đàn có /api/office/hosts và b�
 - Ghi Evidence JSON: ID, mã HTTP, trạng thái. Không ghi email, mật khẩu, cookie.
 
     BASE=https://cfp-forum-office-sandbox-p0.onrender.com python scripts/forum_mo_van_phong.py --ids 368 691181 --out mo-van-phong.json
+    BASE=... python scripts/forum_mo_van_phong.py --lo 20     # lô kế tiếp: 20 ID đủ điều kiện chưa có Văn Phòng
+
+Chỉ gửi mật khẩu tới đúng địa chỉ Sandbox (SANDBOX_HOSTS); địa chỉ khác → dừng trước khi đăng nhập.
 """
 
 from __future__ import annotations
@@ -18,13 +21,23 @@ import time
 
 import httpx
 
+SANDBOX_HOSTS = ("https://cfp-forum-office-sandbox-p0.onrender.com", "http://127.0.0.1:", "http://localhost:")
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ids", nargs="+", required=True)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ids", nargs="+")
+    g.add_argument("--lo", type=int, help="mở N ID đủ điều kiện kế tiếp chưa có Văn Phòng (1–50)")
     ap.add_argument("--out", default="mo-van-phong.json")
     a = ap.parse_args()
     base = os.environ.get("BASE", "https://cfp-forum-office-sandbox-p0.onrender.com").rstrip("/")
+    if not base.startswith(SANDBOX_HOSTS):
+        print("BASE không phải địa chỉ Diễn Đàn Sandbox — không gửi mật khẩu, dừng.")
+        return 5
+    if a.lo is not None and not 1 <= a.lo <= 50:
+        print("--lo phải từ 1 đến 50.")
+        return 2
     email = os.environ.get("SMOKE_GOV_EMAIL", "")
     pw = os.environ.get("SMOKE_GOV_PASSWORD") or os.environ.get("SMOKE_PASSWORD", "")
     if not email or not pw:
@@ -37,11 +50,12 @@ def main() -> int:
             print(f"/api/office/hosts trả {hosts.status_code}: bản deploy chưa có danh mục chủ nhà — dừng.")
             return 3
         eligible = {h["id"]: h for h in hosts.json()["hosts"]}
+        ids = a.ids or [h["id"] for h in hosts.json()["hosts"] if not h["office"]][:a.lo]
         r = c.post("/api/auth/login", json={"email": email, "password": pw})
         if r.status_code != 200:
             print(f"Đăng nhập governance thất bại (HTTP {r.status_code}) — dừng.")
             return 4
-        for cid in a.ids:
+        for cid in ids:
             if cid not in eligible:
                 out["results"].append({"id": cid, "status": "khong_du_dieu_kien", "http": None})
                 continue
