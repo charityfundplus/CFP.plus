@@ -64,7 +64,39 @@ def ghim_lenovo(path: str) -> dict:
     return {"ok": n > 0 and not lech, "so_tep": n, "lech": lech}
 
 
-BUILTIN = {"@sha256sums": sha256sums, "@ghim_lenovo": ghim_lenovo}
+_VER = re.compile(r"^0\.4\.2(\.[0-9]+)*\Z")
+
+
+def lenovo_supervisor(max_phut: str = "30") -> dict:
+    """Supervisor Lenovo (6776): đọc heartbeat trong thư mục state (CFP_LENOVO_STATE_DIR), chỉ đọc, không gọi mạng.
+    Đạt khi: heartbeat mới (≤ max_phut phút), chế độ Observe (chưa nghiệm thu thì không Enforce), trạng thái GREEN,
+    phiên bản 0.4.2(.x). Không chạy trên Lenovo (thiếu biến) thì KHÔNG đạt, ghi rõ lý do."""
+    d = os.environ.get("CFP_LENOVO_STATE_DIR", "")
+    if not d:   # máy khác Lenovo: bỏ qua, ghi rõ; không tính là đạt
+        return {"ok": None, "bo_qua": "chưa đặt CFP_LENOVO_STATE_DIR (việc này chỉ chạy trên Lenovo)"}
+    f = pathlib.Path(d) / "supervisor-heartbeat.json"
+    if not f.is_file():
+        return {"ok": False, "loi": "không thấy supervisor-heartbeat.json"}
+    hb = json.loads(f.read_text(encoding="utf-8-sig"))
+    try:
+        t = datetime.fromisoformat(str(hb.get("t_utc", "")).replace("Z", "+00:00"))
+        tuoi = (datetime.now(timezone.utc) - t).total_seconds() / 60
+    except ValueError:
+        return {"ok": False, "loi": "t_utc không đọc được"}
+    ly_do = []
+    if not (-5 <= tuoi <= float(max_phut)):
+        ly_do.append(f"heartbeat cũ {tuoi:.0f} phút")
+    if hb.get("mode") != "Observe":
+        ly_do.append(f"chế độ {hb.get('mode')!r}, cần Observe trước nghiệm thu")
+    if hb.get("status") != "GREEN":
+        ly_do.append(f"trạng thái {hb.get('status')!r}")
+    if not _VER.match(str(hb.get("version", ""))):
+        ly_do.append(f"phiên bản {hb.get('version')!r}")
+    return {"ok": not ly_do, "tuoi_phut": round(tuoi, 1), "mode": hb.get("mode"), "status": hb.get("status"),
+            "version": hb.get("version"), "ly_do": ly_do}
+
+
+BUILTIN = {"@sha256sums": sha256sums, "@ghim_lenovo": ghim_lenovo, "@lenovo_supervisor": lenovo_supervisor}
 
 
 def run(job: dict, out: pathlib.Path) -> dict:
@@ -74,7 +106,7 @@ def run(job: dict, out: pathlib.Path) -> dict:
             return {"ok": False, "loi": f"không có phép kiểm {lenh[0]}"}
         try:
             return BUILTIN[lenh[0]](*lenh[1:])
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, TypeError) as e:
             return {"ok": False, "loi": f"{type(e).__name__}: {e}"[:300]}
     script = (ROOT / lenh[0]).resolve()
     if script.parent != ROOT / "scripts" or not script.is_file():
@@ -97,7 +129,8 @@ def main(branch: str, out: pathlib.Path, cfg_path: pathlib.Path | None = None) -
     res = {j["ma"]: {"lich": j["lich"], **run(j, out)} for j in jobs}
     rep = {"nhanh": branch, "vai": cfg["nhanh"][branch], "bat_dau_utc7": started,
            "xong_utc7": datetime.now(UTC7).isoformat(timespec="seconds"), "viec": res,
-           "dat": all(v["ok"] for v in res.values()),
+           "dat": all(v["ok"] for v in res.values() if not v.get("bo_qua")),
+           "bo_qua": sorted(k for k, v in res.items() if v.get("bo_qua")),
            "ghi_chu": "Chạy tất định, không phiên AI, không token, không ghi kho. Không tự ACK: kết quả chờ kiểm chứng."}
     (out / f"dinh-ky-{branch}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     return rep
@@ -105,6 +138,7 @@ def main(branch: str, out: pathlib.Path, cfg_path: pathlib.Path | None = None) -
 
 if __name__ == "__main__":
     r = main(sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None)
-    print(json.dumps({"nhanh": r["nhanh"], "dat": r["dat"], "viec": {k: v["ok"] for k, v in r["viec"].items()}},
+    print(json.dumps({"nhanh": r["nhanh"], "dat": r["dat"], "bo_qua": r["bo_qua"],
+                      "viec": {k: v["ok"] for k, v in r["viec"].items()}},
                      ensure_ascii=False))
     sys.exit(0 if r["dat"] else 1)

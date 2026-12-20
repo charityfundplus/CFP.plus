@@ -17,7 +17,8 @@
     ],
     "6776": [
       {"ma": "kiem_sha256sums", "lenh": ["@sha256sums", "SHA256SUMS"], "lich": "mỗi giờ"},
-      {"ma": "kiem_sha256sums_linkmau", "lenh": ["@sha256sums", "linkmau-368/SHA256SUMS"], "lich": "mỗi giờ"}
+      {"ma": "kiem_sha256sums_linkmau", "lenh": ["@sha256sums", "linkmau-368/SHA256SUMS"], "lich": "mỗi giờ"},
+      {"ma": "lenovo_supervisor_observe", "lenh": ["@lenovo_supervisor", "30"], "lich": "mỗi giờ, chỉ trên Lenovo (CFP_LENOVO_STATE_DIR), sau nghiệm thu HUB 69"}
     ]
   }
 }
