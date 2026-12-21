@@ -997,3 +997,33 @@ def test_registry_pages_match_registry_1558():
         r = subprocess.run([sys.executable, str(root / "scripts" / "build_registry_pages.py"), f.name, "--check"],
                            capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_registry_pages_nen_1110_and_van_phong_146(world):
+    """HG 21/12/2026 00:04Z: cây nền 1.110 = 10 Chương + 100 Con + 1.000 Cháu theo Registry (mỗi Con đúng 10 Cháu, Cháu bắt
+    đầu bằng mã Con); Văn Phòng 146 ID chủ nhà = đúng danh sách hosts.eligible() của Backend, không thêm, không bớt."""
+    import re
+    from services.forum import hosts
+    c = _anon(world)
+    r = c.get("/nen-1110/")
+    assert r.status_code == 200 and "noindex" in r.text
+    secs = re.findall(r'<section class="section" data-chapter="([0-9])">(.*?)</section>', r.text, flags=re.S)
+    assert [ch for ch, _ in secs] == [str(d) for d in range(10)]
+    seen = set()
+    for ch, blk in secs:
+        cons = re.findall(r'<details data-con="([0-9]+)">(.*?)</details>', blk, flags=re.S)
+        assert len(cons) == 10 and all(len(k) == 2 and k[0] == ch for k, _ in cons), ch
+        for k, kb in cons:
+            kids = re.findall(r'data-id="([0-9]+)"', kb)
+            assert len(kids) == 10 and all(len(i) == 3 and i[:2] == k for i in kids), (k, kids)
+            seen.update(kids)
+    assert len(seen) == 1000
+    v = c.get("/van-phong-146/")
+    assert v.status_code == 200 and "noindex" in v.text
+    got = re.findall(r'data-host="([0-9]+)"', v.text)
+    assert len(got) == len(set(got)) == 146 and sorted(got, key=lambda x: (len(x), x)) == hosts.eligible()
+    for i in got:
+        assert f'href="/_internal/office/{i}/"' in v.text, i
+    for p in ("/505/", "/0123456789/"):
+        t = c.get(p).text
+        assert 'href="/nen-1110/"' in t and 'href="/van-phong-146/"' in t, p

@@ -1,5 +1,5 @@
-"""Sinh phần tĩnh theo Registry 1,558 cho website Sandbox: 10 Con của từng Chương, trang Tổng Team 111 và khung
-366 Team Ngày. Chỉ đọc Registry, không cấp ID mới, không gán Team chủ nhà, không kích hoạt gì (DRY-RUN).
+"""Sinh phần tĩnh theo Registry 1,558 cho website Sandbox: 10 Con của từng Chương, trang Tổng Team 111, khung
+366 Team Ngày, cây nền 1.110 (10 Chương + 100 Con + 1.000 Cháu) và danh sách Văn Phòng 146 ID chủ nhà. Chỉ đọc Registry, không cấp ID mới, không gán Team chủ nhà, không kích hoạt gì (DRY-RUN).
 
 Nguồn duy nhất: Registry 1,558 (6789-registry-coverage.json, commit 28eeb03, SHA256 kiểm cứng như
 sandbox/6789-quant-lab/scripts/xuat_registry.py). Quyết định Human Governance 20/12/2026 22:24Z: 1.110 nền =
@@ -137,6 +137,58 @@ def team_ngay(rec: dict) -> str:
                 "Không cấp ID mới.", body)
 
 
+def nen_1110(rec: dict) -> str:
+    cons = by_role(rec, "Con")
+    chau = by_role(rec, "Cháu")
+    if len(cons) != 100 or len(chau) != 1000:
+        raise SystemExit(f"Registry có {len(cons)} Con, {len(chau)} Cháu; cần 100 và 1.000")
+    secs = []
+    for c in (str(d) for d in range(10)):
+        parts = []
+        for k in (i for i in cons if rec[i]["chapter"] == c):
+            kids = [i for i in chau if i[:2] == k]
+            if len(kids) != 10:
+                raise SystemExit(f"Con {k}: Registry có {len(kids)} Cháu, cần 10")
+            parts.append(f'<details data-con="{e(k)}"><summary>Con {e(k)} • 10 Cháu</summary>'
+                         f'<div class="chapter-grid">{"".join(chip(i, rec[i]) for i in kids)}</div></details>')
+        secs.append(f'<section class="section" data-chapter="{c}"><h2>Chương {c} • {e(CHAPTER[c])}</h2>'
+                    f'<div class="chapter-grid">{chip(c, rec[c])}</div>{"".join(parts)}</section>')
+    st = {k: sum(1 for i in chau if rec[i]["status"] == k) for k in ("source_match", "unbound", "review_overlap")}
+    body = ('<section class="section panel"><h2>Cây nền 1.110</h2><p>10 Chương (0–9), 100 Con (00–99, mỗi Chương 10), '
+            '1.000 Cháu (000–999, mỗi Con 10, ba chữ số đầu là Con). Theo Registry 1,558: Cháu có nguồn '
+            f'{st["source_match"]}, chưa có nguồn {st["unbound"]}, đang xem lại {st["review_overlap"]}. Không cấp ID mới, '
+            'chưa kích hoạt, chưa gán Team chủ nhà. Tổng Team 111 là cấu trúc riêng: <a href="/tong-team-111/">Tổng '
+            'Team 111</a>.</p></section>' + "".join(secs))
+    return page("1.110 • 10 Chương • 100 Con • 1.000 Cháu • CFP+ (Sandbox)",
+                "Cây nền 1.110 theo Registry 1,558: 10 Chương, 100 Con, 1.000 Cháu (DRY-RUN).", f"NỀN 1.110 • {NOTE}",
+                "10 Chương • 100 Con • 1.000 Cháu", "Cây nền 1.110 của CFP+, lấy nguyên từ Registry.", body)
+
+
+def van_phong_146() -> str:
+    sys.path.insert(0, str(ROOT))
+    from services.forum import hosts
+    ids = hosts.eligible()
+    groups = {}
+    for i in ids:
+        groups.setdefault(i[0], []).append(i)
+    secs = []
+    for c in sorted(groups):
+        cards = "".join(
+            f'<div class="chapter-card" data-host="{e(i)}"><span class="chapter-id">{e(i)}</span>'
+            f'<small>{"<a href=" + chr(34) + "/" + e(i) + "/" + chr(34) + ">Trang</a> • " if has_page(i) else ""}'
+            f'<a href="/_internal/office/{e(i)}/">Văn Phòng</a></small></div>' for i in groups[c])
+        secs.append(f'<section class="section" data-chapter="{e(c)}"><h3>Chữ số đầu {e(c)} • {len(groups[c])} ID</h3>'
+                    f'<div class="chapter-grid">{cards}</div></section>')
+    body = (f'<section class="section panel"><h2>{len(ids)} ID đủ điều kiện làm chủ nhà</h2><p>Theo danh mục Backend: có '
+            'trang ID, ngoài dải xung đột 69110–69119 (riêng 368 theo quyết định Human Governance 17/12/2026). Đủ điều '
+            'kiện chưa phải đã mở Văn Phòng, chưa phải SBT đã kích hoạt. Trạng thái mở Văn Phòng đọc trực tiếp tại '
+            '<a href="/api/office/hosts">/api/office/hosts</a>. Mở Văn Phòng cần đăng nhập và quyền theo vai.</p></section>'
+            + "".join(secs))
+    return page(f"Văn Phòng {len(ids)} ID chủ nhà • CFP+ (Sandbox)", f"Danh sách {len(ids)} ID đủ điều kiện làm chủ nhà "
+                "Văn Phòng Siêu Bộ Tam (Sandbox).", f"VĂN PHÒNG {len(ids)} ID CHỦ NHÀ • {NOTE}",
+                f"Văn Phòng {len(ids)} ID chủ nhà", "Mỗi ID chủ nhà có trang và Văn Phòng riêng trong Sandbox.", body)
+
+
 def outputs(rec: dict) -> dict[pathlib.Path, str]:
     out = {}
     for c in (str(d) for d in range(10)):
@@ -146,6 +198,8 @@ def outputs(rec: dict) -> dict[pathlib.Path, str]:
         out[f] = s.replace("</main>", chapter_block(rec, c) + "</main>", 1)
     out[ROOT / "tong-team-111" / "index.html"] = tong_team(rec)
     out[ROOT / "team-ngay-366" / "index.html"] = team_ngay(rec)
+    out[ROOT / "nen-1110" / "index.html"] = nen_1110(rec)
+    out[ROOT / "van-phong-146" / "index.html"] = van_phong_146()
     return out
 
 
@@ -161,4 +215,4 @@ if __name__ == "__main__":
             f.write_text(s, encoding="utf-8")
     if bad:
         sys.exit("lệch với Registry: " + ", ".join(bad))
-    print("đã kiểm" if "--check" in sys.argv else "đã ghi", 12, "trang")
+    print("đã kiểm" if "--check" in sys.argv else "đã ghi", 14, "trang")
