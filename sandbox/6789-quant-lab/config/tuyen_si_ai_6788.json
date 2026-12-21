@@ -1,0 +1,83 @@
+{
+ "_meta": {
+  "chu": "6788 • kiểm tuyến SI AI",
+  "nguon": "config/agents_wo_6789_qlab.json (DRAFT v3, chưa HG xác nhận) • Registry @ 8356163",
+  "quy_tac": "Không chứa token. Không cấp ID mới. Tuyến chỉ HOAT_DONG khi đủ 6 bước của cfpq/gw3/tuyen.py. Người kiểm L-87783 thuộc SBT 87783, khác SBT của việc.",
+  "trang_thai": "CHƯA CHẠY TRÊN SANDBOX: chờ kho bền Lô 15 trên Render + token/nhiệm vụ trong gói duyệt HG"
+ },
+ "bien_moi_truong": {
+  "token_giao": "CFP_TUYEN_TOKEN_GIAO",
+  "token_kiem": "CFP_TUYEN_TOKEN_KIEM",
+  "token_doc": "CFPQ_API_TOKEN",
+  "mission_key": "CFP_TUYEN_MISSION"
+ },
+ "tuyen_gateway": [
+  {
+   "ten": "466 • Gemini",
+   "agent_id": "A1-gemini",
+   "sbt_id": "466",
+   "branch": "6788",
+   "entity_ref": "691141",
+   "kiem_id": "L-87783",
+   "bien_token": "CFP_TUYEN_TOKEN_A1_GEMINI",
+   "bien_mission": "CFP_TUYEN_MISSION_466"
+  },
+  {
+   "ten": "759 • PLX Perplexity",
+   "agent_id": "A4-perplexity",
+   "sbt_id": "759",
+   "branch": "6788",
+   "entity_ref": null,
+   "kiem_id": "L-87783",
+   "bien_token": "CFP_TUYEN_TOKEN_A4_PERPLEXITY",
+   "bien_mission": "CFP_TUYEN_MISSION_759"
+  },
+  {
+   "ten": "275 • CPL Copilot",
+   "agent_id": "A5-copilot",
+   "sbt_id": "275",
+   "branch": "6788",
+   "entity_ref": "691161",
+   "kiem_id": "L-87783",
+   "bien_token": "CFP_TUYEN_TOKEN_A5_COPILOT",
+   "bien_mission": "CFP_TUYEN_MISSION_275"
+  },
+  {
+   "ten": "478 • GPT",
+   "agent_id": "A7-gpt",
+   "sbt_id": "478",
+   "branch": "6788",
+   "entity_ref": "691181",
+   "kiem_id": "L-87783",
+   "bien_token": "CFP_TUYEN_TOKEN_A7_GPT",
+   "bien_mission": "CFP_TUYEN_MISSION_478"
+  }
+ ],
+ "chua_kiem": [
+  {
+   "agent_id": "A2-codex1",
+   "label": "Codex 1",
+   "ly_do": "chưa có ID Số chủ thể trong cấu hình (chờ HG), không kiểm"
+  },
+  {
+   "agent_id": "A3-codex2",
+   "label": "Codex 2",
+   "ly_do": "chưa có ID Số chủ thể trong cấu hình (chờ HG), không kiểm"
+  },
+  {
+   "agent_id": "A6-reviewsi",
+   "label": "ReviewSI",
+   "ly_do": "chưa có ID Số chủ thể trong cấu hình (chờ HG), không kiểm"
+  },
+  {
+   "agent_id": "A8-groksi",
+   "label": "GrokSI",
+   "ly_do": "chưa có ID Số chủ thể trong cấu hình (chờ HG), không kiểm"
+  },
+  {
+   "agent_id": "A9-securitysi",
+   "label": "SecuritySI",
+   "ly_do": "chưa có ID Số chủ thể trong cấu hình (chờ HG), không kiểm"
+  }
+ ]
+}
