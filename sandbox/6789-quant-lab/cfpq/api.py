@@ -97,7 +97,7 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
                repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
                legacy_shared_token: bool = False, upgrade_db: str | None = None,
                gw3_migrate: bool | None = None, han_muc: dict | None = None,
-               sbt_migrate: bool | None = None) -> FastAPI:
+               sbt_migrate: bool | None = None, gw3_mcp: bool | None = None) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -410,6 +410,37 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     @app.get("/gw3/status")
     def gw3_status(p=Depends(who("read", operator_ok=True))) -> dict:
         return gw.status()
+
+    # ---------- 6788: cổng MCP bọc đúng các hàm /gw3 trên (HG 21/12/2026 05:48Z), tắt mặc định ----------
+    if gw3_mcp is None:
+        gw3_mcp = os.environ.get("CFPQ_GW3_MCP", "") == "1"
+    if gw3_mcp and authz is not None:
+        from .gw3 import mcp as _mcp
+
+        def _same_p(p):
+            """Công cụ ghi cần đúng phạm vi execute_approved như đường HTTP gốc (cổng chỉ kiểm read khi vào)."""
+            from .agent_auth import AuthError, require
+            try:
+                return require(p, "execute_approved")
+            except AuthError as e:
+                raise HTTPException(403, str(e)) from e
+
+        _mcp.mount(app, principal=who("read"), goi={
+            "nhan_viec": lambda p, x: gw3_heartbeat(p.agent, Gw3HeartbeatIn(**x), _same_p(p)),
+            "xac_nhan_viec": lambda p, x: gw3_accept(x["task_id"], Gw3AcceptIn(worker_id=p.agent, fence=x["fence"]),
+                                                     _same_p(p)),
+            "tu_choi_viec": lambda p, x: gw3_decline(x["task_id"], Gw3AcceptIn(worker_id=p.agent, fence=x["fence"],
+                                                                               ly_do=x.get("ly_do", "")), _same_p(p)),
+            "gia_han": lambda p, x: gw3_renew(x["task_id"], Gw3RenewIn(worker_id=p.agent, fence=x["fence"]),
+                                              _same_p(p)),
+            "nop_ket_qua": lambda p, x: gw3_result(x["task_id"], Gw3ResultIn(worker_id=p.agent, fence=x["fence"],
+                                                                             result=x.get("result"),
+                                                                             error=x.get("error")), _same_p(p)),
+            "xem_viec": lambda p, x: gw3_task(x["task_id"], p),
+            "kiem_chung": lambda p, x: gw3_review(x["task_id"], Gw3ReviewIn(reviewer_worker=p.agent,
+                                                                             verdict=x["verdict"],
+                                                                             note=x.get("note", "")), _same_p(p)),
+        })
 
     # ---------- Công thức nâng cấp 87788 (hợp nhất 18/12/2026) ----------
     @app.get("/upgrade/formula", dependencies=[Depends(auth)])

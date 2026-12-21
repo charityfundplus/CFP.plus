@@ -13,8 +13,7 @@ from cfpq.gw3.tuyen import BUOC, TacNhanCucBo, gia_tri_selftest, kiem_tuyen
 HG = {"X-HG-Token": "hg-s3cret"}
 
 
-@pytest.fixture()
-def mt(tmp_path, monkeypatch):
+def _dung(tmp_path, monkeypatch):
     monkeypatch.setenv("CFPQ_DIEU_PHOI_CHU_KY_S", "0")
     from tests.test_p3_agent_auth import LEADS, OP, REPO, bearer, hg_mission, tok
     from fastapi.testclient import TestClient
@@ -46,6 +45,12 @@ def mt(tmp_path, monkeypatch):
 
     kiem = tac_nhan("87783-kiem-6788", "87783", "reviewer")
     return {"c": c, "mk": mk, "lead": lead["token"], "kiem": kiem, "tac_nhan": tac_nhan, "op": "op-t0k"}
+
+
+@pytest.fixture()
+def mt(tmp_path, monkeypatch):
+    monkeypatch.delenv("CFPQ_GW3_MCP", raising=False)
+    return _dung(tmp_path, monkeypatch)
 
 
 def _tuyen(mt, agent):
@@ -134,3 +139,65 @@ def test_cau_hinh_tuyen_khong_token_va_dung_tac_nhan_hien_huu():
     for t in cfg["tuyen_gateway"]:
         assert t["agent_id"] in co and co[t["agent_id"]]["sbt_id"] == t["sbt_id"]   # không ID mới
         assert t["kiem_id"] == "L-87783" and t["sbt_id"] != "87783"
+
+
+# ---------- cổng MCP /gw3/mcp: một kênh hai chiều chung cho SI AI hỗ trợ MCP ----------
+def _rpc(c, tok, method, params=None, id_=1):
+    h = {"Authorization": f"Bearer {tok}"} if tok else {}
+    return c.post("/gw3/mcp", json={"jsonrpc": "2.0", "id": id_, "method": method, "params": params or {}}, headers=h)
+
+
+def test_mcp_tat_mac_dinh(mt):
+    assert mt["c"].post("/gw3/mcp", json={}).status_code in (404, 405)
+
+
+@pytest.fixture()
+def mtm(tmp_path, monkeypatch):
+    monkeypatch.setenv("CFPQ_GW3_MCP", "1")
+    return _dung(tmp_path, monkeypatch)
+
+
+def test_mcp_du_sau_buoc_qua_kenh_mcp(mtm):
+    from cfpq.gw3.tuyen import TacNhanMCP
+    tk = mtm["tac_nhan"]("A1-gemini")
+    c = mtm["c"]
+    ini = _rpc(c, tk, "initialize").json()["result"]
+    assert ini["capabilities"]["tools"] and ini["serverInfo"]["name"] == "cfp-gw3-6788"
+    names = {t["name"] for t in _rpc(c, tk, "tools/list").json()["result"]["tools"]}
+    assert names == {"nhan_viec", "xac_nhan_viec", "tu_choi_viec", "gia_han", "nop_ket_qua", "xem_viec", "kiem_chung"}
+    ev = _chay(mtm, "A1-gemini", tk, tac_nhan=TacNhanMCP(tk))
+    assert ev["ket_luan"] == "HOAT_DONG", ev
+    t = c.get(f"/gw3/tasks/{ev['task_id']}", headers={"Authorization": "Bearer op-t0k"}).json()
+    assert t["result"]["kenh"] == "mcp" and t["status"] == "REVIEWED_PASS"
+
+
+def test_mcp_tu_choi_token_chung_va_khong_token(mtm):
+    c = mtm["c"]
+    assert _rpc(c, None, "tools/list").status_code == 401
+    assert _rpc(c, "op-t0k", "tools/list").status_code == 401           # token người vận hành không dùng được
+    assert _rpc(c, "cfpa_khong_ton_tai", "tools/list").status_code in (401, 403)
+
+
+def test_mcp_token_chi_doc_khong_ghi_duoc_va_khong_mao_danh(mtm):
+    from tests.test_p3_agent_auth import tok
+    c = mtm["c"]
+    doc = tok(c, "A8-groksi", "368", "6788").json()["token"]            # chỉ read + propose, chưa có HG
+    r = _rpc(c, doc, "tools/call", {"name": "nhan_viec", "arguments": {}}).json()["result"]
+    assert r["isError"] and r["structuredContent"]["ma"] == 403
+    tk = mtm["tac_nhan"]("A7-gpt")
+    r = _rpc(c, tk, "tools/call", {"name": "nhan_viec", "arguments": {"worker_id": "A1-gemini"}}).json()
+    assert r["error"]["code"] == -32602                                 # không có tham số tên tác nhân để mạo danh
+    r = _rpc(c, tk, "tools/call", {"name": "xac_nhan_viec", "arguments": {"task_id": "x", "fence": 0}}).json()
+    assert r["result"]["isError"] and r["result"]["structuredContent"]["ma"] == 422
+    assert _rpc(c, tk, "khong/co").json()["error"]["code"] == -32601
+    assert c.post("/gw3/mcp", content=b"{", headers={"Authorization": f"Bearer {tk}"}).status_code == 400
+
+
+def test_mcp_nguoi_kiem_cham_qua_mcp(mtm):
+    from cfpq.gw3.tuyen import TacNhanCucBo
+    tk = mtm["tac_nhan"]("A7-gpt")
+    ev = _chay(mtm, "A7-gpt", tk, tac_nhan=TacNhanCucBo("A7-gpt", tk, sai_ket_qua=True))
+    assert ev["ket_luan"] == "CHUA_DAT:thuc_thi"
+    r = _rpc(mtm["c"], mtm["kiem"], "tools/call", {"name": "kiem_chung", "arguments": {
+        "task_id": ev["task_id"], "verdict": "FAIL", "note": "tính lại từ seed không khớp"}}).json()["result"]
+    assert r["isError"] and r["structuredContent"]["ma"] == 409            # đã có FAIL của bộ kiểm; không chấm hai lần

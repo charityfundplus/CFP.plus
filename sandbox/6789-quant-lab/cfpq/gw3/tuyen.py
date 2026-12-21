@@ -74,6 +74,34 @@ class TacNhanCucBo:
                headers=h)
 
 
+class TacNhanMCP:
+    """Phần của tác nhân đi qua cổng MCP /gw3/mcp (cách Claude, ChatGPT, Perplexity, Grok, Gemini CLI, Copilot,
+    agent Notion gọi): tools/call nhan_viec → xac_nhan_viec → nop_ket_qua. Chứng minh kênh MCP chạy đủ vòng."""
+
+    def __init__(self, token: str, duong: str = "/gw3/mcp"):
+        self._tok, self.duong, self._n = token, duong, 0
+
+    def goi(self, c, ten: str, args: dict) -> dict:
+        self._n += 1
+        r = c.post(self.duong, json={"jsonrpc": "2.0", "id": self._n, "method": "tools/call",
+                                     "params": {"name": ten, "arguments": args}}, headers=_bearer(self._tok))
+        res = (_js(r) or {}).get("result") or {}
+        return {"loi": res.get("isError", True), **(res.get("structuredContent") or {})}
+
+    def __call__(self, c, task_id: str) -> None:
+        box = self.goi(c, "nhan_viec", {})
+        viec = [v for v in box.get("viec", []) if v.get("task_id") == task_id]
+        if not viec:
+            return
+        v = viec[0]
+        if self.goi(c, "xac_nhan_viec", {"task_id": task_id, "fence": v["fence"]})["loi"]:
+            return
+        out = {"value": gia_tri_selftest((v.get("payload") or {}).get("seed"))}
+        res = {"model": "selftest", "outputs": out, "all_checks_pass": True, "kenh": "mcp",
+               "output_sha256": hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()}
+        self.goi(c, "nop_ket_qua", {"task_id": task_id, "fence": v["fence"], "result": res})
+
+
 def kiem_tuyen(c, tuyen: dict, *, token_tac_nhan: str | None, token_giao: str | None, token_kiem: str | None,
                token_doc: str | None, tac_nhan: Callable | None = None, han_s: float = 60.0,
                clock: Callable[[], float] = time.time, ngu: Callable[[float], None] = time.sleep,
