@@ -1,11 +1,12 @@
 """Máy chủ giả lập các đường /gw3 của cfpq/api.py trên Gateway3 trong tiến trình, chỉ để kiểm client HTTP.
 Không thay cho kiểm thử trên API thật của Backend (87783 làm phần đó)."""
 import json, threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 
 
-def serve(gw, token, missions=None, disp=None):
-    """missions: tập mã nhiệm vụ của token (như _exec_missions của api.py); None = không giới hạn."""
+def serve(gw, token, missions=None, disp=None, tuan_tu=False):
+    """missions: tập mã nhiệm vụ của token (như _exec_missions của api.py); None = không giới hạn.
+    tuan_tu: xử lý từng yêu cầu một (như giao dịch tuần tự của PostgreSQL), để nhiều khách gọi song song an toàn."""
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
         def _send(self, code, obj):
@@ -52,6 +53,6 @@ def serve(gw, token, missions=None, disp=None):
                 return self._send(500, {"detail": str(e)[:200]})
         def do_GET(self): self._do("GET")
         def do_POST(self): self._do("POST")
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv = (HTTPServer if tuan_tu else ThreadingHTTPServer)(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv

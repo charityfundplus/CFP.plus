@@ -121,3 +121,20 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   nhận đầu ra theo UTF-8; dòng stderr của Python không làm dừng bộ cài (PS 5.1 với `ErrorActionPreference = Stop`).
 - Nghiệm thu khô và đo tốc độ: thư mục tạm bỏ qua lỗi dọn (Windows giữ khóa tệp SQLite tới khi tiến trình thoát, bước dọn
   ném lỗi và làm hỏng kết quả nghiệm thu).
+
+## Chống trùng Lenovo và VPS, phục hồi, thí điểm Team (chỉ đạo 21/12/2026 01:40Z)
+- `doi_chieu_bon_loi.py`: đối chiếu bốn lỗi chặn của gói Temporal V2 gốc bằng phép thử chạy được: (1) bước dài hơn lease
+  vẫn giữ việc nhờ gia hạn; máy treo thì việc chuyển máy khác và kết quả muộn bị fencing token từ chối; (2) Lenovo và
+  VPS gọi CÙNG Gateway 3.0 qua HTTP (không mở CSDL ra ngoài), 40 việc gửi trùng hai lần, mỗi việc chạy đúng một lần;
+  (3) Activity dùng module thật của Gateway 3.0; (4) Schedule có retry.
+- `nhan_viec.py` thêm `doi_soat()`: khởi động lại sau sự cố, việc checkpoint ghi đã nhận mà chưa xong thì hỏi Gateway
+  (chỉ đọc); máy khác đã làm xong thì ghi nhận, không chạy lại.
+- `thi_diem_team.py`: thí điểm khô Team SBT 6776 trọn vòng nhận việc → xử lý → kiểm chứng (87783 chạy lại cùng seed, so
+  output_sha256) → bàn giao → báo cáo; bốn ca: trọn vòng, chuyển tuyến khi thiếu RAM, máy tắt giữa chừng, kiểm trượt.
+- `windows/GO-CAI-DAT.ps1`: đưa máy về như trước khi cài, chỉ đụng tác vụ và tệp mà bản ghi cài đặt nói do bộ cài tạo
+  (mặc định in kế hoạch; `-Apply` tắt; `-Apply -GoHan` gỡ hẳn; tệp cấu hình được cất thành `.bak`, không xóa).
+- Bộ cài một lệnh chạy thêm đối chiếu bốn lỗi và thí điểm khô, ghi bản ghi cài đặt cho phương án gỡ.
+- Ghi chú cho Backend: bộ giao việc Lô 7 (`Dispatcher.tick`) không gọi `reap_expired()`; việc của máy tắt sau khi
+  xác nhận nằm ở LEASED tới khi bộ giám sát hay bộ điều phối của Backend thu hồi.
+- Bản dựng lại trên 9426fb8 (0019 bản 2): `GO-CAI-DAT.ps1`, `test-go-cai-dat.ps1` lưu UTF-8 có BOM; bản ghi cài đặt và
+  Evidence gỡ cài ghi UTF-8 không BOM, đọc theo UTF-8. Gói có 8 tệp .ps1.

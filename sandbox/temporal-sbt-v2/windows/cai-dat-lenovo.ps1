@@ -5,7 +5,9 @@
 # - Đăng ký CFP-HUB69-Worker ở trạng thái TẮT (Disabled). Worker chỉ bật khi Human Governance cấp quyền và token.
 # - Temporal và Gateway: chỉ kiểm có tự khởi động chưa và báo; không cài thêm dịch vụ (không trùng).
 # - Ghi Evidence vào %LOCALAPPDATA%\CFP-HUB69\giao-lenovo-evidence\<thời gian>\cong-khai\cai-dat-6776.json
-param([string]$RepoRoot, [string]$SupervisorDir, [string]$BackendPath, [string]$Python = "python", [string]$EvidenceRoot, [switch]$Apply)
+# - Với -Apply: ghi bản ghi cài đặt (tác vụ và tệp cấu hình do lần này tạo) để GO-CAI-DAT.ps1 đưa máy về trạng thái cũ.
+param([string]$RepoRoot, [string]$SupervisorDir, [string]$BackendPath, [string]$Python = "python", [string]$EvidenceRoot,
+      [string]$BanGhiDir, [switch]$Apply)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $here "..\..\..")).Path }
@@ -71,6 +73,8 @@ foreach ($k in $ke) {
     $ev.ke_hoach += [ordered]@{ ten = $k.ten; viec = "da_dang_ky"; bat = $k.bat }
 }
 
+$taoMoi = @($ev.ke_hoach | Where-Object { $_.viec -eq "da_dang_ky" } | ForEach-Object { $_.ten })
+
 # 6. Cấu hình cho bộ giám sát (không bí mật)
 if (-not $BackendPath) { $BackendPath = Join-Path $RepoRoot "sandbox/6789-quant-lab" }   # Backend Lenovo đang dùng (để so với Render)
 $cfgGS = [ordered]@{ CFP_LENOVO_STATE_DIR = $stateDir; CFP_BACKEND_PATH = $BackendPath
@@ -84,6 +88,18 @@ if ($Apply) {
         Ghi $cfgPathGS ($cfgGS | ConvertTo-Json)
         $ev.cau_hinh_viec = "tao_moi"
     }
+}
+# 6b. Bản ghi cài đặt trên máy (riêng tư, không nằm trong Evidence công khai): chỉ những gì lần này tạo ra
+if ($Apply) {
+    if (-not $BanGhiDir) { $BanGhiDir = Join-Path (Split-Path $EvidenceRoot) "cai-dat-ban-ghi" }
+    New-Item -ItemType Directory -Force -Path $BanGhiDir | Out-Null
+    $tepTao = @()
+    if ($ev.cau_hinh_viec -eq "tao_moi") { $tepTao += $cfgPathGS } else { $tepTao += (Join-Path $here "lenovo-giam-sat.moi.json") }
+    $bg = [ordered]@{ schema = "cfp-cai-dat-ban-ghi-6776/1"; t_utc = $ev.t_utc; mo_ta_tac_vu = "CFP+ 6776 SANDBOX Observe"
+        tac_vu_tao = $taoMoi; tep_tao = $tepTao; tac_vu_da_co_truoc = $ten }
+    $bgPath = Join-Path $BanGhiDir ((Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmss-fff") + ".json")
+    Ghi $bgPath ($bg | ConvertTo-Json -Depth 4)
+    $ev.ban_ghi = An $bgPath
 }
 $an = [ordered]@{}; foreach ($k in $cfgGS.Keys) { $an[$k] = An ([string]$cfgGS[$k]) }
 $ev.cau_hinh_giam_sat = $an

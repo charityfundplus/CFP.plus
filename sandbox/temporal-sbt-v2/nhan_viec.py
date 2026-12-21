@@ -82,3 +82,20 @@ class NhanViec:
             ket.append({"task_id": v["task_id"], "viec": "thuc_thi", "status": r["status"],
                         "ms": round((time.perf_counter() - t0) * 1000, 2)})
         return ket
+
+    def doi_soat(self):
+        """Khởi động lại sau sự cố: việc nào checkpoint ghi đã nhận mà chưa xong thì hỏi Gateway trạng thái thật (chỉ đọc).
+        Máy khác đã làm xong (lease hết hạn, bộ thu hồi giao lại) thì ghi nhận, KHÔNG chạy lại; còn đang chạy ở nơi khác
+        hay chờ giao lại thì để Gateway quyết. Không bao giờ tự nộp kết quả cũ (fence cũ đằng nào cũng bị từ chối)."""
+        if not self.nk:
+            return []
+        ra = []
+        for c in self.nk.chua_xong():
+            try:
+                t = self.gw.task(c["key"])
+            except Exception as e:
+                ra.append({"task_id": c["key"], "gateway": "khong_doc_duoc", "loi": str(e)[:200]}); continue
+            st = t.get("status")
+            self.nk.ghi(c["key"], st, nguon="doi_soat", executor=t.get("executor"))
+            ra.append({"task_id": c["key"], "gateway": st, "executor": t.get("executor"), "chay_lai": False})
+        return ra

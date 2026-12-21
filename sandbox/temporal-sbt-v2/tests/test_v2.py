@@ -492,6 +492,35 @@ class TestGateway3Bridge(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
         self.assertIn("KET QUA: DAT", r.stdout)
 
+    def test_go_cai_dat_powershell(self):
+        import shutil, subprocess
+        pw = shutil.which("pwsh")
+        if not pw:
+            self.skipTest("máy này không có pwsh")
+        r = subprocess.run([pw, "-NoProfile", "-File", os.path.join(BASE, "windows", "test-go-cai-dat.ps1")],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+        self.assertIn("KET QUA: DAT", r.stdout)
+
+    def test_doi_chieu_bon_loi_temporal_v2(self):
+        # Chỉ đạo 21/12 01:40Z mục 1: bốn lỗi chặn của gói gốc, đối chiếu bằng phép thử chạy được trên mã hiện tại.
+        import doi_chieu_bon_loi as dc
+        ev = dc.chay()
+        self.assertTrue(ev["dat"], json.dumps(ev, ensure_ascii=False)[:3000])
+        b = ev["loi"]["1"]["b_may_treo"]
+        self.assertEqual((b["ket_qua_cua"], b["ket_qua_tre"]), ("w-vps", False))     # kết quả muộn của máy treo bị từ chối
+        self.assertEqual(ev["loi"]["2"]["chay_trung"], 0)
+
+    def test_thi_diem_kho_team_tron_vong(self):
+        # Chỉ đạo 21/12 01:40Z mục 6: nhận việc → xử lý → kiểm chứng → bàn giao → báo cáo, chạy khô.
+        import thi_diem_team as td
+        with tempfile.TemporaryDirectory() as d:
+            ev = td.chay(d)
+            self.assertEqual(len(os.listdir(os.path.join(d, "ban-giao"))), 4)
+            self.assertFalse(os.path.exists(os.path.join(d, "gw3.db")))              # CSDL tạm không nằm trong Evidence
+        self.assertTrue(ev["dat"], json.dumps(ev, ensure_ascii=False)[:3000])
+        self.assertEqual((ev["worker_that"], ev["token_that"], ev["mang_ngoai"]), (False, False, False))
+
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
         with tempfile.TemporaryDirectory() as d:

@@ -3,8 +3,10 @@ Khi khởi động lại, chua_xong() cho biết bước nào đã gửi nhưng 
 idempotency_key (không làm hai lần). Chế độ Observe (mặc định): chỉ báo các bước sẽ tiếp tục, không tự chạy lại."""
 import json, os, time
 
-XONG = ("REVIEW_REQUIRED", "REVIEWED_PASS", "already_done", "duplicate_review_required", "duplicate_reviewed_pass")
-DUNG = ("duplicate_reviewed_fail", "REVIEWED_FAIL", "tu_choi")   # dừng hẳn: chờ Team sửa hoặc thiếu quyền
+XONG = ("REVIEW_REQUIRED", "REVIEWED_PASS", "already_done", "duplicate_review_required", "duplicate_reviewed_pass",
+        "ban_giao")
+# dừng hẳn: chờ Team sửa, thiếu quyền, hoặc máy này đã từ chối để bộ giao việc chuyển sang Team dự phòng
+DUNG = ("duplicate_reviewed_fail", "REVIEWED_FAIL", "tu_choi", "tu_choi_chuyen_tuyen")
 
 
 class NhatKy:

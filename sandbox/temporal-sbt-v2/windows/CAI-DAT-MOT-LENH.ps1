@@ -89,7 +89,8 @@ $ev.buoc.supervisor = if ($SupervisorDir) { An $SupervisorDir } else { "mac_dinh
 
 # 2. Kế hoạch (chưa đổi gì)
 $cai = Join-Path $here "cai-dat-lenovo.ps1"
-$common = @{ RepoRoot = $repo; Python = $Python; EvidenceRoot = (Join-Path $dir "..\cai-dat") }
+$common = @{ RepoRoot = $repo; Python = $Python; EvidenceRoot = (Join-Path $dir "..\cai-dat")
+    BanGhiDir = (Join-Path (Split-Path $EvidenceRoot) "cai-dat-ban-ghi") }
 if ($SupervisorDir) { $common.SupervisorDir = $SupervisorDir }
 if ($BackendPath) { $common.BackendPath = $BackendPath }
 Write-Host "=== KẾ HOẠCH (chưa thay đổi gì) ==="
@@ -121,6 +122,14 @@ $ev.buoc.giam_sat = [ordered]@{ ma = $g.ma }
 $n = Py @((Join-Path $v2 "nghiem_thu_mot_luong.py"), (Join-Path $dir "nghiem-thu-kho-mot-luong.json")) @{ CFP_BACKEND_PATH = (Join-Path $repo "sandbox/6789-quant-lab") }
 $ev.buoc.nghiem_thu_kho = [ordered]@{ ma = $n.ma; dat = ($n.ma -eq 0) }
 
+# 6b. Đối chiếu bốn lỗi Temporal V2 và thí điểm khô một Team SBT trọn vòng (không token, không mạng ngoài, Worker tắt)
+$bk = @{ CFP_BACKEND_PATH = (Join-Path $repo "sandbox/6789-quant-lab") }
+$dc = Py @((Join-Path $v2 "doi_chieu_bon_loi.py"), (Join-Path $dir "doi-chieu-bon-loi.json")) $bk
+$ev.buoc.doi_chieu_bon_loi = [ordered]@{ ma = $dc.ma; dat = ($dc.ma -eq 0) }
+$td = Py @((Join-Path $v2 "thi_diem_team.py"), (Join-Path $dir "thi-diem-team")) $bk
+$ev.buoc.thi_diem_team = [ordered]@{ ma = $td.ma; dat = ($td.ma -eq 0)
+    activity_that = ((Test-Path (Join-Path $dir "thi-diem-team/thi-diem-team.json")) -and ((Doc (Join-Path $dir "thi-diem-team/thi-diem-team.json")) -match '"activity": "that"')) }
+
 # 7. Báo cáo bằng phần mềm
 $b = Py @((Join-Path $v2 "bao_cao.py"), $gsDir, "1") @{}
 $ev.buoc.bao_cao = [ordered]@{ ma = $b.ma }
@@ -132,5 +141,8 @@ foreach ($f in Get-ChildItem -Recurse -File (Split-Path $dir)) {
 $ev.thu_muc = An $dir
 Ghi (Join-Path $dir "tong-ket.json") (An ($ev | ConvertTo-Json -Depth 6))
 Write-Host "=== XONG ==="
-Write-Host ("Giám sát: mã {0} • Nghiệm thu khô: {1} • Báo cáo: mã {2}" -f $g.ma, $(if ($n.ma -eq 0) { "ĐẠT" } else { "KHÔNG ĐẠT" }), $b.ma)
+$dd = { param($x) if ($x) { "ĐẠT" } else { "KHÔNG ĐẠT" } }
+Write-Host ("Giám sát: mã {0} • Nghiệm thu khô: {1} • Bốn lỗi: {2} • Thí điểm Team: {3} • Báo cáo: mã {4}" -f $g.ma,
+    (& $dd ($n.ma -eq 0)), (& $dd ($dc.ma -eq 0)), (& $dd ($td.ma -eq 0)), $b.ma)
+Write-Host "Đưa máy về như trước khi cài: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $here 'GO-CAI-DAT.ps1')`" (thêm -Apply)"
 Write-Host "Evidence (gửi 87783): $(Split-Path $dir)"

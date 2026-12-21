@@ -58,6 +58,9 @@ Ok ($global:dk.Count -eq 2) "cài 2 tác vụ"
 Ok ((@($global:dk | Where-Object ten -eq "CFP-HUB69-Worker"))[0].s.tat -eq $true) "Worker TẮT"
 Ok ($tk.buoc.nghiem_thu_kho.dat -eq $true) "nghiệm thu khô một luồng đạt"
 Ok ($tk.buoc.giam_sat.ma -eq 0 -and $tk.buoc.bao_cao.ma -eq 0) "giám sát và báo cáo chạy được"
+Ok ($tk.buoc.doi_chieu_bon_loi.dat -eq $true) "đối chiếu bốn lỗi Temporal V2 đạt"
+Ok ($tk.buoc.thi_diem_team.dat -eq $true -and (@(Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter "T-*.json").Count -eq 4)) "thí điểm khô Team trọn vòng đạt, có 4 bản bàn giao"
+Ok (@(Get-ChildItem (Join-Path $tmp "cai-dat-ban-ghi") -Filter *.json).Count -eq 1) "có bản ghi cài đặt cho phương án gỡ"
 $ds = Get-ChildItem -Recurse -File (Join-Path $tmp "ev2") | ForEach-Object { $_.Name }
 Ok (($ds -contains "giam-sat-mot-luot.json") -and ($ds -contains "nghiem-thu-kho-mot-luong.json") -and ($ds -contains "cai-dat-6776.json") -and (@($ds | Where-Object { $_ -like "bao-cao-*.md" }).Count -eq 1)) "Evidence gom đủ trong một thư mục"
 $gs = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter giam-sat-mot-luot.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
