@@ -234,7 +234,10 @@ DAC_CACH = {
     "58": {"ten": "Luật Thép & Quy Chuẩn Bất Biến",
            "hg": "Human Governance 21/12/2026 05:48Z mục 1: ID 58 chọn phương án A, đặc cách xuyên suốt 5 Nhóm • 10 Chương",
            "r9397": "Sheet 9397, Registry_SBT_Co_So dòng 41 (STT 40): Luật Thép & Quy Chuẩn Bất Biến • Chuyên Trách • "
-                    "000 • Chương 0; dòng 101 (STT 100): Nhánh Con của 58, chưa cấp mã con"},
+                    "000 • Chương 0",
+           # 87783 (21/12/2026 06:27Z): thêm dòng 101 của 9397 (Nhánh Con của 58, 135 • Chương 5), giữ nguyên để kiểm chứng.
+           "r9397_con": "Sheet 9397, Registry_SBT_Co_So dòng 101 (STT 100): Diễn Đàn Tiếng Nói Cộng Đồng Cơ Sở • Nhánh "
+                        "Con của 58 • 135 • Chương 5 (Cộng Đồng) • ID Cha 58 • chờ ID con, chưa cấp mã con (chỉ đạo 07/12)"},
 }
 
 
@@ -250,13 +253,16 @@ def trang_dac_cach(i: str, rec: dict) -> str:
 <dt>Vị trí</dt><dd>Đặc cách xuyên suốt 5 Nhóm • 10 Chương ({e(d["hg"])})</dd></dl></section>
 <section class="section"><h2>Nguồn và dữ liệu xung đột (giữ nguyên để kiểm chứng)</h2><ul>
 <li>{e(d["r9397"])}</li>
+<li>{e(d["r9397_con"])}</li>
 <li>Registry 1,558: {e(", ".join(r["roles"]))} • Chương {e(c)} • Nhóm {e(r["group"])} ({e(STATUS[r["status"]])})</li>
 </ul><p>Hai nguồn ghi khác nhóm và chương. Trang này theo quyết định đặc cách của Human Governance, không sửa nguồn gốc.</p></section>
 <section class="section"><h2>Xuyên suốt 5 Nhóm • 10 Chương</h2><p><a href="/505/">D &amp; V</a> • <a href="/000/">000</a> •
 <a href="/0123456789/#nhom-135">135</a> • <a href="/0123456789/#nhom-246">246</a> • <a href="/0123456789/#nhom-789">789</a></p>
 <p>Chương {chuong}</p>
 <p>Bộ Tam Tổng Team SBT cơ động <a href="/bo-tam-co-dong/">4498 • 58 • 505</a> hiện diện theo chức năng trong cả ba nhánh
-<a href="/6789/">6789 ⚛ SLT</a>, <a href="/6788/">6788 🤖 STT</a>, <a href="/6776/">6776 ⚙ SPM</a>. Không nhân bản ID, không thêm chủ nhà.</p></section>
+<a href="/6789/">6789 ⚛ SLT</a>, <a href="/6788/">6788 🤖 STT</a>, <a href="/6776/">6776 ⚙ SPM</a>. Hiện diện theo chức năng,
+không nhân bản ID 58 vào từng nhánh. Theo nguyên tắc 1 ID = 1 Team chủ nhà, 58 có đúng một Team chủ nhà của chính nó
+(danh sách chủ nhà 149 → 150), không thêm chủ nhà nào khác.</p></section>
 <section class="section"><h2>Team chủ nhà • Link Mẫu • Văn Phòng</h2><div class="chapter-grid">
 <a class="chapter-card" href="/_internal/linkmau/{e(i)}/"><strong>Link Mẫu {e(i)}</strong><small>danh mục công trình</small></a>
 <a class="chapter-card" href="/_internal/office/{e(i)}/"><strong>Văn Phòng {e(i)}</strong><small>10 Link Con</small></a>
