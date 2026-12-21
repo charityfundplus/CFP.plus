@@ -93,3 +93,33 @@ def test_overall_processing_filters_group_a_and_matches_b_d_without_touching_ord
     assert all(x["trang_thai"].startswith("REVIEW_REQUIRED") and x["nguoi_nhan"] is None for x in r.values())
     assert xt["lich_su_giu_nguyen"] and xt["khong_dong_lenh"] and xt["khong_tu_ack"] and xt["khong_cap_id"]
     assert tsv.read_bytes() == before
+
+
+def test_group_a_four_way_check_gives_reasons_and_puts_clean_orders_first(tmp_path):
+    """HG 21/12/2026 01:40Z mục 5: ưu tiên lệnh nhóm A không cảnh báo và không trùng; mỗi lệnh có lý do cho payload,
+    quyền, năng lực, trùng. Payload chưa đọc được thì nói rõ, không giả là đã đối chiếu."""
+    rows = ["HUB 69 / CMP / 8778\t2026-11-29T13:06:15Z", "HUB 69 / CMP / 8778\t2026-11-29T13:36:44Z",
+            "ChatGPT 691181\t2026-09-06T10:00:00Z",
+            "CFP+ 6911 • Hoa Kỳ • AI Child slot preprovision batch\t2026-09-05T15:06:29Z"]
+    rows += [f"CFP+ 6911 • Hoa Kỳ • việc {i}\t2026-09-05T1{i % 10}:00:00Z" for i in range(11)]
+    tsv = tmp_path / "wo.tsv"
+    tsv.write_text("id\tdau_moi\ttiep_nhan_utc\n" + "".join(f"W{i}\t{r}\n" for i, r in enumerate(rows)),
+                   encoding="utf-8")
+    before = tsv.read_bytes()
+    tom = wo.main(tsv, tmp_path / "ra", now=datetime(2026, 12, 21, tzinfo=timezone.utc))
+    a = tom["xu_ly_tong_the"]["nhom_a"]
+    r = {x["id"]: x for x in json.loads((tmp_path / "ra" / "phan_tich.json").read_text())["work_order"]}
+    b = {k: v["doi_chieu_bon_mat"] for k, v in r.items() if v["nhom"] == "A_co_id_chu_nha"}
+    assert len(b) == a["tong"] and a["uu_tien_34"] == 12 and a["payload_da_doi_chieu"] == 0
+    assert all(v["payload"].startswith("chưa đối chiếu được") for v in b.values())
+    assert all(v["quyen"] and v["nang_luc"] and v["trung"] and v["ket_luan"] for v in b.values())
+    assert not b["W0"]["uu_tien_34"] and "đại diện" in b["W0"]["trung"] and "ứng viên" in b["W0"]["ket_luan"]
+    assert b["W1"]["ket_luan"].startswith("loại khỏi hàng đợi") and not b["W3"]["uu_tien_34"]
+    assert any("ChatGPT" in q for q in b["W2"]["quyen"]) and "khớp" in b["W2"]["nang_luc"][0]
+    lo = a["lo_trinh_duyet"]
+    assert [x["uu_tien_34"] for x in lo] == [True, True, False] and len(lo[0]["work_order"]) == 10
+    assert lo[-1]["work_order"] == ["W0"] and sum(len(x["work_order"]) for x in lo) == a["hop_le"]
+    rows_csv = (tmp_path / "ra" / "phan_tich.csv").read_text(encoding="utf-8").splitlines()
+    assert rows_csv[0].endswith("uu_tien_34,quyen,nang_luc_ly_do,trung,payload,ket_luan")
+    assert all(x["trang_thai"].startswith("REVIEW_REQUIRED") and x["nguoi_nhan"] is None for x in r.values())
+    assert tsv.read_bytes() == before

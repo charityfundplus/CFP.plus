@@ -164,9 +164,15 @@ def xu_ly_tong_the(res: list[dict], host: list[str], lm: dict[str, set[str]]) ->
         x["loc_nhom_a"] = {"hop_le": not ld, "ly_do": ld}
         (loai if ld else hop_le).append(x)
     hop_le.sort(key=lambda x: (x["de_xuat"]["team"], x["tiep_nhan_utc"]))
-    lo = [{"lo": k + 1, "work_order": [x["id"] for x in hop_le[i:i + LO_TOI_DA]],
-           "team": sorted({x["de_xuat"]["team"] for x in hop_le[i:i + LO_TOI_DA]})}
-          for k, i in enumerate(range(0, len(hop_le), LO_TOI_DA))]
+    for x in a:
+        x["doi_chieu_bon_mat"] = doi_chieu_bon_mat(x)
+    uu = [x for x in hop_le if x["doi_chieu_bon_mat"]["uu_tien_34"]]
+    hop_le = uu + [x for x in hop_le if not x["doi_chieu_bon_mat"]["uu_tien_34"]]   # 34 ưu tiên lên trước
+    lo = [{"lo": k + 1, "work_order": [x["id"] for x in uu[i:i + LO_TOI_DA]],
+           "team": sorted({x["de_xuat"]["team"] for x in uu[i:i + LO_TOI_DA]}), "uu_tien_34": True}
+          for k, i in enumerate(range(0, len(uu), LO_TOI_DA))]
+    lo += [{"lo": len(lo) + 1, "work_order": [x["id"] for x in hop_le[len(uu):]],
+            "team": sorted({x["de_xuat"]["team"] for x in hop_le[len(uu):]}), "uu_tien_34": False}] if hop_le[len(uu):] else []
     for x in (x for x in res if x["nhom"] == "B_co_id_chua_chu_nha"):
         ung = {i: du_phong(i, host) for i in x["ids_co_trong_danh_muc"]}
         x["doi_chieu_nhom_b"] = {
@@ -184,13 +190,46 @@ def xu_ly_tong_the(res: list[dict], host: list[str], lm: dict[str, set[str]]) ->
                                                        for d, k in diem],
                                  "ket_luan": "có ứng viên, HG chọn" if diem else "để trống: không khớp Link Mẫu nào",
                                  "ly_do_loai": ly_do_loai(x, dai_dien)}
-    return {"nhom_a": {"tong": len(a), "hop_le": len(hop_le), "loai_khoi_hang_doi": len(loai),
+    return {"nhom_a": {"tong": len(a), "hop_le": len(hop_le), "loai_khoi_hang_doi": len(loai), "uu_tien_34": len(uu),
+                       "payload_da_doi_chieu": 0,
                        "ly_do": dict(collections.Counter(l.split(":")[0] for x in loai for l in x["loc_nhom_a"]["ly_do"])),
                        "lo_trinh_duyet": lo},
             "nhom_b": {"tong": sum(x["nhom"] == "B_co_id_chua_chu_nha" for x in res)},
             "nhom_d": {"tong": sum(x["nhom"] == "D_chu_de_chung_khong_id" for x in res),
                        "co_ung_vien": sum(bool(x.get("doi_chieu_nhom_d", {}).get("ung_vien_chu_nha")) for x in res)},
             "lich_su_giu_nguyen": True, "khong_dong_lenh": True, "khong_tu_ack": True, "khong_cap_id": True}
+
+
+# ---------- đối chiếu bốn mặt cho nhóm A theo HG 21/12/2026 01:40Z mục 5 (ghi lý do từng lệnh, chỉ đề xuất) ----------
+PAYLOAD_CHUA_DOC = ("chưa đối chiếu được: payload nằm ở Gateway cũ; bản Notion chỉ chép hồ sơ gốc "
+                    "(đầu mối, thời điểm, trạng thái) và ghi rõ không chép payload; đối chiếu này chỉ dựa trên đầu mối")
+
+
+def doi_chieu_bon_mat(x: dict) -> dict:
+    """Payload, quyền, năng lực, trùng cho một lệnh nhóm A, mỗi mặt có lý do bằng lời để HG xem lại được."""
+    team = x["de_xuat"]["team"]
+    khop = {k: sorted({m.group(0).lower() for m in rx.finditer(x["dau_moi"])}) for k, rx, _ in NANG_LUC}
+    nl = [f"{k}: khớp '{', '.join(v)}' trong đầu mối → {mo}" for (k, _, mo), v in zip(NANG_LUC, khop.values()) if v]
+    quyen = [f"Team {team} là ID chủ nhà có trong Registry (không cần cấp ID mới)",
+             "chưa Team nào có quyền executor cho lệnh này; cấp theo nhiệm vụ khi HG duyệt lô"]
+    if x["ai_ngoai"]:
+        quyen.append(f"đầu mối nhắc SI AI ngoài ({', '.join(x['ai_ngoai'])}): phần cần token SI AI chưa cấp, "
+                     "Team nội bộ chỉ làm phần không cần token")
+    if x["trung_dau_moi_voi"]:
+        dd = "đại diện" if not x["loc_nhom_a"]["ly_do"] else "bản sau, giữ nguyên trong lịch sử"
+        trung = f"cùng đầu mối với {', '.join(x['trung_dau_moi_voi'])}; lệnh này là {dd}"
+    else:
+        trung = "không trùng đầu mối với lệnh nào trong 100"
+    uu_tien = not x["canh_bao"] and not x["trung_dau_moi_voi"]
+    if x["loc_nhom_a"]["ly_do"]:
+        ket = "loại khỏi hàng đợi thực thi đề xuất: " + "; ".join(x["loc_nhom_a"]["ly_do"])
+    else:
+        ket = ("ứng viên trình lô; trước khi thực thi cần đọc payload ở Gateway cũ"
+               + ("" if uu_tien else " (ngoài 34 ưu tiên vì là đại diện của nhóm trùng)"))
+    return {"uu_tien_34": uu_tien, "payload": PAYLOAD_CHUA_DOC, "quyen": quyen,
+            "nang_luc": nl or ["không khớp từ khoá năng lực nào: cần người xem"],
+            "nang_luc_luu_y": "xếp theo từ khoá đầu mối, không phải xác nhận năng lực; có thể nhầm khi dữ liệu đổi",
+            "trung": trung, "ket_luan": ket}
 
 
 def main(tsv: pathlib.Path, out: pathlib.Path, now: datetime | None = None) -> dict:
@@ -237,11 +276,14 @@ def main(tsv: pathlib.Path, out: pathlib.Path, now: datetime | None = None) -> d
     with open(out / "phan_tich.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["id", "nhom", "ids_nhac", "ids_chu_nha", "ai_ngoai", "nang_luc", "canh_bao", "trung_dau_moi_voi",
-                    "tuoi_ngay", "team_de_xuat", "bac", "trang_thai"])
+                    "tuoi_ngay", "team_de_xuat", "bac", "trang_thai", "uu_tien_34", "quyen", "nang_luc_ly_do", "trung",
+                    "payload", "ket_luan"])
         for x in res:
             w.writerow([x["id"], x["nhom"], " ".join(x["ids_nhac"]), " ".join(x["ids_chu_nha"]), " ".join(x["ai_ngoai"]),
                         " ".join(x["nang_luc"]), "; ".join(x["canh_bao"]), " ".join(x["trung_dau_moi_voi"]),
-                        x["tuoi_ngay"], x["de_xuat"]["team"] or "", x["de_xuat"]["bac"], x["trang_thai"]])
+                        x["tuoi_ngay"], x["de_xuat"]["team"] or "", x["de_xuat"]["bac"], x["trang_thai"]]
+                       + ([b["uu_tien_34"], "; ".join(b["quyen"]), "; ".join(b["nang_luc"]), b["trung"], b["payload"],
+                           b["ket_luan"]] if (b := x.get("doi_chieu_bon_mat")) else ["", "", "", "", "", ""]))
     return tom
 
 
