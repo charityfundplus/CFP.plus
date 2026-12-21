@@ -96,7 +96,8 @@ class WorkOrderIn(BaseModel):
 def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None = None,
                repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
                legacy_shared_token: bool = False, upgrade_db: str | None = None,
-               gw3_migrate: bool | None = None, han_muc: dict | None = None) -> FastAPI:
+               gw3_migrate: bool | None = None, han_muc: dict | None = None,
+               sbt_migrate: bool | None = None) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -189,7 +190,7 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     if sbt_db:
         from .sbt.routes import build_router
         from .sbt.store import SbtStore
-        sbt_store = SbtStore(sbt_db, id_catalog)
+        sbt_store = SbtStore(sbt_db, id_catalog, migrate=sbt_migrate)
         if agent_auth:
             from .agent_auth import AgentAuth
             authz = AgentAuth(sbt_store, hg_token)
@@ -485,6 +486,8 @@ def app_from_env() -> FastAPI:
                       upgrade_db=os.getenv("CFPQ_UPGRADE_DB") or None,
                       # CFPQ_GW3_MIGRATE=0: không bao giờ chạy DDL khi khởi động (migration riêng bằng owner)
                       gw3_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_GW3_MIGRATE", ""), None),
+                      # CFPQ_SBT_MIGRATE=0: kho SBT + token tác nhân trên PostgreSQL không chạy DDL (migrate_sbt_pg.py)
+                      sbt_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_SBT_MIGRATE", ""), None),
                       han_muc=han_muc_from_config())
 
 

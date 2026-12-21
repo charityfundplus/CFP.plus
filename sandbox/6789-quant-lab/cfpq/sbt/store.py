@@ -184,6 +184,19 @@ class Audit(Base):
     hash: Mapped[str] = mapped_column(String(64))
 
 
+STORE_TABLES = tuple(sorted(Base.metadata.tables))     # bảng của riêng kho SBT (chưa gồm bảng token của agent_auth)
+
+
+def require_schema(engine: Engine, tables) -> None:
+    """PostgreSQL, tài khoản vận hành: không DDL; lược đồ phải có sẵn từ migration owner (scripts/migrate_sbt_pg.py)."""
+    from sqlalchemy import inspect as _inspect
+    have = set(_inspect(engine).get_table_names())
+    miss = [t for t in tables if t not in have]
+    if miss:
+        raise StoreError(f"Kho SBT trên PostgreSQL thiếu bảng {miss[:5]}: chạy scripts/migrate_sbt_pg.py bằng tài khoản "
+                         "owner (tài khoản vận hành không có quyền DDL)")
+
+
 def make_engine(url: str = "sqlite://") -> Engine:
     if url.startswith("sqlite"):
         kw = {"connect_args": {"check_same_thread": False}}
@@ -205,13 +218,19 @@ def make_engine(url: str = "sqlite://") -> Engine:
 
 class SbtStore:
     def __init__(self, engine: Engine | str = "sqlite://", catalog: dict[str, dict] | None = None,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time, migrate: bool | None = None):
+        """migrate (chỉ PostgreSQL): False = không phát DDL, đòi lược đồ có sẵn (tài khoản vận hành quyền tối thiểu);
+        None/True = tự tạo bảng còn thiếu như trước (tài khoản owner hoặc SQLite)."""
         self.engine = make_engine(engine) if isinstance(engine, str) else engine
         self.clock = clock
+        self.no_ddl = migrate is False and self.engine.dialect.name == "postgresql"
         # ADDENDUM-12 điểm 2: hàm gọi lại khi có người rời Team, chạy trong CÙNG giao dịch với lần đổi Team
         # (AgentAuth đăng ký để thu hồi token và quyền nhiệm vụ của người rời). Chữ ký: (s, sbt_id, scope, removed).
         self.team_hooks: list[Callable] = []
-        Base.metadata.create_all(self.engine)
+        if self.no_ddl:
+            require_schema(self.engine, STORE_TABLES)
+        else:
+            Base.metadata.create_all(self.engine)
         self._sm = sessionmaker(self.engine, expire_on_commit=False)
         with self._tx() as s:
             if s.get(AuditHead, 1) is None:

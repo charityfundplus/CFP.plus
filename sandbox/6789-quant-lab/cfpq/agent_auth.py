@@ -106,7 +106,11 @@ class AgentAuth:
     def __init__(self, store: SbtStore, hg_token: str | None):
         self.store = store
         self.hg_token = hg_token
-        Base.metadata.create_all(store.engine)
+        if getattr(store, "no_ddl", False):          # PostgreSQL, tài khoản vận hành: bảng token do migration owner tạo
+            from .sbt.store import require_schema
+            require_schema(store.engine, (AgentCredential.__tablename__, HgGrant.__tablename__))
+        else:
+            Base.metadata.create_all(store.engine)
         store.team_hooks.append(self._on_team_removed)
 
     # ---------- thu hồi trong cùng giao dịch ----------
