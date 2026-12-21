@@ -4,8 +4,10 @@
 # Không gỡ, không ghi đè tác vụ hay cấu hình đã có; không khởi động lại máy; không dừng tiến trình nào.
 # Bước 0 kiểm SHA256 mọi tệp của gói theo SHA256SUMS; -SumsSha256 ghim băm của chính SHA256SUMS (lệnh một dòng truyền vào).
 # Sai hoặc thiếu tệp nào thì dừng trước khi in kế hoạch, không đổi gì. Băm tính sau khi đổi CRLF về LF (git trên Windows).
+# -PythonBackend: Python có thư viện của Backend (numpy...) cho nghiệm thu khô; mặc định tự tìm môi trường Python của bản
+# Backend 6789 đang chạy trên máy (%LOCALAPPDATA%\CFP\6789-quant-lab\releases\<bản>\venv), không cài thêm gì.
 param([string]$SupervisorDir, [string]$BackendPath, [string]$Python = "python", [string]$EvidenceRoot, [string]$RepoRoot,
-      [string]$SumsSha256)
+      [string]$SumsSha256, [string]$PythonBackend)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = if ($RepoRoot) { (Resolve-Path $RepoRoot).Path } else { (Resolve-Path (Join-Path $here "../../..")).Path }
@@ -25,7 +27,8 @@ function An([string]$s) {
 # (Python đọc được); Python in ra UTF-8 và PowerShell nhận đúng UTF-8; lỗi in ra stderr của Python không làm dừng bộ cài.
 function Ghi([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding $false)) }
 function Doc([string]$p) { return [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8) }   # bỏ BOM nếu có
-function Py([string[]]$a, [hashtable]$envs) {
+function Py([string[]]$a, [hashtable]$envs, [string]$exe) {
+    if (-not $exe) { $exe = $Python }
     # không ghi __pycache__ vào mã nguồn; vào ra UTF-8 kể cả khi đầu ra bị chuyển hướng (Windows mặc định cp1252)
     $envs = @{ PYTHONDONTWRITEBYTECODE = "1"; PYTHONIOENCODING = "utf-8"; PYTHONUTF8 = "1" } + $envs
     $old = @{}; foreach ($k in $envs.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
@@ -33,7 +36,7 @@ function Py([string[]]$a, [hashtable]$envs) {
     try {
         try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
         $ErrorActionPreference = "Continue"   # PS 5.1: dòng stderr của chương trình ngoài + "Stop" sẽ dừng cả bộ cài
-        $o = (& $Python @a 2>&1 | ForEach-Object { "$_" } | Out-String); return @{ ma = $LASTEXITCODE; ra = $o }
+        $o = (& $exe @a 2>&1 | ForEach-Object { "$_" } | Out-String); return @{ ma = $LASTEXITCODE; ra = $o }
     }
     finally {
         $ErrorActionPreference = $eapCu
@@ -79,6 +82,14 @@ $ok = $pv -match "Python 3\.(1[0-9]|[2-9][0-9])"
 $ev.buoc.dieu_kien = [ordered]@{ ok = $ok; python = $pv; ma_nguon = (Test-Path (Join-Path $v2 "giam_sat.py")) }
 if (-not $ok) { Write-Host "Cần Python 3.10 trở lên (lệnh: $Python)."; Ghi (Join-Path $dir "tong-ket.json") (An ($ev | ConvertTo-Json -Depth 6)); exit 2 }
 
+# 1a. Python của Backend cho nghiệm thu khô (cần numpy của Backend; Lenovo 21/12 04:02Z: Python hệ thống thiếu thư viện)
+if (-not $PythonBackend) {
+    $lab = Join-Path $local "CFP\6789-quant-lab"; $cur = Join-Path $lab "current.txt"
+    if (Test-Path $cur) { $rel = (Doc $cur).Trim(); $cand = Join-Path $lab "releases\$rel\venv\Scripts\python.exe"; if (Test-Path $cand) { $PythonBackend = $cand } }
+}
+if (-not $PythonBackend) { $PythonBackend = $Python }
+$ev.buoc.python_backend = An $PythonBackend
+
 # 1b. Thư mục Supervisor đang chạy: lấy từ tác vụ CFP-Supervisor đã có (chỉ đọc), để anh không phải gõ đường dẫn
 if (-not $SupervisorDir) {
     $ts = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -eq "CFP-Supervisor" })
@@ -119,14 +130,17 @@ Ghi (Join-Path $dir "giam-sat-mot-luot.json") $g.ra
 $ev.buoc.giam_sat = [ordered]@{ ma = $g.ma }
 
 # 6. Nghiệm thu khô một luồng (Backend của bản vừa tải; không token, không mạng)
-$n = Py @((Join-Path $v2 "nghiem_thu_mot_luong.py"), (Join-Path $dir "nghiem-thu-kho-mot-luong.json")) @{ CFP_BACKEND_PATH = (Join-Path $repo "sandbox/6789-quant-lab") }
+$n = Py @((Join-Path $v2 "nghiem_thu_mot_luong.py"), (Join-Path $dir "nghiem-thu-kho-mot-luong.json")) @{ CFP_BACKEND_PATH = (Join-Path $repo "sandbox/6789-quant-lab") } $PythonBackend
+Ghi (Join-Path $dir "nghiem-thu-kho.log") $n.ra   # lỗi (nếu có) nằm ở đây, để đọc nguyên nhân KHÔNG ĐẠT
 $ev.buoc.nghiem_thu_kho = [ordered]@{ ma = $n.ma; dat = ($n.ma -eq 0) }
 
 # 6b. Đối chiếu bốn lỗi Temporal V2 và thí điểm khô một Team SBT trọn vòng (không token, không mạng ngoài, Worker tắt)
 $bk = @{ CFP_BACKEND_PATH = (Join-Path $repo "sandbox/6789-quant-lab") }
-$dc = Py @((Join-Path $v2 "doi_chieu_bon_loi.py"), (Join-Path $dir "doi-chieu-bon-loi.json")) $bk
+$dc = Py @((Join-Path $v2 "doi_chieu_bon_loi.py"), (Join-Path $dir "doi-chieu-bon-loi.json")) $bk $PythonBackend
+Ghi (Join-Path $dir "doi-chieu-bon-loi.log") $dc.ra
 $ev.buoc.doi_chieu_bon_loi = [ordered]@{ ma = $dc.ma; dat = ($dc.ma -eq 0) }
-$td = Py @((Join-Path $v2 "thi_diem_team.py"), (Join-Path $dir "thi-diem-team")) $bk
+$td = Py @((Join-Path $v2 "thi_diem_team.py"), (Join-Path $dir "thi-diem-team")) $bk $PythonBackend
+Ghi (Join-Path $dir "thi-diem-team.log") $td.ra
 $ev.buoc.thi_diem_team = [ordered]@{ ma = $td.ma; dat = ($td.ma -eq 0)
     activity_that = ((Test-Path (Join-Path $dir "thi-diem-team/thi-diem-team.json")) -and ((Doc (Join-Path $dir "thi-diem-team/thi-diem-team.json")) -match '"activity": "that"')) }
 

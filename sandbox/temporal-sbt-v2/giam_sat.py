@@ -16,7 +16,7 @@ API = f"https://{gw3_bridge.GW3_HOST}"
 DUONG_DAN_API = ("/api/health", "/505/")   # Render Sandbox: /health trả 404 (87783, 0016)
 
 
-def _get(url, timeout=10):
+def _get(url, timeout=30):
     gw3_bridge.check_gw3_url(url.split("/", 3)[0] + "//" + url.split("/", 3)[2])   # chỉ máy Sandbox, https
     t0 = time.perf_counter()
     req = urllib.request.Request(url, headers={"User-Agent": "cfp-giam-sat-6776"})
@@ -38,18 +38,34 @@ def kiem_heartbeat(max_phut=30, now=None):
         t = datetime.fromisoformat(str(hb.get("t_utc", "")).replace("Z", "+00:00"))
         tuoi = ((now or datetime.now(timezone.utc)) - t).total_seconds() / 60
     except (OSError, ValueError, TypeError, AttributeError) as e:   # TypeError: thời gian không có múi giờ (87783)
-        return {"ok": False, "ly_do": f"heartbeat không đọc được: {type(e).__name__}"}
+        # Lenovo 21/12 04:00Z: ghi rõ tệp đã tìm và thư mục có hay không, để biết Supervisor chưa đăng ký hay sai thư mục
+        return {"ok": False, "ly_do": f"heartbeat không đọc được: {type(e).__name__}", "tep": f,
+                "thu_muc_co": os.path.isdir(d)}
     ly_do = [x for x, sai in ((f"cũ {tuoi:.0f} phút", not -5 <= tuoi <= max_phut),
                               (f"chế độ {hb.get('mode')!r}", hb.get("mode") != "Observe"),
                               (f"trạng thái {hb.get('status')!r}", hb.get("status") != "GREEN")) if sai]
     return {"ok": not ly_do, "tuoi_phut": round(tuoi, 1), "ly_do": ly_do}
 
 
+def _qua_han(e):
+    import urllib.error
+    return isinstance(e, TimeoutError) or "timeout" in type(e).__name__.lower() or (
+        isinstance(e, urllib.error.URLError) and isinstance(getattr(e, "reason", None), TimeoutError))
+
+
 def kiem_api(get=_get):
-    kq = {}
+    """Render gói free ngủ sau 15 phút không có truy cập; lần đánh thức đầu có thể quá 30 giây (Lenovo 21/12 04:00Z).
+    Hết giờ ở lần đầu thì thử lại một lần, chờ 90 giây, và ghi là đã phải đánh thức."""
+    kq, danh_thuc = {}, False
     for p in DUONG_DAN_API:
         try:
-            st, ms, body = get(API + p)
+            try:
+                st, ms, body = get(API + p)
+            except Exception as e:
+                if not _qua_han(e) or danh_thuc:
+                    raise
+                danh_thuc = True
+                st, ms, body = get(API + p, timeout=90)
             kq[p] = {"ok": st == 200, "ma": st, "ms": ms}
             if p == "/api/health" and st == 200:
                 try:
@@ -61,7 +77,7 @@ def kiem_api(get=_get):
                     kq[p]["phien_ban"] = None
         except Exception as e:
             kq[p] = {"ok": False, "loi": type(e).__name__}
-    return {"ok": all(v["ok"] for v in kq.values()), "duong_dan": kq}
+    return {"ok": all(v["ok"] for v in kq.values()), "duong_dan": kq, "phai_danh_thuc": danh_thuc}
 
 
 def kiem_phien_ban(commit, cache={}):

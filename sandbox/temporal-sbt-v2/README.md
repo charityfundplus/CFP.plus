@@ -138,3 +138,20 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   xác nhận nằm ở LEASED tới khi bộ giám sát hay bộ điều phối của Backend thu hồi.
 - Bản dựng lại trên 9426fb8 (0019 bản 2): `GO-CAI-DAT.ps1`, `test-go-cai-dat.ps1` lưu UTF-8 có BOM; bản ghi cài đặt và
   Evidence gỡ cài ghi UTF-8 không BOM, đọc theo UTF-8. Gói có 8 tệp .ps1.
+
+## Phần còn thiếu sau khi cài 9426fb8 (Lenovo 21/12/2026 04:02Z)
+- Nghiệm thu khô KHÔNG ĐẠT trên Lenovo vì Python thiếu thư viện: `config.py` cần PyYAML (Python của Backend 6789 không
+  có), Gateway 3.0 cần numpy (Python hệ thống có thể không có). Sửa: `config.py` tự đọc `config.yaml` khi không có
+  PyYAML (kết quả giống hệt PyYAML, có test); bộ cài chạy nghiệm thu khô bằng Python của bản Backend 6789 đang dùng
+  (`-PythonBackend`, mặc định tự tìm), lưu đầu ra từng bước vào `*.log` trong Evidence.
+- `windows/CHAY-PHAN-THIEU.ps1`: chạy phần còn thiếu, KHÔNG cài lại, không sửa tác vụ: nghiệm thu khô, bốn lỗi, thí điểm
+  Team; Render thử 3 lần, mỗi lần chờ 90 giây (gói free ngủ); Backend Local theo cấu hình đã nghiệm thu (tác vụ
+  CFP6789-Health và CFP6789-Backup, không có máy chủ API thường trực, cổng 8000 đóng là bình thường); Temporal;
+  Supervisor (in kế hoạch chạy nền S4U của register-supervisor.ps1, không -Apply); Worker tắt; token chỉ báo có hay không.
+- Theo Evidence thật (Lenovo 21/12/2026 04:00Z): không có tác vụ tên CFP-Supervisor (bước đăng ký a95fa9e chưa chạy),
+  nên bộ cài lấy thư mục heartbeat mặc định trong kho và giám sát báo FileNotFoundError. `CHAY-PHAN-THIEU.ps1` tìm
+  Supervisor trên mọi thư mục của Task Scheduler (theo tên và theo lệnh chạy), liệt kê mọi tác vụ CFP, tìm tệp
+  heartbeat trong %LOCALAPPDATA%\CFP-HUB69, rồi chạy giám sát một lượt với đường dẫn tìm được và với mã nguồn Backend
+  6789 đang cài để so phiên bản với Render. Không đăng ký, không sửa cấu hình giám sát đã cài.
+- `giam_sat.py`: chờ Render 30 giây; hết giờ thì thử lại một lần chờ 90 giây (gói free ngủ), ghi `phai_danh_thuc`;
+  heartbeat lỗi thì ghi tệp đã tìm và thư mục có hay không.

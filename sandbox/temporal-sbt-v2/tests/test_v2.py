@@ -265,6 +265,9 @@ class TestGateway3Bridge(unittest.TestCase):
                 hb(t_utc=(now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")); self.assertFalse(gs.kiem_heartbeat()["ok"])
                 open(os.path.join(d, "supervisor-heartbeat.json"), "w").write("[1]")
                 self.assertFalse(gs.kiem_heartbeat()["ok"])
+                os.remove(os.path.join(d, "supervisor-heartbeat.json"))          # Lenovo 21/12 04:00Z: chưa có tệp
+                k = gs.kiem_heartbeat()
+                self.assertEqual((k["ok"], k["thu_muc_co"], os.path.basename(k["tep"])), (False, True, "supervisor-heartbeat.json"))
                 hb(t_utc=now.strftime("%Y-%m-%dT%H:%M:%S"))                    # không múi giờ: lỗi, không dừng
                 self.assertFalse(gs.kiem_heartbeat()["ok"])
                 kq = gs.mot_chu_ky("", lambda u: (200, 1.0, b"{}"))
@@ -286,6 +289,18 @@ class TestGateway3Bridge(unittest.TestCase):
             self.assertTrue(gs.kiem_api(get_404)["ok"])                     # không gọi /health (404 trên Render)
             def get_hong(url): raise OSError("mat ket noi")
             self.assertFalse(gs.kiem_api(get_hong)["ok"])
+            # Lenovo 21/12 04:00Z: Render gói free đang ngủ, lần đầu hết giờ, thử lại chờ 90 giây thì trả lời
+            lan = []
+            def get_ngu(url, timeout=30):
+                lan.append(timeout)
+                if len(lan) == 1:
+                    raise TimeoutError("timed out")
+                return 200, 31000.0, b'{"ok": true, "build": "9426fb8"}'
+            a = gs.kiem_api(get_ngu)
+            self.assertTrue(a["ok"]); self.assertTrue(a["phai_danh_thuc"]); self.assertEqual(lan[:2], [30, 90])
+            def get_chet(url, timeout=30):
+                raise TimeoutError("timed out")
+            self.assertFalse(gs.kiem_api(get_chet)["ok"])
             with self.assertRaises(ValueError):
                 gs._get("https://evil.example/health")                      # chỉ gọi máy Sandbox
             self.assertFalse(gs.kiem_temporal("vps.example:7233")["ok"])    # chỉ kiểm Temporal trên máy này
@@ -461,6 +476,31 @@ class TestGateway3Bridge(unittest.TestCase):
             with open(os.path.join(d, "su-co.jsonl"), "ab") as f:
                 f.write("{\"luc\": \"2026-12-21T01:5".encode() + "à".encode()[:1])  # dòng hỏng giữa ký tự
             self.assertEqual(bc.tao(d, 24, now=now)["su_co"], 3)
+
+    def test_config_khong_co_pyyaml(self):
+        # Lenovo 21/12 04:02Z: Python của Backend 6789 và Python hệ thống không có PyYAML → nghiệm thu khô KHÔNG ĐẠT.
+        import config as cf
+        goc = cf.yaml
+        try:
+            co = cf.load_config()
+            cf.yaml = None
+            khong = cf.load_config()
+        finally:
+            cf.yaml = goc
+        self.assertEqual(khong, co)
+        if goc is not None:
+            t = open(os.path.join(BASE, "config.yaml"), encoding="utf-8").read()
+            self.assertEqual(cf.doc_yaml_nho(t), goc.safe_load(t))
+
+    def test_chay_phan_thieu_powershell(self):
+        import shutil, subprocess
+        pw = shutil.which("pwsh")
+        if not pw:
+            self.skipTest("máy này không có pwsh")
+        r = subprocess.run([pw, "-NoProfile", "-File", os.path.join(BASE, "windows", "test-phan-thieu.ps1")],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+        self.assertIn("KET QUA: DAT", r.stdout)
 
     def test_ps1_co_bom_cho_windows_powershell_51(self):
         # Lenovo 21/12 03:04Z: PS 5.1 đọc .ps1 không BOM theo ANSI nên tiếng Việt UTF-8 làm hỏng cú pháp (dòng 121, 122).
