@@ -183,13 +183,23 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
                 "hb_ttl_s": float(os.environ.get("CFPQ_DIEU_PHOI_HB_TTL_S", "15")),
                 "hg_gate": bool(authz is not None and getattr(authz, "hg_token", None))}
 
+    def _kh(fn, key: str) -> dict:
+        # 87783 (Lô 13): đọc kho hoặc Gateway lỗi thì báo lỗi, không được hiện thành "chưa có bản ghi".
+        try:
+            return fn(key, **_kh_args(key))
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(503, f"Không đọc được nguồn để lập bảng điều kiện ({type(e).__name__}); "
+                                     "bảng không được coi là thiếu bản ghi") from e
+
     @r.get("/kich-hoat/tong-team/{host_team}")
     def kich_hoat_tong_team(host_team: str, a=Depends(actor("read", operator_ok=True))) -> dict:
-        return san_sang_tong_team(host_team, **_kh_args(host_team))
+        return _kh(san_sang_tong_team, host_team)
 
     @r.get("/kich-hoat/{cfp_id}")
     def kich_hoat(cfp_id: str, a=Depends(actor("read", operator_ok=True))) -> dict:
-        return san_sang_sbt(cfp_id, **_kh_args(cfp_id))
+        return _kh(san_sang_sbt, cfp_id)
 
     @r.get("/invariants")
     def invariants(a=Depends(actor("read"))) -> dict:

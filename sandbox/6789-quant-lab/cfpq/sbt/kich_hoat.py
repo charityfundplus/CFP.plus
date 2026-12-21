@@ -10,6 +10,7 @@ Mỗi điều kiện ghi rõ đạt hay chưa, lý do, và ai làm được bư�
 from __future__ import annotations
 
 from .model import BRANCHES, TONG_TEAM_SIZE
+from .store import NotFound
 
 HG_HOST_NO_PAGE = {"368"}         # cùng ngoại lệ với services/forum/hosts.py (HG 17/12/2026)
 # Quyết định mở của anh cho Tổng Team (de-xuat-tong-team-111-20261221/DE-XUAT.md): chưa có thì chưa kích hoạt.
@@ -39,7 +40,7 @@ def san_sang_sbt(cfp_id: str, *, id_catalog: dict, store, gw, now: float, hb_ttl
     if store is not None:
         try:
             sbt = store.get_sbt(cfp_id)
-        except Exception:                                      # NotFound: chưa là SBT
+        except NotFound:                                       # chưa là SBT; lỗi khác (kết nối kho) phải nổi lên
             sbt = None
     dk.append(_dk("sbt_3_nhanh", sbt is not None,
                   "đã là Siêu Bộ Tam, đủ 3 nhánh dẫn dắt" if sbt else "chưa có bản ghi Siêu Bộ Tam trong kho",
@@ -78,7 +79,7 @@ def san_sang_tong_team(host_team: str, *, id_catalog: dict, store, gw, now: floa
     if store is not None:
         try:
             f = store.formation("TONG_TEAM_111", host_team)
-        except Exception:
+        except NotFound:
             f = None
     dk = [_dk("chu_nha_san_sang", chu["trang_thai"] == "SAN_SANG_TRINH_HG",
               "SBT chủ nhà đủ điều kiện kỹ thuật" if chu["trang_thai"] == "SAN_SANG_TRINH_HG" else

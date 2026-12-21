@@ -62,3 +62,22 @@ def test_tong_team_readiness_lists_open_hg_decisions_and_never_activates(tmp_pat
     assert r["trang_thai"] == "THIEU_DIEU_KIEN" and r["kich_hoat"] is False and r["worker_thuc_thi"] == "TAT"
     assert _dk(r["chu_nha"])["cong_hg"]["dat"]       # có HG TOKEN cấu hình thì cổng báo đã có
     assert c.get("/sbt/kich-hoat/368").status_code in (401, 403)       # không token: bị từ chối
+
+
+def test_store_or_gateway_read_error_is_reported_not_shown_as_missing_record(tmp_path, monkeypatch):
+    """87783 (Lô 13): lỗi đọc kho SBT (ví dụ mất kết nối CSDL) phải báo lỗi 503, không báo "chưa có bản ghi"."""
+    from sqlalchemy.exc import OperationalError
+    app, c = _app(tmp_path)
+    store = app.state.sbt_store
+
+    def hong(*a, **k):
+        raise OperationalError("SELECT", {}, Exception("mất kết nối"))
+    monkeypatch.setattr(store, "get_sbt", hong)
+    r = c.get("/sbt/kich-hoat/368", headers=OP)
+    assert r.status_code == 503 and "không được coi là thiếu bản ghi" in r.json()["detail"]
+    assert c.get("/sbt/kich-hoat/tong-team/368", headers=OP).status_code == 503
+    monkeypatch.undo()
+    monkeypatch.setattr(store, "formation", hong)
+    assert c.get("/sbt/kich-hoat/tong-team/368", headers=OP).status_code == 503
+    monkeypatch.setattr(app.state.gw3, "workers", lambda: (_ for _ in ()).throw(RuntimeError("gw")))
+    assert c.get("/sbt/kich-hoat/368", headers=OP).status_code == 503
