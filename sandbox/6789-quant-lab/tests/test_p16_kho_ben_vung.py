@@ -330,8 +330,17 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
     r = c2.get("/gw3/status", headers=OP)
     assert r.status_code == 503, r.text
     assert _files(tmp_path) == []
+    # Lô 21 (HG 21/12 23:15Z): việc mới gửi lúc mất kho cũng bị từ chối, không rơi về SQLite, không ghi nơi khác
+    t_mat = c2.post("/gw3/tasks", json={"kind": kind, "owner_sbt": "368", "seed": 17, "params": {}},
+                    headers={"Authorization": f"Bearer {tok.json()['token']}"})
+    assert t_mat.status_code == 503, t_mat.text
+    assert _files(tmp_path) == []
 
-    # 5. Kho trở lại → phục vụ lại, dữ liệu không mất
+    # 5. Kho trở lại → phục vụ lại, dữ liệu không mất, việc gửi lúc mất kho không xuất hiện ở đâu
     with psycopg.connect(raw, autocommit=True) as c:
         c.execute(f"ALTER ROLE {gw_role} LOGIN")
     assert c2.get(f"/gw3/tasks/{task_id}", headers=OP).status_code == 200
+    st3 = c2.get("/gw3/status", headers=OP).json()
+    assert st3["counts"] == st2["counts"]
+    assert st3["kho_thuc_te"] == {"gw3": "postgresql", "sbt": "postgresql", "ben_vung": True}
+    assert _files(tmp_path) == []
