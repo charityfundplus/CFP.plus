@@ -676,8 +676,8 @@ def test_intro_page_505_alias(world, urls, monkeypatch):
     assert c.get("/505", follow_redirects=False).status_code in (307, 308)
     assert c.get("/505", follow_redirects=False).headers["location"] == "/505/"
     assert c.get("/trung-tam-tong-dieu-phoi/").text == r.text
-    # 505 chưa có nguồn Registry chính thức (unbound) nên không có trang ID; 146 + 3 trang ID HG 05:22Z = 149 chủ nhà
-    assert not (root / "505").exists() and "505" not in hosts.eligible() and len(hosts.eligible()) == 146 + 3
+    # 505 chưa có nguồn Registry chính thức (unbound) nên không có trang ID; 146 + 3 trang ID HG 05:22Z + 58 đặc cách HG 05:48Z = 150 chủ nhà
+    assert not (root / "505").exists() and "505" not in hosts.eligible() and len(hosts.eligible()) == 146 + 3 + 1
     for href in ("/69/", "/bo-tam-co-dong/", "/0123456789/", "/267/", "/_internal/ops/", "/_internal/office/",
                  "/_internal/forum/sieu-bo-doi/", "/_internal/catalog/"):
         assert c.get(href).status_code == 200, href
@@ -760,13 +760,17 @@ def test_five_groups_grid_consistent_on_intro_pages(world):
     """HG 20/12/2026 22:24Z mục 2: lưới 5 Nhóm trên /, /69/, /000/, /0123456789/ và bảng Link Mẫu 368
     (/sbt-view/368/board.html, ảnh chụp tĩnh trong kho) dùng cùng tên D & V • 000 • 135 • 246 • 789
     và cùng cặp tên → liên kết: D & V → /505/ (HG 23:47Z), 000 → /000/. Nhóm 135/246/789 nếu có liên kết thì dẫn
-    tới Chương đầu của nhóm hoặc bản đồ /0123456789/. Không còn "Nhóm V"/"Nhóm 0" hay "V • 0 • 135"."""
+    tới bản đồ /0123456789/ hoặc neo #nhom-N trên đó (HG 21/12/2026 05:48Z mục 4, phương án 2): không còn dẫn tới
+    Chương đầu /1/ /2/ /7/, và /135/ /246/ /789/ giữ cho ID Cháu. Không còn "Nhóm V"/"Nhóm 0" hay "V • 0 • 135"."""
     import re
     c = _anon(world)
-    card = re.compile(r'<(a|div) class="chapter-card"(?: href="([^"]*)")?><span class="chapter-id">([^<]*)</span>'
-                      r'<strong>Nhóm ([^<]*)</strong>')
+    card = re.compile(r'<(a|div) class="chapter-card"(?: id="[^"]*")?(?: href="([^"]*)")?><span class="chapter-id">'
+                      r'([^<]*)</span><strong>Nhóm ([^<]*)</strong>')
     must = {"D &amp; V": "/505/", "000": "/000/"}
-    allowed = {"135": {"/1/", "/0123456789/"}, "246": {"/2/", "/0123456789/"}, "789": {"/7/", "/0123456789/"}}
+    allowed = {g: {"/0123456789/", f"/0123456789/#nhom-{g}"} for g in ("135", "246", "789")}
+    m = c.get("/0123456789/").text
+    for g in ("135", "246", "789"):
+        assert m.count(f'id="nhom-{g}"') == 1                               # neo đích của đường dẫn Nhóm
     from pathlib import Path
     board = Path(__file__).resolve().parents[2] / "sandbox/6789-quant-lab/linkmau-368/368/board.html"
     pages = [(p, c.get(p)) for p in ("/", "/69/", "/000/", "/0123456789/")]
@@ -1022,7 +1026,7 @@ def test_registry_pages_nen_1110_and_van_phong_146(world):
     v = c.get("/van-phong-146/")
     assert v.status_code == 200 and "noindex" in v.text
     got = re.findall(r'data-host="([0-9]+)"', v.text)
-    assert len(got) == len(set(got)) == len(hosts.eligible()) == 146 + 3   # + 6776, 6789, 6788 (HG 05:22Z)
+    assert len(got) == len(set(got)) == len(hosts.eligible()) == 146 + 3 + 1   # + 6776, 6789, 6788 (HG 05:22Z), 58 (HG 05:48Z)
     assert sorted(got, key=lambda x: (len(x), x)) == hosts.eligible()
     for i in got:
         assert f'href="/_internal/office/{i}/"' in v.text, i
@@ -1047,6 +1051,9 @@ def test_hub69_formula_one_config_feeds_website_app_endpoint_module(world):
     assert cfg["id"] == "6911" and cfg["chuong"] == "6" and cfg["nhom"] == "246"
     assert cfg["team_chu_nha"] == ("6911" if "6911" in hosts.eligible() else None)
     assert all(v["phu_trach"] is None for v in cfg["nhanh"].values()) and list(cfg["nhanh"]) == ["6789", "6788", "6776"]
+    # 87783 (21/12/2026 06:09Z): khối Ba nhánh không ghi "chờ nguồn" cho nhánh đã có trang Registry; người phụ trách
+    # chưa phân công ghi rõ là chưa phân công.
+    assert {k: v["trang"] for k, v in cfg["nhanh"].items()} == {"6789": "/6789/", "6788": "/6788/", "6776": "/6776/"}
     assert [x["so"] for x in cfg["link_con"]] == list(range(10)) and cfg["live"] is False
     assert cfg["trang_thai_governance"].startswith("CHO_HG")
     # Không tự cấp ID: khoá không có trong Registry/trang đã xuất bản → 404 ở mọi đầu ra.
@@ -1102,7 +1109,7 @@ def test_id_pages_6776_6789_6788_only_with_official_registry_source(world):
         assert r.status_code == 200 and ten in r.text and 'data-id-nguon="source_match"' in r.text, i
         assert f'href="/_internal/linkmau/{i}/"' in r.text and "LIVE: NO" in r.text and i in hosts.eligible()
         assert 'data-testid="hub69-san-pham"' in r.text                       # một cấu hình theo ID (Lô 10)
-    for i in ("505", "58", "4498", "500"):
+    for i in ("505", "4498", "500", "135", "246", "789"):     # 505 giữ /505/; 4498 chờ Registry; /135 /246 /789 cho ID Cháu
         assert not (root / i / "index.html").exists(), i
     spec = importlib.util.spec_from_file_location("brp", root / "scripts" / "build_registry_pages.py")
     m = importlib.util.module_from_spec(spec)
@@ -1116,3 +1123,36 @@ def test_id_pages_6776_6789_6788_only_with_official_registry_source(world):
     for i in ("505", "58", "4498", "500"):
         with pytest.raises(SystemExit):
             m.trang_id(i, rec)
+
+
+def test_58_dac_cach_page_keeps_conflicting_sources(world):
+    """HG 21/12/2026 05:48Z mục 1 và 5: 58 phương án A, đặc cách xuyên suốt 5 Nhóm • 10 Chương; dữ liệu xung đột giữ nguyên.
+    Không mã con cho "Nhánh Con của 58", không nhân bản ID, Bộ Tam cơ động 4498 • 58 • 505 theo chức năng trong ba nhánh."""
+    c = _anon(world)
+    r = c.get("/58/")
+    assert r.status_code == 200 and 'data-id-nguon="hg-dac-cach"' in r.text and "Luật Thép" in r.text
+    assert "Registry_SBT_Co_So dòng 41" in r.text and "000 • Chương 0" in r.text            # nguồn 9397 giữ nguyên
+    assert "Registry 1,558: Con • Chương 5 • Nhóm 135" in r.text                           # nguồn 1,558 giữ nguyên
+    for g in ("135", "246", "789"):
+        assert f'href="/0123456789/#nhom-{g}"' in r.text and f'href="/{g}/"' not in r.text
+    for k in range(10):
+        assert f'href="/{k}/"' in r.text
+    for b in ("6789", "6788", "6776"):
+        assert f'href="/{b}/"' in r.text
+    assert "LIVE: NO" in r.text and "không mã con" in r.text
+    assert c.get("/_internal/linkmau/58/").status_code == 200
+
+
+def test_ba_nhanh_block_consistent_with_registry_header(world):
+    """87783 ghi chú Lô 17: trên /6776/, /6789/, /6788/ phần đầu ghi có nguồn Registry; khối Ba nhánh không được ghi
+    "chờ nguồn" cho chính các nhánh đó."""
+    import re
+    c = _anon(world)
+    for i in ("6776", "6789", "6788"):
+        t = c.get(f"/{i}/").text
+        m = re.search(r'data-module="ba-nhanh".*?</section>', t, re.S)
+        assert m, i
+        khoi = m.group(0)
+        assert "chờ nguồn" not in khoi and "chưa phân công" in khoi, i
+        for b in ("6789", "6788", "6776"):
+            assert f'href="/{b}/"' in khoi, (i, b)

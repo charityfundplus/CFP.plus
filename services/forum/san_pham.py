@@ -16,6 +16,7 @@ from pathlib import Path
 from services.forum.registry import CHAPTERS
 
 CHO_NGUON = "chờ nguồn"
+CHUA_PHAN_CONG = "chưa phân công (chờ Human Governance)"
 # Ba nhánh ngang nhau của mỗi Siêu Bộ Tam; người phụ trách từng nhánh chưa có nguồn → None.
 NHANH = (("6789", "⚛ Siêu Lượng Tử"), ("6788", "🤖 Siêu Trí Tuệ"), ("6776", "⚙ Siêu Phần Mềm"))
 # 10 Link Con của Văn Phòng, cùng thứ tự với cfpq/sbt/office.py LINK_CON (0–9); test kiểm hai bên khớp.
@@ -74,7 +75,10 @@ class SanPham:
             # Trang có tên (kể cả 505) không suy nhóm theo chữ số đầu: thẻ D & V trỏ /505/ theo HG 20/12 23:47Z.
             "nhom": None if slug else self._nhom(chuong), "chuong": chuong, "ten_chuong": CHAPTERS.get(chuong) if chuong else None,
             "team_chu_nha": cid if cid in self.hosts else None,
-            "nhanh": {k: {"ten": t, "phu_trach": None} for k, t in NHANH},
+            # Nhánh có trang ID theo Registry (6789/6788/6776, HG 05:22Z) thì dẫn tới trang đó; người phụ trách từng nhánh
+            # của SBT này chưa được Human Governance phân công → None (hiển thị "chưa phân công", không phải thiếu nguồn).
+            "nhanh": {k: {"ten": t, "trang": f"/{k}/" if self._trang(k, None) else None, "phu_trach": None}
+                      for k, t in NHANH},
             # Link Con chỉ trỏ ID con khi ID đó có trong Registry VÀ đã có trang (không dẫn tới trang 404).
             "link_con": [{"so": n, "ten": t, "id_con": (f"{cid}{n}" if cid and self.registry.get(f"{cid}{n}")
                                                           and self._trang(f"{cid}{n}", None) else None)}
@@ -120,8 +124,13 @@ def ve_module(ten: str, c: dict) -> str:
         body = "".join(f"<dt>{html.escape(k)}</dt><dd>{_v(v)}</dd>" for k, v in hang)
         return f'<section class="section hub69-mod" data-module="dinh-danh"><h2>Định danh</h2><dl>{body}</dl></section>'
     if ten == "ba-nhanh":
-        li = "".join(f'<li data-nhanh="{html.escape(k)}">{html.escape(k)} {html.escape(v["ten"])}: {_v(v["phu_trach"])}</li>'
-                     for k, v in c["nhanh"].items())
+        def _nhanh(k: str, v: dict) -> str:
+            ten_nhanh = f"{html.escape(k)} {html.escape(v['ten'])}"
+            if v.get("trang"):
+                ten_nhanh = f'<a href="{html.escape(v["trang"])}">{ten_nhanh}</a>'
+            pt = html.escape(v["phu_trach"]) if v["phu_trach"] else CHUA_PHAN_CONG
+            return f'<li data-nhanh="{html.escape(k)}">{ten_nhanh} • người phụ trách: {pt}</li>'
+        li = "".join(_nhanh(k, v) for k, v in c["nhanh"].items())
         return f'<section class="section hub69-mod" data-module="ba-nhanh"><h2>Ba nhánh</h2><ul>{li}</ul></section>'
     if ten == "link-con":
         li = "".join(f'<li data-so="{x["so"]}">{x["so"]} • {html.escape(x["ten"])}'

@@ -226,6 +226,49 @@ nhà; bản ghi SBT, Team, nhiệm vụ và tác nhân chờ Human Governance, k
                 "mã điều phối Human Governance.", body)
 
 
+# Trang đặc cách theo quyết định Human Governance 21/12/2026 05:48Z mục 1: ID 58 phương án A, đặc cách xuyên suốt
+# 5 Nhóm • 10 Chương. Giữ nguyên dữ liệu xung đột để kiểm chứng (mục 5): Registry 9397 và Registry 1,558 ghi khác nhau.
+# Không cấp mã con cho "Nhánh Con của 58" (9397 dòng 101). Bộ Tam cơ động 4498 • 58 • 505 hiện diện theo chức năng
+# trong ba nhánh, không nhân bản ID, không thêm chủ nhà.
+DAC_CACH = {
+    "58": {"ten": "Luật Thép & Quy Chuẩn Bất Biến",
+           "hg": "Human Governance 21/12/2026 05:48Z mục 1: ID 58 chọn phương án A, đặc cách xuyên suốt 5 Nhóm • 10 Chương",
+           "r9397": "Sheet 9397, Registry_SBT_Co_So dòng 41 (STT 40): Luật Thép & Quy Chuẩn Bất Biến • Chuyên Trách • "
+                    "000 • Chương 0; dòng 101 (STT 100): Nhánh Con của 58, chưa cấp mã con"},
+}
+
+
+def trang_dac_cach(i: str, rec: dict) -> str:
+    d = DAC_CACH[i]
+    r = rec.get(i)
+    if r is None:
+        raise SystemExit(f"{i}: không có trong Registry 1,558, không sinh trang")
+    c = r["chapter"]
+    chuong = " • ".join(f'<a href="/{k}/">{k}</a>' for k in sorted(CHAPTER))
+    body = f"""<section class="section panel" data-id-nguon="hg-dac-cach"><h2>Định danh</h2>
+<dl><dt>ID Số</dt><dd>{e(i)}</dd><dt>Tên</dt><dd>{e(d["ten"])}</dd>
+<dt>Vị trí</dt><dd>Đặc cách xuyên suốt 5 Nhóm • 10 Chương ({e(d["hg"])})</dd></dl></section>
+<section class="section"><h2>Nguồn và dữ liệu xung đột (giữ nguyên để kiểm chứng)</h2><ul>
+<li>{e(d["r9397"])}</li>
+<li>Registry 1,558: {e(", ".join(r["roles"]))} • Chương {e(c)} • Nhóm {e(r["group"])} ({e(STATUS[r["status"]])})</li>
+</ul><p>Hai nguồn ghi khác nhóm và chương. Trang này theo quyết định đặc cách của Human Governance, không sửa nguồn gốc.</p></section>
+<section class="section"><h2>Xuyên suốt 5 Nhóm • 10 Chương</h2><p><a href="/505/">D &amp; V</a> • <a href="/000/">000</a> •
+<a href="/0123456789/#nhom-135">135</a> • <a href="/0123456789/#nhom-246">246</a> • <a href="/0123456789/#nhom-789">789</a></p>
+<p>Chương {chuong}</p>
+<p>Bộ Tam Tổng Team SBT cơ động <a href="/bo-tam-co-dong/">4498 • 58 • 505</a> hiện diện theo chức năng trong cả ba nhánh
+<a href="/6789/">6789 ⚛ SLT</a>, <a href="/6788/">6788 🤖 STT</a>, <a href="/6776/">6776 ⚙ SPM</a>. Không nhân bản ID, không thêm chủ nhà.</p></section>
+<section class="section"><h2>Team chủ nhà • Link Mẫu • Văn Phòng</h2><div class="chapter-grid">
+<a class="chapter-card" href="/_internal/linkmau/{e(i)}/"><strong>Link Mẫu {e(i)}</strong><small>danh mục công trình</small></a>
+<a class="chapter-card" href="/_internal/office/{e(i)}/"><strong>Văn Phòng {e(i)}</strong><small>10 Link Con</small></a>
+<div class="chapter-card" data-sbt="CHUA_KICH_HOAT"><strong>SBT • Team chủ nhà</strong><small>bản ghi SBT, Team, nhiệm vụ
+và tác nhân chờ Human Governance, kiểm tại /sbt-api/sbt/kich-hoat/{e(i)}</small></div></div>
+<p><strong>Listed ≠ Authorized ≠ Active.</strong> Chưa kích hoạt, Worker TẮT, không cấp ID mới, không mã con. LIVE: NO.</p></section>"""
+    return page(f"{i} • {d['ten']} • CFP+ (Sandbox)", f"CFP+ {i} • {d['ten']} • đặc cách xuyên suốt 5 Nhóm • 10 Chương "
+                "theo quyết định Human Governance.", f"ID {i} • {NOTE}", f"{i} • {d['ten']}",
+                "<strong>Đặc cách xuyên suốt 5 Nhóm • 10 Chương</strong> • theo quyết định Human Governance; dữ liệu "
+                "xung đột giữa các Registry giữ nguyên để kiểm chứng.", body)
+
+
 def outputs(rec: dict) -> dict[pathlib.Path, str]:
     out = {}
     for c in (str(d) for d in range(10)):
@@ -238,6 +281,8 @@ def outputs(rec: dict) -> dict[pathlib.Path, str]:
     out[ROOT / "nen-1110" / "index.html"] = nen_1110(rec)
     for i in ID_PAGES:
         out[ROOT / i / "index.html"] = trang_id(i, rec)
+    for i in DAC_CACH:
+        out[ROOT / i / "index.html"] = trang_dac_cach(i, rec)
     out[ROOT / "van-phong-146" / "index.html"] = van_phong_146()
     return out
 
@@ -249,6 +294,10 @@ if __name__ == "__main__":
             f = ROOT / i / "index.html"
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(trang_id(i, rec), encoding="utf-8")
+        for i in DAC_CACH:
+            f = ROOT / i / "index.html"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(trang_dac_cach(i, rec), encoding="utf-8")
     bad = []
     for f, s in outputs(rec).items():
         if "--check" in sys.argv:

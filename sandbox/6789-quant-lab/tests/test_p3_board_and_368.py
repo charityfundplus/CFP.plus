@@ -93,9 +93,11 @@ def test_board_follows_assign_claim_verify_handoff_and_report(c):
     import re
     pairs = re.findall(r'<a class="chapter-card" href="([^"]*)"><span class="chapter-id">([^<]*)</span>'
                        r'<strong>Nhóm ([^<]*)</strong>', html)
-    assert [(n, h) for h, cid, n in pairs if cid == n] == [("D &amp; V", "/505/"), ("000", "/000/"), ("135", "/1/"),
-                                                         ("246", "/2/"), ("789", "/7/")]
-    assert rep["nhom_5"]["lien_ket"] == {"D & V": "/505/", "000": "/000/", "135": "/1/", "246": "/2/", "789": "/7/"}
+    # HG 21/12/2026 05:48Z mục 4 (phương án 2): Nhóm 135/246/789 → neo trên /0123456789/, /135/ /246/ /789/ cho ID Cháu
+    nhom = {g: f"/0123456789/#nhom-{g}" for g in ("135", "246", "789")}
+    assert [(n, h) for h, cid, n in pairs if cid == n] == [("D &amp; V", "/505/"), ("000", "/000/"), ("135", nhom["135"]),
+                                                         ("246", nhom["246"]), ("789", nhom["789"])]
+    assert rep["nhom_5"]["lien_ket"] == {"D & V": "/505/", "000": "/000/", **nhom}
     assert rep["nhom_5"]["thu_tu"] == "D & V • 000 • 135 • 246 • 789" and "V" not in rep["nhom_5"]
 
 
