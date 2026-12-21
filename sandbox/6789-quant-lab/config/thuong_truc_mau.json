@@ -1,0 +1,14 @@
+{
+  "ghi_chu": "Mẫu cơ chế thường trực (6789, HG 21/12/2026 22:35Z mục 4). Mặc định quan_sat: chỉ đo máy và lập kế hoạch, không gọi Gateway. worker_id, sbt_id và tên biến token lấy đúng từ config/tuyen_si_ai_6788.json; worker_id phải là tác nhân đã đăng ký ở Gateway 3.0; token_bien là TÊN biến môi trường chứa token riêng của tác nhân (HG cấp), không ghi token vào tệp này. nhan_viec chỉ chạy khi thêm CFPQ_THUONG_TRUC_NHAN_VIEC=1 do Human Governance bật riêng.",
+  "may": "lenovo-local",
+  "che_do": "quan_sat",
+  "gioi_han_may": {"ram_trong_toi_thieu_mb": 1024, "cpu_toi_da_pct": 85, "so_viec_may_toi_da": 2},
+  "ngan_sach_token": {"chatgpt": {"gio": 20000, "ngay": 100000}, "gemini": {"gio": 20000, "ngay": 100000}},
+  "so_ngan_sach": "",
+  "khe": [
+    {"worker_id": "A7-gpt", "sbt_id": "478", "branch": "6788", "cap": "team_sbt", "si_ai": "chatgpt",
+     "nang_luc": ["selftest"], "token_bien": "CFP_TUYEN_TOKEN_A7_GPT", "max_dong_thoi": 1},
+    {"worker_id": "A1-gemini", "sbt_id": "466", "branch": "6788", "cap": "team_sbt", "si_ai": "gemini",
+     "nang_luc": ["selftest"], "token_bien": "CFP_TUYEN_TOKEN_A1_GEMINI", "max_dong_thoi": 1}
+  ]
+}
