@@ -1,4 +1,5 @@
 import json, os, sys, tempfile, unittest
+from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(HERE, "..")
 sys.path.insert(0, BASE); sys.path.insert(0, HERE)
@@ -737,6 +738,48 @@ class TestHttp(unittest.TestCase):
             self.assertEqual(self.inner.task(t["task_id"])["status"], "REVIEW_REQUIRED")   # chờ 87783, không tự kiểm
         finally:
             srv.shutdown(); os.environ.pop("CFP_LUONG_THAT_DIR", None)
+
+    def test_thi_diem_giao_va_dung_dung_tran(self):
+        """HG 21/12/2026 05:16Z mục 5: một nhiệm vụ selftest, tối đa 120 giây và 20 lượt, xong thì thoát."""
+        import chay_luong_that as ct, fake_gw3_http
+        cfg2 = load_config(); cfg2["observe_only"] = False; cfg2["gw3"]["url"] = "https://" + gw3_bridge.GW3_HOST
+        env = {"CFP_GW3_TOKEN": "x"}
+        for sai in (["--giay", "121"], ["--toi-da", "21"], ["--toi-da", "0"], ["--giao", "3"], ["--giao", "3", "--nhiem-vu", "--x"],
+                    ["--toi-da", "2", "--giao", "3", "--nhiem-vu", "nv-1"]):
+            with mock.patch.dict(os.environ, env), mock.patch("config.load_config", lambda *a: cfg2), \
+                    mock.patch("builtins.print"):
+                self.assertEqual(ct.main(["--duyet", "HG-THU"] + sai), 3, sai)
+        if not hasattr(self.inner, "touch"):
+            self.skipTest("Gateway 3.0 chưa có bộ giao việc (cần Backend Lô 7)")
+        from cfpq.gw3.dispatch import Dispatcher
+        disp = Dispatcher(self.inner, hb_ttl_s=60, accept_s=10)
+        srv = fake_gw3_http.serve(self.inner, "tok-kiem-thu", missions={"nv-1"}, disp=disp)
+        try:
+            self.cfg["gw3"]["url"] = f"http://127.0.0.1:{srv.server_address[1]}"
+            self.cfg["gw3"]["worker_sbt"] = OWNER
+            g = gw3_bridge.open_gateway(self.cfg, _loopback_kiem_thu=True)
+            os.environ["CFP_LUONG_THAT_DIR"] = self.d
+            ok = lambda k: (lambda p, s: {"all_checks_pass": True})
+            ev = ct.chay(self.cfg, "HG-THU-2", giay=5, nhip=0.02, gw=g, worker_id="lenovo-td", exec_for=ok,
+                         tai_nguyen=lambda: {"ram_trong_gb": 8.0}, toi_da=2, giao=2, nhiem_vu="nv-1")
+            self.assertEqual((len(ev["da_giao"]), ev["dem"]["xong"], len(ev["viec"]), ev["tu_ack"]), (2, 2, 2, False))
+            self.assertLess(ev["giay_thuc"], 5)                                      # đủ lượt thì dừng, không chờ hết giờ
+            for t in ev["da_giao"]:
+                self.assertEqual(self.inner.task(t)["status"], "REVIEW_REQUIRED")   # chờ 87783 kiểm
+            ev2 = ct.chay(self.cfg, "HG-THU-2", giay=5, nhip=0.02, gw=g, worker_id="lenovo-td", exec_for=ok,
+                          tai_nguyen=lambda: {"ram_trong_gb": 8.0}, toi_da=1, giao=1, nhiem_vu="nv-1")
+            self.assertEqual(ev2["dem"]["xong"], 1)                                   # lần chạy sau không trùng nội dung lần trước
+        finally:
+            srv.shutdown(); os.environ.pop("CFP_LUONG_THAT_DIR", None)
+
+    def test_cau_hinh_thi_diem_qua_bien_moi_truong(self):
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, "thi-diem.yaml")
+        goc = open(os.path.join(HERE, "..", "config.yaml"), encoding="utf-8").read()
+        open(f, "w", encoding="utf-8").write(goc.replace("observe_only: true", "observe_only: false"))
+        with mock.patch.dict(os.environ, {"CFP_V2_CONFIG": f}):
+            self.assertIs(load_config()["observe_only"], False)
+        self.assertIs(load_config()["observe_only"], True)                         # tệp trong kho giữ nguyên
 
     def test_mot_lan_chay_va_409_giu_thong_diep(self):
         import threading

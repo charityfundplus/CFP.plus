@@ -108,7 +108,9 @@ def doc_yaml_nho(text):
 
 
 def load_config(path=None):
-    path = path or os.path.join(os.path.dirname(__file__), "config.yaml")
+    # CFP_V2_CONFIG: tệp cấu hình riêng của lần thí điểm (bản sao config.yaml do lệnh thí điểm tạo sau khi HG duyệt);
+    # tệp config.yaml trong kho giữ nguyên observe_only: true.
+    path = path or os.environ.get("CFP_V2_CONFIG") or os.path.join(os.path.dirname(__file__), "config.yaml")
     with open(path, encoding="utf-8") as f:
         text = f.read()
     return _expand(yaml.safe_load(text) if yaml is not None else doc_yaml_nho(text))

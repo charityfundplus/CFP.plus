@@ -163,3 +163,10 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
 - Supervisor chỉ là tác vụ chạy `supervisor.ps1`. Tác vụ chạy `Run.ps1` (CFP505 Temporal Pilot) là pilot Temporal cũ, báo
   riêng ở `temporal_pilot`, không coi là Supervisor (bản trước nhận nhầm).
 - Giám sát một lượt so phiên bản với Render bằng Backend của worktree khi máy không có bản cài (`backend_src_nguon`).
+
+## Thí điểm Worker một nhiệm vụ (0022, HG 21/12/2026 05:16Z mục 5)
+- `chay_luong_that.py`: trần cứng 120 giây và 20 lượt (`--giay`, `--toi-da`); `--giao N --nhiem-vu <mission_key>` đưa N việc
+  selftest vào đúng nhiệm vụ (token có quyền propose), nội dung mỗi lần chạy khác nhau nên không đụng ALREADY_DONE; đủ lượt
+  hoặc hết giờ thì thoát. Mã tác nhân lấy từ `CFP_WORKER_ID` (phải trùng tên tác nhân trong token).
+- `config.py`: `CFP_V2_CONFIG` trỏ tệp cấu hình riêng của lần thí điểm; `config.yaml` trong kho giữ `observe_only: true`.
+- Ba khóa giữ nguyên: observe_only false (chỉ trong tệp thí điểm), token tác nhân chỉ ở biến môi trường, `--duyet <mã HG>`.
