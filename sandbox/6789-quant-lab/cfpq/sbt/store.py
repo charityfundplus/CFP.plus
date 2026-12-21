@@ -198,6 +198,10 @@ def require_schema(engine: Engine, tables) -> None:
 
 
 def make_engine(url: str = "sqlite://") -> Engine:
+    from ..kho_url import phan_loai, THONG_BAO
+    loai = phan_loai(url)
+    if loai == "khong_hop_le" or (loai == "sqlite" and not url.startswith("sqlite:///")):
+        raise ModelError("CFPQ_SBT_DB " + THONG_BAO)     # đóng khi lỗi, không in giá trị
     if url.startswith("sqlite"):
         kw = {"connect_args": {"check_same_thread": False}}
         if url in ("sqlite://", "sqlite:///:memory:"):

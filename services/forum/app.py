@@ -629,6 +629,12 @@ def create_app(stores: Stores | None = None) -> FastAPI:
             out["office"] = None
         if st.ephemeral:
             out["data_inventory"] = data_inventory()
+        kho = getattr(app.state, "sbt_api", None)
+        if kho is not None:            # /sbt-api gắn (CFPQ_MOUNT=1): báo thật, không URL; Diễn đàn vẫn 200
+            tt = kho.trang_thai()
+            out["sbt_api"] = {"san_sang": tt["san_sang"], "gw3": tt["gw3"], "sbt": tt["sbt"],
+                              "che_do_ben_vung": tt["che_do_ben_vung"], "nguon_chinh_thuc": tt["nguon_chinh_thuc"],
+                              "loi_cau_hinh": tt["loi_cau_hinh"] is not None}
         return out
 
     @app.get("/api/health{tail:path}", include_in_schema=False)

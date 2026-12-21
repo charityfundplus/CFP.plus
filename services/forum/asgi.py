@@ -25,7 +25,9 @@ if os.getenv("CFPQ_MOUNT") == "1":
     from cfpq.api import asgi_from_env  # noqa: E402
 
     # Lô 16: kho bền vững chưa sẵn sàng → /sbt-api trả 503, Diễn đàn vẫn chạy, không rơi về kho tạm
-    app.mount(SBT_PREFIX, asgi_from_env())
+    _kho = asgi_from_env()
+    app.mount(SBT_PREFIX, _kho)
+    app.state.sbt_api = _kho        # /api/health báo kho của /sbt-api có sẵn sàng hay không (HG 21/12 22:58Z)
 
     from starlette.routing import Mount  # noqa: E402
     from starlette.staticfiles import StaticFiles  # noqa: E402

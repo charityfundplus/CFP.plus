@@ -409,7 +409,10 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
 
     @app.get("/gw3/status")
     def gw3_status(p=Depends(who("read", operator_ok=True))) -> dict:
-        return gw.status()
+        # HG 22:58Z: báo loại kho THỰC TẾ đang mở (đọc từ kết nối, không từ cấu hình) để 87783 xác minh loại Backend.
+        that = {"gw3": "postgresql" if gw.db.pg else gw.db.loai,
+                "sbt": None if sbt_store is None else sbt_store.engine.dialect.name}
+        return {**gw.status(), "kho_thuc_te": {**that, "ben_vung": that == {"gw3": "postgresql", "sbt": "postgresql"}}}
 
     # ---------- 6788: cổng MCP bọc đúng các hàm /gw3 trên (HG 21/12/2026 05:48Z), tắt mặc định ----------
     if gw3_mcp is None:

@@ -73,3 +73,23 @@ def test_linkmau_368_snapshot_is_read_only_noindex_and_off_by_default(monkeypatc
     for line in (root / "SHA256SUMS").read_text().splitlines():          # ảnh chụp khớp SHA256SUMS của nó
         h, name = line.split("  ", 1)
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == h
+
+
+def test_health_bao_sbt_api_san_sang_va_kho_sai_dong_khi_loi(monkeypatch, tmp_path):
+    """HG 21/12/2026 22:58Z: /api/health nói thật /sbt-api có sẵn sàng hay không; chuỗi PostgreSQL sai dạng không mở
+    SQLite, không tạo tệp mang mật khẩu trong tên, Diễn đàn vẫn chạy (mật khẩu giả)."""
+    c = TestClient(_load(monkeypatch, tmp_path, True))
+    c.get("/sbt-api/health")
+    h = c.get("/api/health").json()["sbt_api"]
+    assert h == {"san_sang": True, "gw3": "sqlite", "sbt": "sqlite", "che_do_ben_vung": False,
+                 "nguon_chinh_thuc": False, "loi_cau_hinh": False}
+    monkeypatch.setenv("CFPQ_GW3_DB", "host=localhost user=cfpq_gw3_app password=MkGia9x7Q dbname=postgres")
+    sys.modules.pop("services.forum.asgi", None)
+    c = TestClient(importlib.import_module("services.forum.asgi").app)
+    r = c.get("/sbt-api/gw3/status", headers={"Authorization": "Bearer op-t0k"})
+    assert r.status_code == 503 and "MkGia9x7Q" not in r.text
+    hr = c.get("/api/health")
+    assert hr.status_code == 200 and "MkGia9x7Q" not in hr.text
+    assert hr.json()["sbt_api"] == {"san_sang": False, "gw3": "khong_hop_le", "sbt": "sqlite", "che_do_ben_vung": True,
+                                    "nguon_chinh_thuc": False, "loi_cau_hinh": True}
+    assert not [p for p in tmp_path.rglob("*") if "MkGia9x7Q" in str(p)]

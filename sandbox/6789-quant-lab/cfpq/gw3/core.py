@@ -83,7 +83,8 @@ def pg_connect_timeout() -> int:
 
 
 def is_pg_url(path: str) -> bool:
-    return str(path).startswith(_PG_PREFIXES)
+    from ..kho_url import phan_loai
+    return phan_loai(str(path)) == "postgresql"
 
 
 def _redact(url: str) -> str:
@@ -150,7 +151,14 @@ class _DB:
     (nhiều tiến trình/phiên bản dịch vụ vẫn tuần tự hoá phần ghi và chuỗi kiểm toán)."""
 
     def __init__(self, path: str, pg_schema: str):
-        self.pg = is_pg_url(path)
+        # HG 21/12/2026 22:58Z: đóng khi lỗi. Chuỗi kết nối viết sai (thiếu tiền tố, dạng key=value, khoảng trắng,
+        # scheme hoa) KHÔNG còn bị hiểu là tệp SQLite: không mở kho tạm, không tạo tệp mang mật khẩu trong tên.
+        from ..kho_url import phan_loai, THONG_BAO
+        loai = phan_loai(str(path))
+        if loai == "khong_hop_le":
+            raise GatewayError("CFPQ_GW3_DB " + THONG_BAO)
+        self.loai = loai
+        self.pg = loai == "postgresql"
         self._lock = threading.RLock()
         self._tx_thread: int | None = None
         if self.pg:
@@ -163,7 +171,9 @@ class _DB:
             self._key = int(hashlib.sha256(f"cfpq_gw3:{pg_schema}".encode()).hexdigest()[:15], 16)
             self._connect()
         else:
-            self.conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+            p = str(path)
+            p = ":memory:" if p in ("sqlite://", "sqlite:///:memory:") else p.removeprefix("sqlite:///")
+            self.conn = sqlite3.connect(p, isolation_level=None, check_same_thread=False)
             self.conn.row_factory = sqlite3.Row
 
     def _connect(self):

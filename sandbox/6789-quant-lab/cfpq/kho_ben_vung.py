@@ -31,15 +31,9 @@ def _bao(msg: str) -> None:
 
 
 def loai_kho(url: str | None) -> str:
-    """postgresql | sqlite | bo_nho | chua_dat. Chỉ nhìn tiền tố, không giữ lại URL."""
-    if not url:
-        return "chua_dat"
-    u = str(url)
-    if u.startswith(_PG):
-        return "postgresql"
-    if u in (":memory:", "sqlite://", "sqlite:///:memory:"):
-        return "bo_nho"
-    return "sqlite"
+    """postgresql | sqlite | bo_nho | chua_dat | khong_hop_le (cfpq.kho_url). Không giữ lại URL."""
+    from .kho_url import phan_loai
+    return phan_loai(url)
 
 
 def danh_gia(env: dict | None = None) -> dict:
@@ -47,9 +41,14 @@ def danh_gia(env: dict | None = None) -> dict:
     env = os.environ if env is None else env
     gw3 = loai_kho(env.get("CFPQ_GW3_DB") or ":memory:")
     sbt = loai_kho(env.get("CFPQ_SBT_DB") or None)
-    bat_buoc = env.get("CFPQ_REQUIRE_PG") == "1" or "postgresql" in (gw3, sbt)
+    sai = [ten for ten, l in (("CFPQ_GW3_DB", gw3), ("CFPQ_SBT_DB", sbt)) if l == "khong_hop_le"]
+    # Chuỗi sai dạng thường là chuỗi PostgreSQL viết thiếu: coi như chế độ bền vững và đóng khi lỗi (HG 22:58Z).
+    bat_buoc = env.get("CFPQ_REQUIRE_PG") == "1" or "postgresql" in (gw3, sbt) or bool(sai)
     loi = None
-    if bat_buoc and (gw3 != "postgresql" or sbt != "postgresql"):
+    if sai:
+        from .kho_url import THONG_BAO
+        loi = f"{', '.join(sai)} {THONG_BAO}"
+    elif bat_buoc and (gw3 != "postgresql" or sbt != "postgresql"):
         loi = (f"Chế độ kho bền vững: Gateway 3.0 = {gw3}, kho SBT = {sbt}. Cả hai phải là PostgreSQL; "
                "không dùng kho tạm làm nguồn nhiệm vụ chính thức (fail-closed)")
     return {"gw3": gw3, "sbt": sbt, "che_do_ben_vung": bat_buoc,
