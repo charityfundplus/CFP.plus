@@ -12,7 +12,10 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-import numpy as np
+try:  # numpy chỉ cần cho mô hình định lượng; Gateway 3.0 và bộ giao việc chạy được bằng Python chuẩn (Lenovo)
+    import numpy as np
+except ImportError:  # pragma: no cover - nhánh này có test riêng chạy trong tiến trình chặn numpy
+    np = None
 
 __all__ = ["ModelError", "COMPUTE_CLASSES", "envelope", "canonical_json", "sha256_of", "rng", "check_owner_id",
            "LIVE_TRADING_ENABLED", "STATUS"]
@@ -46,13 +49,13 @@ def _to_jsonable(x: Any) -> Any:
         return {str(k): _to_jsonable(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [_to_jsonable(v) for v in x]
-    if isinstance(x, np.ndarray):
+    if np is not None and isinstance(x, np.ndarray):
         return _to_jsonable(x.tolist())
-    if isinstance(x, (np.bool_, bool)):
+    if isinstance(x, bool) or (np is not None and isinstance(x, np.bool_)):
         return bool(x)
-    if isinstance(x, (np.integer,)):
+    if np is not None and isinstance(x, np.integer):
         return int(x)
-    if isinstance(x, (np.floating, float)):
+    if isinstance(x, float) or (np is not None and isinstance(x, np.floating)):
         v = float(x)
         return None if not math.isfinite(v) else round(v, 12)
     return x
@@ -66,9 +69,11 @@ def sha256_of(obj: Any) -> str:
     return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
 
 
-def rng(seed: int | None) -> np.random.Generator:
+def rng(seed: int | None) -> "np.random.Generator":
     if seed is None:
         raise ModelError("Phải truyền seed để kết quả tái lập được (Evidence First)")
+    if np is None:
+        raise ModelError("Mô hình định lượng cần numpy (cài theo requirements-lock.txt của Backend 6789)")
     return np.random.default_rng(int(seed))
 
 
