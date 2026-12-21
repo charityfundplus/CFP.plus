@@ -887,5 +887,49 @@ class TestRegistry(unittest.TestCase):
         self.assertNotIn("1.110", txt); self.assertNotIn("nút", txt)
 
 
+
+class TestVanHanhNen(unittest.TestCase):
+    """0023 (P0 21/12/2026 05:32Z): phát hiện theo giây, chống chạy trùng, cảnh báo ngay, phục hồi chỉ đề xuất."""
+    def test_trung_lap_dem_dung_tien_trinh(self):
+        import giam_sat as gs
+        d = ['powershell.exe -File "C:\\x\\supervisor.ps1" -Mode Observe', "python.exe -m uvicorn cfpq.api:app_from_env --port 8000",
+             "powershell -File register-supervisor-a95fa9e.ps1", "python C:\\w\\temporal-sbt-v2\\worker.py"]
+        self.assertEqual(gs.kiem_trung_lap(dong=d)["dem"], {"supervisor": 1, "worker": 1, "backend_local": 1})
+        self.assertTrue(gs.kiem_trung_lap(dong=d)["ok"])
+        hai = gs.kiem_trung_lap(dong=d + [d[0], d[3], d[1]])
+        self.assertFalse(hai["ok"]); self.assertEqual(len(hai["ly_do"]), 3)
+        self.assertFalse(gs.kiem_trung_lap(dong=d[1:])["ok"])                   # không có Supervisor cũng là lỗi
+        with mock.patch.dict(os.environ, {"CFP_KIEM_TRUNG": ""}):
+            self.assertIsNone(gs.kiem_trung_lap()["ok"])
+
+    def test_backend_local_chi_loopback(self):
+        import giam_sat as gs
+        self.assertFalse(gs.kiem_backend_local("http://10.0.0.1:8000")["ok"])
+        self.assertFalse(gs.kiem_backend_local("https://127.0.0.1:8000")["ok"])
+        self.assertIsNone(gs.kiem_backend_local("")["ok"])
+
+    def test_heartbeat_tinh_bang_giay(self):
+        import giam_sat as gs
+        from datetime import datetime, timezone, timedelta
+        d = tempfile.mkdtemp(); now = datetime(2026, 12, 21, 5, 40, tzinfo=timezone.utc)
+        open(os.path.join(d, "supervisor-heartbeat.json"), "w", encoding="utf-8").write(json.dumps(
+            {"t_utc": (now - timedelta(seconds=120)).strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": "Observe", "status": "GREEN"}))
+        with mock.patch.dict(os.environ, {"CFP_LENOVO_STATE_DIR": d, "CFP_HB_MAX_GIAY": "90"}):
+            r = gs.kiem_heartbeat(now=now)
+            self.assertFalse(r["ok"]); self.assertEqual(r["tuoi_giay"], 120)
+        with mock.patch.dict(os.environ, {"CFP_LENOVO_STATE_DIR": d, "CFP_HB_MAX_GIAY": ""}):
+            self.assertTrue(gs.kiem_heartbeat(now=now)["ok"])                     # mặc định cũ 30 phút giữ nguyên
+
+    def test_canh_bao_ngay_va_khong_tu_phuc_hoi(self):
+        import giam_sat as gs
+        d = tempfile.mkdtemp(); so = gs.SoGhi(d)
+        so.ghi({"luc": "2026-12-21T05:40:00Z", "heartbeat": {"ok": True}, "backend_local": {"ok": True}})
+        cb = json.load(open(os.path.join(d, "canh-bao.json"), encoding="utf-8")); self.assertEqual(cb["so_loi"], 0)
+        so.ghi({"luc": "2026-12-21T05:40:10Z", "heartbeat": {"ok": False}, "backend_local": {"ok": True}})
+        cb = json.load(open(os.path.join(d, "canh-bao.json"), encoding="utf-8"))
+        self.assertEqual((cb["so_loi"], cb["tu_phuc_hoi"]), (1, False))
+        self.assertIn("CFP-Supervisor", cb["loi"]["heartbeat"]["phuc_hoi_de_xuat"])
+        self.assertEqual(len(open(os.path.join(d, "su-co.jsonl"), encoding="utf-8").readlines()), 1)
+
 if __name__ == "__main__":
     unittest.main()

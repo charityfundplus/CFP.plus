@@ -170,3 +170,9 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   hoặc hết giờ thì thoát. Mã tác nhân lấy từ `CFP_WORKER_ID` (phải trùng tên tác nhân trong token).
 - `config.py`: `CFP_V2_CONFIG` trỏ tệp cấu hình riêng của lần thí điểm; `config.yaml` trong kho giữ `observe_only: true`.
 - Ba khóa giữ nguyên: observe_only false (chỉ trong tệp thí điểm), token tác nhân chỉ ở biến môi trường, `--duyet <mã HG>`.
+
+## Vận hành nền: giây, chống trùng, cảnh báo (0023, P0 21/12/2026 05:32Z)
+- `giam_sat.py`: `CFP_HB_MAX_GIAY` (heartbeat Supervisor tính bằng giây); `CFP_BACKEND_LOCAL_URL` (Backend Local, chỉ 127.0.0.1);
+  `CFP_KIEM_TRUNG=1` đếm tiến trình (Supervisor đúng 1, Worker và Backend Local tối đa 1) để chống chạy trùng; mỗi chu kỳ ghi
+  `canh-bao.json` (các mục đang lỗi + bước phục hồi ĐỀ XUẤT, `tu_phuc_hoi: false`). Không tự phục hồi trước nghiệm thu.
+- `windows/chay-giam-sat.ps1`: đặt mọi khóa `CFP_*`/`TEMPORAL_*` có trong `lenovo-giam-sat.json`.

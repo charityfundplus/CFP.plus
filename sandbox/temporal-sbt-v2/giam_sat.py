@@ -6,8 +6,11 @@ Mạng: mỗi chu kỳ gọi https://cfp-forum-office-sandbox-p0.onrender.com (/
 tối đa mỗi giờ một lần tải SHA256SUMS của commit Render từ https://raw.githubusercontent.com/charityfundplus/CFP.plus
 (kiểm phiên bản Backend). Commit lấy từ trường build của /api/health, hoặc từ --commit nếu truyền.
 Dùng: python giam_sat.py [--mot-lan] [--chu-ky 10] [--commit 165ebb7]
-Biến: CFP_LENOVO_STATE_DIR (heartbeat Supervisor), CFP_GIAM_SAT_DIR (nơi ghi), CFP_BACKEND_PATH, TEMPORAL_SERVER_LOCAL."""
-import json, os, re, shutil, socket, statistics, sys, time, urllib.request
+Biến: CFP_LENOVO_STATE_DIR (heartbeat Supervisor), CFP_GIAM_SAT_DIR (nơi ghi), CFP_BACKEND_PATH, TEMPORAL_SERVER_LOCAL.
+0023 (P0 21/12/2026 05:32Z, vận hành nền): CFP_HB_MAX_GIAY (heartbeat tính bằng giây, ví dụ 90), CFP_BACKEND_LOCAL_URL
+(chỉ http://127.0.0.1:<cổng>), CFP_KIEM_TRUNG=1 (đếm tiến trình Supervisor, Worker, Backend Local để chống chạy trùng).
+Mỗi chu kỳ ghi canh-bao.json (các mục đang lỗi, kèm bước phục hồi ĐỀ XUẤT); không tự phục hồi (chưa bật trước nghiệm thu)."""
+import json, os, re, shutil, socket, statistics, subprocess, sys, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gw3_bridge
@@ -41,10 +44,13 @@ def kiem_heartbeat(max_phut=30, now=None):
         # Lenovo 21/12 04:00Z: ghi rõ tệp đã tìm và thư mục có hay không, để biết Supervisor chưa đăng ký hay sai thư mục
         return {"ok": False, "ly_do": f"heartbeat không đọc được: {type(e).__name__}", "tep": f,
                 "thu_muc_co": os.path.isdir(d)}
-    ly_do = [x for x, sai in ((f"cũ {tuoi:.0f} phút", not -5 <= tuoi <= max_phut),
+    mg = os.environ.get("CFP_HB_MAX_GIAY", "")
+    if mg:   # 0023: phát hiện tính bằng giây (Supervisor ghi mỗi 30 giây)
+        max_phut = float(mg) / 60
+    ly_do = [x for x, sai in ((f"cũ {tuoi * 60:.0f} giây" if mg else f"cũ {tuoi:.0f} phút", not -5 <= tuoi <= max_phut),
                               (f"chế độ {hb.get('mode')!r}", hb.get("mode") != "Observe"),
                               (f"trạng thái {hb.get('status')!r}", hb.get("status") != "GREEN")) if sai]
-    return {"ok": not ly_do, "tuoi_phut": round(tuoi, 1), "ly_do": ly_do}
+    return {"ok": not ly_do, "tuoi_phut": round(tuoi, 1), "tuoi_giay": round(tuoi * 60), "ly_do": ly_do}
 
 
 def _qua_han(e):
@@ -113,6 +119,72 @@ def kiem_temporal(addr=None):
         return {"ok": False, "loi": type(e).__name__}
 
 
+def kiem_backend_local(url=None):
+    """Backend Local (127.0.0.1) trả /health ok. Chỉ địa chỉ loopback."""
+    url = url if url is not None else os.environ.get("CFP_BACKEND_LOCAL_URL", "")
+    if not url:
+        return {"ok": None, "ly_do": "chưa đặt CFP_BACKEND_LOCAL_URL"}
+    import urllib.parse
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "http" or u.hostname not in ("127.0.0.1", "localhost"):
+        return {"ok": False, "ly_do": "chỉ kiểm Backend Local trên 127.0.0.1"}
+    t0 = time.perf_counter()
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/health", timeout=5) as r:
+            h = json.loads(r.read(20_000) or b"{}")
+        return {"ok": bool(h.get("ok")), "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    except Exception as e:
+        return {"ok": False, "loi": type(e).__name__}
+
+
+MAU_TIEN_TRINH = {"supervisor": r"(^|[\\/\" ])supervisor\.ps1",
+                  "worker": r"temporal-sbt-v2[\\/](worker|chay_luong_that)\.py",
+                  "backend_local": r"cfpq\.api:app_from_env"}
+
+
+def _dong_lenh():
+    """Dòng lệnh mọi tiến trình. Windows: một lần gọi CIM (chỉ đọc); Linux: /proc."""
+    if os.name == "nt":
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                            "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"],
+                           capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace")
+        return [x for x in r.stdout.splitlines() if x.strip()]
+    out = []
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                out.append(open(f"/proc/{d}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace").strip())
+            except OSError:
+                pass
+    return [x for x in out if x]
+
+
+def kiem_trung_lap(dong=None, cache={}):
+    """Chống chạy trùng: Supervisor đúng 1, Worker tối đa 1, Backend Local tối đa 1. Đọc lại mỗi 30 giây."""
+    if dong is None and os.environ.get("CFP_KIEM_TRUNG") != "1":
+        return {"ok": None, "ly_do": "chưa bật CFP_KIEM_TRUNG"}
+    if dong is None:
+        if time.time() - cache.get("t", 0) < 30 and "kq" in cache:
+            return cache["kq"]
+        dong = _dong_lenh()
+    dem = {k: sum(1 for x in dong if re.search(m, x)) for k, m in MAU_TIEN_TRINH.items()}
+    ly_do = [x for x, sai in ((f"Supervisor {dem['supervisor']} tiến trình", dem["supervisor"] != 1),
+                              (f"Worker {dem['worker']} tiến trình", dem["worker"] > 1),
+                              (f"Backend Local {dem['backend_local']} tiến trình", dem["backend_local"] > 1)) if sai]
+    kq = {"ok": not ly_do, "dem": dem, "ly_do": ly_do}
+    cache.update(t=time.time(), kq=kq)
+    return kq
+
+
+# Bước phục hồi ĐỀ XUẤT cho từng mục (chưa tự chạy: chỉ đạo 21/12/2026 05:16Z, chưa bật trước nghiệm thu)
+PHUC_HOI = {"heartbeat": "Start-ScheduledTask CFP-Supervisor (Observe)",
+            "backend_local": "Start-ScheduledTask CFP6789-API-Local",
+            "temporal": "kiểm tiến trình temporal và cổng 7233; Supervisor Enforce chỉ khi anh duyệt",
+            "trung_lap": "dừng bản thừa do người vận hành chọn; không tự dừng tiến trình",
+            "api": "chờ Render thức (gói free), thử lại; quá 3 chu kỳ thì báo 6789",
+            "tai_nguyen": "giảm tải: hoãn việc mới, báo 505"}
+
+
 def kiem_hang_doi():
     return {"ok": None, "ly_do": "cần token tác nhân do Human Governance cấp; chưa đọc hàng đợi Gateway"}
 
@@ -175,7 +247,8 @@ def mot_chu_ky(commit="", get=_get):
             "heartbeat": _an_toan(kiem_heartbeat), "api": api,
             "phien_ban": _an_toan(kiem_phien_ban, commit or build or ""),
             "temporal": _an_toan(kiem_temporal), "hang_doi": _an_toan(kiem_hang_doi),
-            "tai_nguyen": _an_toan(kiem_tai_nguyen)}
+            "tai_nguyen": _an_toan(kiem_tai_nguyen), "backend_local": _an_toan(kiem_backend_local),
+            "trung_lap": _an_toan(kiem_trung_lap)}
 
 
 class SoGhi:
@@ -194,6 +267,13 @@ class SoGhi:
                                         "chi_tiet": v}, ensure_ascii=False) + "\n")
             if ok is not None:
                 self.truoc[muc] = ok
+        loi = {m: {"chi_tiet": v, "phuc_hoi_de_xuat": PHUC_HOI.get(m, "")} for m, v in kq.items()
+               if m != "luc" and isinstance(v, dict) and v.get("ok") is False}
+        tam = os.path.join(self.d, "canh-bao.json.tmp")
+        with open(tam, "w", encoding="utf-8") as f:   # ghi nguyên tử: người đọc không thấy tệp dở dang
+            f.write(json.dumps({"luc": kq["luc"], "so_loi": len(loi), "loi": loi, "tu_phuc_hoi": False},
+                               ensure_ascii=False, indent=1) + "\n")
+        os.replace(tam, os.path.join(self.d, "canh-bao.json"))
         gio = kq["luc"][:13]
         if self.gio and gio != self.gio:
             self.gop()
