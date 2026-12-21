@@ -233,8 +233,10 @@ nhà; bản ghi SBT, Team, nhiệm vụ và tác nhân chờ Human Governance, k
 DAC_CACH = {
     "58": {"ten": "Luật Thép & Quy Chuẩn Bất Biến",
            "hg": "Human Governance 21/12/2026 05:48Z mục 1: ID 58 chọn phương án A, đặc cách xuyên suốt 5 Nhóm • 10 Chương",
+           # 87728 nghiệm thu 21/12/2026 23:17Z: ô E41 đã ghi thật theo duyệt HG (87783 kiểm 22:56Z); ghi kèm giá trị cũ.
            "r9397": "Sheet 9397, Registry_SBT_Co_So dòng 41 (STT 40): Luật Thép & Quy Chuẩn Bất Biến • Chuyên Trách • "
-                    "000 • Chương 0",
+                    "Đặc cách • xuyên suốt 5 Nhóm • 10 Chương (ghi 21/12/2026 theo duyệt Human Governance; trước ghi "
+                    "000 • Chương 0)",
            # 87783 (21/12/2026 06:27Z): thêm dòng 101 của 9397 (Nhánh Con của 58, 135 • Chương 5), giữ nguyên để kiểm chứng.
            "r9397_con": "Sheet 9397, Registry_SBT_Co_So dòng 101 (STT 100): Diễn Đàn Tiếng Nói Cộng Đồng Cơ Sở • Nhánh "
                         "Con của 58 • 135 • Chương 5 (Cộng Đồng) • ID Cha 58 • chờ ID con, chưa cấp mã con (chỉ đạo 07/12)"},

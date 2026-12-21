@@ -1132,7 +1132,9 @@ def test_58_dac_cach_page_keeps_conflicting_sources(world):
     c = _anon(world)
     r = c.get("/58/")
     assert r.status_code == 200 and 'data-id-nguon="hg-dac-cach"' in r.text and "Luật Thép" in r.text
-    assert "Registry_SBT_Co_So dòng 41" in r.text and "000 • Chương 0" in r.text            # nguồn 9397 giữ nguyên
+    assert "Registry_SBT_Co_So dòng 41" in r.text and "000 • Chương 0" in r.text            # nguồn 9397: giá trị cũ còn ghi
+    # Sheet 9397 E41 đã ghi thật "Đặc cách • xuyên suốt 5 Nhóm • 10 Chương" (21/12/2026, 87728 nghiệm thu 23:17Z)
+    assert "Chuyên Trách • Đặc cách • xuyên suốt 5 Nhóm • 10 Chương (ghi 21/12/2026" in r.text
     assert "Registry 1,558: Con • Chương 5 • Nhóm 135" in r.text                           # nguồn 1,558 giữ nguyên
     assert "dòng 101 (STT 100)" in r.text and "Nhánh Con của 58 • 135 • Chương 5" in r.text   # 87783 06:27Z
     assert "đúng một Team chủ nhà" in r.text and "không thêm chủ nhà\n" not in r.text
