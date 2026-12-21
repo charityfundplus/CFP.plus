@@ -902,6 +902,93 @@ class TestVanHanhNen(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CFP_KIEM_TRUNG": ""}):
             self.assertIsNone(gs.kiem_trung_lap()["ok"])
 
+    def test_trung_lap_gop_cha_con_venv(self):
+        """0024 (P0 16:03Z): Windows venv\\Scripts\\python.exe khởi động python gốc cùng lệnh; một Backend Local, không phải hai."""
+        import giam_sat as gs
+        lenh = "-m uvicorn cfpq.api:app_from_env --factory --host 127.0.0.1 --port 8000 --no-access-log"
+        d = [(10, 4, 'powershell.exe -File "C:\\x\\supervisor.ps1" -Mode Observe'),
+             (20, 1, "C:\\L\\venv-9eeb413\\Scripts\\python.exe " + lenh),
+             (21, 20, "C:\\P\\Python312\\python.exe " + lenh)]
+        kq = gs.kiem_trung_lap(dong=d)
+        self.assertTrue(kq["ok"]); self.assertEqual(kq["dem"]["backend_local"], 1)
+        self.assertEqual(kq["con_gop_voi_cha"], {"backend_local": 1})
+        # hai Backend Local độc lập (cha không khớp mẫu) vẫn là trùng
+        hai = gs.kiem_trung_lap(dong=d + [(30, 1, "C:\\K\\venv-khac\\Scripts\\python.exe " + lenh), (31, 30, "C:\\P\\Python312\\python.exe " + lenh)])
+        self.assertFalse(hai["ok"]); self.assertEqual(hai["dem"]["backend_local"], 2)
+        # con của một tiến trình KHÁC mẫu thì không được gộp
+        la = gs.kiem_trung_lap(dong=d + [(40, 10, "python.exe " + lenh)])
+        self.assertFalse(la["ok"]); self.assertEqual(la["dem"]["backend_local"], 2)
+
+    def test_dong_lenh_co_pid_cha(self):
+        import giam_sat as gs
+        if os.name == "nt":
+            self.skipTest("chỉ kiểm /proc trên Linux")
+        ds = gs._dong_lenh()
+        toi = [x for x in ds if x[0] == os.getpid()]
+        self.assertEqual(len(toi), 1); self.assertEqual(toi[0][1], os.getppid())
+
+    def test_lenh_powershell_doc_tien_trinh_tao_tab_that(self):
+        """87783 b43: chạy ĐÚNG đuôi lệnh của giam_sat bằng pwsh trên đối tượng giả CIM; chuỗi nháy đơn với `t làm danh sách rỗng."""
+        import giam_sat as gs, shutil, subprocess
+        pw = shutil.which("pwsh") or shutil.which("powershell.exe")
+        if not pw:
+            self.skipTest("máy này không có PowerShell")
+        gia = ("@([pscustomobject]@{ProcessId=20;ParentProcessId=1;CommandLine='C:\\L\\venv\\Scripts\\python.exe -m uvicorn cfpq.api:app_from_env --port 8000'},"
+               "[pscustomobject]@{ProcessId=21;ParentProcessId=20;CommandLine='C:\\P\\python.exe -m uvicorn cfpq.api:app_from_env --port 8000'},"
+               "[pscustomobject]@{ProcessId=10;ParentProcessId=4;CommandLine='powershell.exe -File C:\\x\\supervisor.ps1'}) | ")
+        r = subprocess.run([pw, "-NoProfile", "-NonInteractive", "-Command", gia + gs.PS_DUOI_TIEN_TRINH],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ds = gs._doc_tien_trinh(r.stdout)
+        self.assertEqual([x[:2] for x in ds], [(20, 1), (21, 20), (10, 4)])
+        kq = gs.kiem_trung_lap(dong=ds)
+        self.assertEqual(kq["dem"], {"supervisor": 1, "worker": 0, "backend_local": 1}); self.assertTrue(kq["ok"])
+        # đúng lỗi b43: chuỗi nháy đơn với `t không tạo Tab -> không dòng nào đọc được
+        loi = subprocess.run([pw, "-NoProfile", "-NonInteractive", "-Command",
+                              gia + "ForEach-Object { '{0}`t{1}`t{2}' -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }"],
+                             capture_output=True, text=True, timeout=120)
+        self.assertEqual(gs._doc_tien_trinh(loi.stdout), [])
+
+    def test_khong_doc_duoc_tien_trinh_khong_coi_la_0(self):
+        import giam_sat as gs, subprocess
+        class R:
+            def __init__(s, rc, out): s.returncode, s.stdout = rc, out
+        for kq_gia in (R(1, ""), R(0, ""), R(0, "1234`t4`tpython x")):
+            with mock.patch.object(gs.os, "name", "nt"), mock.patch.object(gs.subprocess, "run", return_value=kq_gia):
+                self.assertIsNone(gs._dong_lenh())
+                with mock.patch.dict(os.environ, {"CFP_KIEM_TRUNG": "1"}):
+                    kq = gs.kiem_trung_lap(cache={})
+            self.assertIsNone(kq["ok"]); self.assertIn("không đọc được", kq["ly_do"])
+        with mock.patch.object(gs.os, "name", "nt"), mock.patch.object(gs.subprocess, "run", side_effect=OSError("x")):
+            self.assertIsNone(gs._dong_lenh())
+
+    def test_kho_chi_chua_tep_trong_sha256sums(self):
+        """87783 b45: tệp chạy thử (state/, windows/lenovo-giam-sat.json) không được lẫn vào commit; mọi tệp git theo dõi trong
+        gói phải có trong SHA256SUMS."""
+        import shutil, subprocess
+        if not shutil.which("git"):
+            self.skipTest("không có git")
+        r = subprocess.run(["git", "-C", BASE, "ls-files", "."], capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            self.skipTest("không phải bản git")
+        theo_doi = {x.strip() for x in r.stdout.splitlines() if x.strip()} - {"SHA256SUMS"}
+        sums = {l.split()[1].removeprefix("./") for l in open(os.path.join(BASE, "SHA256SUMS"), encoding="utf-8") if l.strip()}
+        self.assertEqual(theo_doi - sums, set(), "tệp theo dõi nhưng không có trong SHA256SUMS")
+        self.assertFalse(any(x.startswith("state/") or x.endswith("lenovo-giam-sat.json") for x in theo_doi))
+
+    def test_phien_ban_liet_ke_tep(self):
+        import giam_sat as gs, tempfile, hashlib
+        with tempfile.TemporaryDirectory() as td:
+            goc = os.path.join(td, "6789-quant-lab"); os.makedirs(goc)
+            open(os.path.join(goc, "a.py"), "w").write("a"); open(os.path.join(goc, "b.py"), "w").write("khac")
+            sums = os.path.join(td, "SUMS")
+            h = lambda s: hashlib.sha256(s.encode()).hexdigest()
+            open(sums, "w").write(f"{h('a')}  a.py\n{h('b')}  b.py\n{h('c')}  c.py\n")
+            with mock.patch.dict(os.environ, {"CFP_BACKEND_PATH": goc}), mock.patch("dong_bo_backend.lay_chuan", lambda c: (__import__("dong_bo_backend").doc_sums(open(sums).read()), "tep:SUMS")):
+                kq = gs.kiem_phien_ban("7082c57", cache={})
+        self.assertEqual((kq["so_tep_chuan"], kq["khop"], kq["lech"], kq["thieu"]), (3, 1, 1, 1))
+        self.assertEqual(kq["lech_tep"], ["b.py"]); self.assertEqual(kq["thieu_tep"], ["c.py"])
+
     def test_backend_local_chi_loopback(self):
         import giam_sat as gs
         self.assertFalse(gs.kiem_backend_local("http://10.0.0.1:8000")["ok"])

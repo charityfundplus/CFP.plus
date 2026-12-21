@@ -3,3 +3,7 @@ __pycache__/
 .venv
 smoke-server.log
 smoke-live.json
+
+# temporal-sbt-v2: tệp sinh ra khi chạy thử hoặc chạy thật (cảnh báo, cấu hình máy), không đưa vào kho (87783 b45)
+sandbox/temporal-sbt-v2/state/
+sandbox/temporal-sbt-v2/windows/lenovo-giam-sat.json

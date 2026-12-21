@@ -97,7 +97,10 @@ def kiem_phien_ban(commit, cache={}):
     try:
         chuan, nguon = db.lay_chuan(commit)
         r = db.so(chuan, goc)
-        kq = {"ok": r["dong_bo"], "nguon": nguon, "khop": r["khop"], "lech": len(r["lech"]), "thieu": len(r["thieu"])}
+        kq = {"ok": r["dong_bo"], "nguon": nguon, "so_tep_chuan": r["so_tep_chuan"], "khop": r["khop"],
+              "lech": len(r["lech"]), "thieu": len(r["thieu"]),
+              # 0024 (P0 21/12/2026 16:03Z): tên từng tệp lệch/thiếu (đường dẫn tương đối trong 6789-quant-lab)
+              "lech_tep": r["lech"][:30], "thieu_tep": r["thieu"][:30], "thu_muc_backend": os.path.basename(os.path.dirname(goc.rstrip("\\/")))}
     except Exception as e:
         kq = {"ok": False, "loi": type(e).__name__}
     cache.update(key=(commit, goc), t=time.time(), kq=kq)
@@ -142,36 +145,77 @@ MAU_TIEN_TRINH = {"supervisor": r"(^|[\\/\" ])supervisor\.ps1",
                   "backend_local": r"cfpq\.api:app_from_env"}
 
 
+# 0024 (87783 b43): phần đuôi lệnh PowerShell tạo mỗi dòng "pid<TAB>pid cha<TAB>dòng lệnh". Tab tạo bằng [char]9 (chuỗi nháy
+# đơn của PowerShell không hiểu `t). Tách riêng thành hằng để test chạy đúng chuỗi này bằng pwsh.
+PS_DUOI_TIEN_TRINH = ("ForEach-Object { $t = [char]9; [string]$_.ProcessId + $t + [string]$_.ParentProcessId + $t + "
+                      "[string]$_.CommandLine }")
+PS_TIEN_TRINH = "Get-CimInstance Win32_Process | " + PS_DUOI_TIEN_TRINH
+
+
+def _doc_tien_trinh(text):
+    out = []
+    for x in (text or "").splitlines():
+        p = x.split("\t", 2)
+        if len(p) == 3 and p[0].strip().isdigit() and p[1].strip().isdigit() and p[2].strip():
+            out.append((int(p[0]), int(p[1]), p[2].strip()))
+    return out
+
+
 def _dong_lenh():
-    """Dòng lệnh mọi tiến trình. Windows: một lần gọi CIM (chỉ đọc); Linux: /proc."""
+    """Tiến trình đang chạy: (pid, pid cha, dòng lệnh). Windows: một lần gọi CIM (chỉ đọc); Linux: /proc.
+    0024: có pid cha để gộp cặp python venv (trình chuyển hướng) -> python gốc thành MỘT tiến trình.
+    Không đọc được (PowerShell lỗi, không có dòng nào) -> None, KHÔNG coi là 0 tiến trình."""
     if os.name == "nt":
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                            "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"],
-                           capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace")
-        return [x for x in r.stdout.splitlines() if x.strip()]
+        try:
+            r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PS_TIEN_TRINH],
+                               capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace")
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if r.returncode != 0:
+            return None
+        return _doc_tien_trinh(r.stdout) or None
     out = []
     for d in os.listdir("/proc"):
         if d.isdigit():
             try:
-                out.append(open(f"/proc/{d}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace").strip())
-            except OSError:
-                pass
-    return [x for x in out if x]
+                cl = open(f"/proc/{d}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace").strip()
+                ppid = int(open(f"/proc/{d}/stat").read().rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                continue
+            if cl:
+                out.append((int(d), ppid, cl))
+    return out or None
+
+
+def dem_tien_trinh(dong, mau):
+    """Đếm tiến trình khớp mẫu; tiến trình con có cha CŨNG khớp cùng mẫu (vd python venv -> python gốc trên Windows)
+    được tính chung với cha. Phần tử là (pid, cha, lệnh) hoặc chuỗi lệnh (khi đó mỗi dòng là một tiến trình)."""
+    khop = [x for x in dong if re.search(mau, x[2] if isinstance(x, tuple) else x)]
+    pids = {x[0] for x in khop if isinstance(x, tuple)}
+    goc = [x for x in khop if not (isinstance(x, tuple) and x[1] in pids)]
+    return len(goc), len(khop) - len(goc)
 
 
 def kiem_trung_lap(dong=None, cache={}):
-    """Chống chạy trùng: Supervisor đúng 1, Worker tối đa 1, Backend Local tối đa 1. Đọc lại mỗi 30 giây."""
+    """Chống chạy trùng: Supervisor đúng 1, Worker tối đa 1, Backend Local tối đa 1. Đọc lại mỗi 30 giây.
+    0024: cặp cha-con cùng mẫu (python venv -> python gốc) tính là một; chỉ báo, không bao giờ tự dừng tiến trình."""
     if dong is None and os.environ.get("CFP_KIEM_TRUNG") != "1":
         return {"ok": None, "ly_do": "chưa bật CFP_KIEM_TRUNG"}
     if dong is None:
         if time.time() - cache.get("t", 0) < 30 and "kq" in cache:
             return cache["kq"]
         dong = _dong_lenh()
-    dem = {k: sum(1 for x in dong if re.search(m, x)) for k, m in MAU_TIEN_TRINH.items()}
+        if not dong:
+            kq = {"ok": None, "ly_do": "không đọc được danh sách tiến trình (không coi là 0)"}
+            cache.update(t=time.time(), kq=kq)
+            return kq
+    tinh = {k: dem_tien_trinh(dong, m) for k, m in MAU_TIEN_TRINH.items()}
+    dem = {k: v[0] for k, v in tinh.items()}
+    con_gop = {k: v[1] for k, v in tinh.items() if v[1]}
     ly_do = [x for x, sai in ((f"Supervisor {dem['supervisor']} tiến trình", dem["supervisor"] != 1),
                               (f"Worker {dem['worker']} tiến trình", dem["worker"] > 1),
                               (f"Backend Local {dem['backend_local']} tiến trình", dem["backend_local"] > 1)) if sai]
-    kq = {"ok": not ly_do, "dem": dem, "ly_do": ly_do}
+    kq = {"ok": not ly_do, "dem": dem, "ly_do": ly_do, "con_gop_voi_cha": con_gop}
     cache.update(t=time.time(), kq=kq)
     return kq
 
