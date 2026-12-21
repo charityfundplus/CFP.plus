@@ -155,7 +155,7 @@ def nen_1110(rec: dict) -> str:
                     f'<div class="chapter-grid">{chip(c, rec[c])}</div>{"".join(parts)}</section>')
     st = {k: sum(1 for i in chau if rec[i]["status"] == k) for k in ("source_match", "unbound", "review_overlap")}
     body = ('<section class="section panel"><h2>Cây nền 1.110</h2><p>10 Chương (0–9), 100 Con (00–99, mỗi Chương 10), '
-            '1.000 Cháu (000–999, mỗi Con 10, ba chữ số đầu là Con). Theo Registry 1,558: Cháu có nguồn '
+            '1.000 Cháu (000–999, mỗi Con 10, hai chữ số đầu là Con). Theo Registry 1,558: Cháu có nguồn '
             f'{st["source_match"]}, chưa có nguồn {st["unbound"]}, đang xem lại {st["review_overlap"]}. Không cấp ID mới, '
             'chưa kích hoạt, chưa gán Team chủ nhà. Tổng Team 111 là cấu trúc riêng: <a href="/tong-team-111/">Tổng '
             'Team 111</a>.</p></section>' + "".join(secs))
