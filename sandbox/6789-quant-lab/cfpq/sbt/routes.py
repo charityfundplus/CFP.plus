@@ -8,6 +8,8 @@ là người dẫn dắt hoặc thành viên của đúng nhánh đó (chống p
 
 from __future__ import annotations
 
+import os
+
 from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -167,6 +169,27 @@ def build_router(store: SbtStore, auth: Callable, gw=None, kinds: dict | None = 
         if a[1] is not None:
             raise HTTPException(403, "Tạo Siêu Bộ Tam do operator thực hiện theo danh sách Human Governance")
         return call(store.create_sbt, body.id, body.leads, a[0], body.chapter)
+
+    # ---------- Một luồng điều phối: điều kiện kích hoạt theo ID hiện hữu (chỉ đọc, không kích hoạt) ----------
+    from .kich_hoat import san_sang_sbt, san_sang_tong_team
+
+    def _kh_args(cfp_id: str) -> dict:
+        try:
+            entry = {cfp_id: store.catalog_entry(cfp_id)}
+        except NotFound:
+            entry = {}
+        now = gw.clock() if gw is not None else 0.0
+        return {"id_catalog": entry, "store": store, "gw": gw, "now": now,
+                "hb_ttl_s": float(os.environ.get("CFPQ_DIEU_PHOI_HB_TTL_S", "15")),
+                "hg_gate": bool(authz is not None and getattr(authz, "hg_token", None))}
+
+    @r.get("/kich-hoat/tong-team/{host_team}")
+    def kich_hoat_tong_team(host_team: str, a=Depends(actor("read", operator_ok=True))) -> dict:
+        return san_sang_tong_team(host_team, **_kh_args(host_team))
+
+    @r.get("/kich-hoat/{cfp_id}")
+    def kich_hoat(cfp_id: str, a=Depends(actor("read", operator_ok=True))) -> dict:
+        return san_sang_sbt(cfp_id, **_kh_args(cfp_id))
 
     @r.get("/invariants")
     def invariants(a=Depends(actor("read"))) -> dict:
