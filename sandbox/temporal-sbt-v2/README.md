@@ -58,3 +58,11 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   https://cfp-forum-office-sandbox-p0.onrender.com, không user:mật khẩu; hồ sơ máy chỉ nhận khoá trong danh sách cho phép.
 - Điều kiện 4 cấp token: open_gateway mặc định chặn http://localhost và http://127.0.0.1; chỉ test bật được loopback.
 - `max_tasks_per_hour: 120` là trần kỹ thuật, không phải năng lực thật; chưa kiểm thử tải.
+
+## Điều phối theo giây và Backend chung (P0 21/12/2026, mục 4 và 7)
+
+- Mỗi bước run_step trả `thoi_gian_ms` (gửi → nhận, tổng) đo bằng đồng hồ đơn điệu; không chờ chu kỳ giờ.
+- `python3 do_toc.py [so_viec] [so_tac_nhan] [evidence.json]`: đo độ trễ điều phối của cầu nối (Gateway trong tiến trình,
+  việc rỗng). Đây là độ trễ phần điều phối, không phải năng lực Render/PostgreSQL hay của SBT.
+- `python3 dong_bo_backend.py <commit> [đường dẫn Backend]`: so từng tệp Backend trên máy (Lenovo hoặc VPS) với SHA256SUMS
+  của commit đang chạy trên Render; báo khớp, lệch, thiếu. Chỉ đọc; mạng chỉ tới raw.githubusercontent.com của kho.

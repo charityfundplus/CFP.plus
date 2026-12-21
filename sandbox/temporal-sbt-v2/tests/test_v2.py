@@ -211,6 +211,43 @@ class TestGateway3Bridge(unittest.TestCase):
                 self.assertIn(tu, vp, dong)
                 self.assertNotIn("u:p", vp, dong)                          # không in lại mật khẩu
 
+    def test_thoi_gian_ms_va_do_toc(self):
+        # P0 21/12 mục 4: điều phối theo giây — mỗi bước có thời gian đo thật; đo toàn cục không lỗi, không trùng.
+        import do_toc
+        r = do_toc.do(40, 4)
+        self.assertEqual((r["xong"], r["so_loi"], r["gateway"]), (40, 0, {"REVIEW_REQUIRED": 40}))
+        self.assertLess(r["tong_ms"]["p95"], 1000)                         # dưới một giây mỗi bước điều phối
+        self.assertIn("không phải năng lực", r["canh_bao"])
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg); gw3_bridge.register(cfg, gw, "w-local", ["selftest"])
+            r1 = gw3_bridge.run_step(gw, step("k-tg"), "w-local", lambda p, s: {"all_checks_pass": True})
+            r2 = gw3_bridge.run_step(gw, step("k-tg"), "w-local", lambda p, s: {"all_checks_pass": True})
+            self.assertGreaterEqual(r1["thoi_gian_ms"]["tong"], r1["thoi_gian_ms"]["gui_den_nhan"])
+            self.assertIn("tong", r2["thoi_gian_ms"])                       # nhánh trùng cũng có thời gian
+
+    def test_dong_bo_backend_so_tung_tep(self):
+        import dong_bo_backend as db, hashlib, io
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "cfpq"))
+            for ten, nd in (("a.py", b"x"), ("cfpq/b.py", b"y")):
+                open(os.path.join(d, ten), "wb").write(nd)
+            h = lambda b: hashlib.sha256(b).hexdigest()
+            sums = f"{h(b'x')}  ./a.py\n{h(b'y')}  cfpq/b.py\n{h(b'z')}  cfpq/c.py\n"
+            class R(io.BytesIO):
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+            mo = lambda url, timeout: (self.assertIn("/charityfundplus/CFP.plus/165ebb7/", url), R(sums.encode()))[1]
+            chuan, nguon = db.lay_chuan("165ebb7", opener=mo)
+            r = db.so(chuan, d)
+            self.assertEqual((nguon, r["khop"], r["thieu"], r["dong_bo"]), ("commit:165ebb7", 2, ["cfpq/c.py"], False))
+            open(os.path.join(d, "a.py"), "wb").write(b"khac")
+            self.assertEqual(db.so(chuan, d)["lech"], ["a.py"])
+            for xau in ("main", "https://evil.example/x", "../SHA256SUMS"):
+                with self.assertRaises(ValueError):
+                    db.lay_chuan(xau, opener=mo)
+            with self.assertRaises(ValueError):
+                db.doc_sums(f"{h(b'x')}  ../../etc/passwd\n")
+
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
         with tempfile.TemporaryDirectory() as d:

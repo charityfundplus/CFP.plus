@@ -159,7 +159,15 @@ def handoff_info(gw, r, payload):
 
 def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None):
     """Một bước, đúng một lần trên mọi tác nhân dùng chung kho Gateway.
-    payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed."""
+    payload: kind, owner_sbt (ID Số hiện hữu), idempotency_key, params, seed.
+    Kết quả kèm thoi_gian_ms (gửi → nhận → xong, đo thật bằng đồng hồ đơn điệu) để điều phối theo giây (P0 21/12 mục 4)."""
+    t0 = time.perf_counter()
+    r = _run_step(gw, payload, worker_id, executor, renew_every_s, exec_for, t0)
+    r.setdefault("thoi_gian_ms", {})["tong"] = round((time.perf_counter() - t0) * 1000, 2)
+    return r
+
+
+def _run_step(gw, payload, worker_id, executor, renew_every_s, exec_for, t0):
     key = payload["idempotency_key"]
     if getattr(gw, "backend", "") == "http":
         # Qua HTTP, việc tác nhân nhận được do nhiệm vụ trong token quyết định: phải gửi kèm đúng mã nhiệm vụ đã cấp
@@ -194,12 +202,14 @@ def run_step(gw, payload, worker_id, executor, renew_every_s=None, exec_for=None
             return {"status": "duplicate_" + st.lower() if st != "LEASED" else "duplicate_blocked",
                     "finished": st in DONE_STATES,
                     "task_id": sub["task_id"]}
+        nhan_ms = round((time.perf_counter() - t0) * 1000, 2)
         fn = executor if t["kind"] == payload["kind"] else (exec_for(t["kind"]) if exec_for else None)
         if fn is None:   # không tự làm hỏng việc của người khác: trả việc bằng fail có thử lại
             gw.fail(t["task_id"], worker_id, f"tác nhân không có module {t['kind']}", fence=t["fence"])
             continue
         r = _execute(gw, t, worker_id, fn, renew_every_s)
         if t["task_id"] == sub["task_id"]:
+            r["thoi_gian_ms"] = {"gui_den_nhan": nhan_ms}
             return r
     return {"status": "duplicate_blocked", "task_id": sub["task_id"]}
 
