@@ -102,6 +102,97 @@ def phan_loai(r: dict) -> dict:
     return {"nhom": nhom, "nang_luc": nl, "canh_bao": cb}
 
 
+# ---------- xử lý tổng thể theo quyết định HG 21/12/2026 01:37Z (chỉ là nhãn trong bảng mới, không đổi lệnh gốc) ----------
+LO_TOI_DA = 10
+_STOP = {"cfp", "plus", "the", "and", "for", "lane", "work", "link", "links", "team", "gate", "review", "batch", "chuan",
+         "cong", "theo", "cua", "trang", "thai", "evidence", "stable", "mcp", "cmp", "now"}
+
+
+def _bo_dau(t: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFD", t.replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in t if unicodedata.category(ch) != "Mn").lower()
+
+
+def _tu(t: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{4,}", _bo_dau(t)) if w not in _STOP}
+
+
+def link_mau(root: pathlib.Path) -> dict[str, set[str]]:
+    """Từ khoá của từng Link Mẫu đã xuất bản (search-index.json: tiêu đề + mô tả), chỉ đọc."""
+    f = root / "search-index.json"
+    if not f.is_file():
+        return {}
+    return {x["id"]: _tu(x["t"] + " " + x["d"]) for x in json.loads(f.read_text(encoding="utf-8"))["items"]}
+
+
+def ly_do_loai(x: dict, dai_dien: dict[str, str]) -> list[str]:
+    """Lý do đưa lệnh nhóm A ra khỏi hàng đợi thực thi đề xuất (lệnh gốc giữ nguyên)."""
+    ld = []
+    if dai_dien.get(x["_khoa"]) not in (None, x["id"]):
+        ld.append(f"trung: cùng đầu mối với {dai_dien[x['_khoa']]} (giữ lệnh cũ nhất làm đại diện)")
+    for c in x["canh_bao"]:
+        if "Cloud Run" in c:
+            ld.append("loi_thoi: " + c)
+        elif "không tự ACK" in c:
+            ld.append("vi_pham_58: " + c)
+        elif "cấp ID" in c or "quyền thường trực" in c or "token" in c:
+            ld.append("vuot_quyen: " + c)
+    return ld
+
+
+def du_phong(i: str, host: list[str]) -> list[str]:
+    """Team dự phòng cùng Chương, gần nhất trong cây ID (tiền tố chung dài nhất), tối đa 3."""
+    def chung(a: str, b: str) -> int:
+        n = 0
+        while n < min(len(a), len(b)) and a[n] == b[n]:
+            n += 1
+        return n
+    c = [h for h in host if h[0] == i[0] and h != i]
+    return sorted(c, key=lambda h: (-chung(h, i), len(h), h))[:3]
+
+
+def xu_ly_tong_the(res: list[dict], host: list[str], lm: dict[str, set[str]]) -> dict:
+    dai_dien: dict[str, str] = {}            # đầu mối → lệnh cũ nhất (đại diện); các lệnh sau cùng đầu mối là "trung"
+    for x in sorted(res, key=lambda x: (x["tiep_nhan_utc"], x["id"])):
+        dai_dien.setdefault(x["_khoa"], x["id"])
+    a = sorted((x for x in res if x["nhom"] == "A_co_id_chu_nha"), key=lambda x: (x["tiep_nhan_utc"], x["id"]))
+    df = collections.Counter(w for v in lm.values() for w in v)   # độ phổ biến từ khoá trên các Link Mẫu
+    hop_le, loai = [], []
+    for x in a:
+        ld = ly_do_loai(x, dai_dien)
+        x["loc_nhom_a"] = {"hop_le": not ld, "ly_do": ld}
+        (loai if ld else hop_le).append(x)
+    hop_le.sort(key=lambda x: (x["de_xuat"]["team"], x["tiep_nhan_utc"]))
+    lo = [{"lo": k + 1, "work_order": [x["id"] for x in hop_le[i:i + LO_TOI_DA]],
+           "team": sorted({x["de_xuat"]["team"] for x in hop_le[i:i + LO_TOI_DA]})}
+          for k, i in enumerate(range(0, len(hop_le), LO_TOI_DA))]
+    for x in (x for x in res if x["nhom"] == "B_co_id_chua_chu_nha"):
+        ung = {i: du_phong(i, host) for i in x["ids_co_trong_danh_muc"]}
+        x["doi_chieu_nhom_b"] = {
+            "ung_vien_du_phong": ung,
+            "nang_luc_can": x["nang_luc"] or ["chua_ro"],
+            "quyen_thuc_te": "chưa Team nào có quyền executor cho lệnh này; cấp theo nhiệm vụ khi HG duyệt",
+            "ly_do_loai": ly_do_loai(x, dai_dien)}
+    for x in (x for x in res if x["nhom"] == "D_chu_de_chung_khong_id"):
+        tu = _tu(x["dau_moi"])
+        # Khớp khi chung >= 2 từ khoá và ít nhất một từ hiếm (xuất hiện ở <= 5 Link Mẫu); điểm = tổng 1/df.
+        diem = sorted(((round(sum(1 / df[w] for w in tu & v), 3), k) for k, v in lm.items()
+                       if k in host and len(tu & v) >= 2 and min(df[w] for w in tu & v) <= 5),
+                      key=lambda t: (-t[0], len(t[1]), t[1]))[:3]
+        x["doi_chieu_nhom_d"] = {"ung_vien_chu_nha": [{"id": k, "diem": d, "tu_khop": sorted(tu & lm[k])}
+                                                       for d, k in diem],
+                                 "ket_luan": "có ứng viên, HG chọn" if diem else "để trống: không khớp Link Mẫu nào",
+                                 "ly_do_loai": ly_do_loai(x, dai_dien)}
+    return {"nhom_a": {"tong": len(a), "hop_le": len(hop_le), "loai_khoi_hang_doi": len(loai),
+                       "ly_do": dict(collections.Counter(l.split(":")[0] for x in loai for l in x["loc_nhom_a"]["ly_do"])),
+                       "lo_trinh_duyet": lo},
+            "nhom_b": {"tong": sum(x["nhom"] == "B_co_id_chua_chu_nha" for x in res)},
+            "nhom_d": {"tong": sum(x["nhom"] == "D_chu_de_chung_khong_id" for x in res),
+                       "co_ung_vien": sum(bool(x.get("doi_chieu_nhom_d", {}).get("ung_vien_chu_nha")) for x in res)},
+            "lich_su_giu_nguyen": True, "khong_dong_lenh": True, "khong_tu_ack": True, "khong_cap_id": True}
+
+
 def main(tsv: pathlib.Path, out: pathlib.Path, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     if out.exists() and any(out.iterdir()):
@@ -115,7 +206,7 @@ def main(tsv: pathlib.Path, out: pathlib.Path, now: datetime | None = None) -> d
         ids = ids_in(r["dau_moi"])
         ai = [a for a in AI_NGOAI if a in r["dau_moi"]]
         age = (now - datetime.fromisoformat(r["tiep_nhan_utc"].replace("Z", "+00:00"))).days
-        res.append({"id": r["id"], "dau_moi": r["dau_moi"], "ids_nhac": ids, "ids_co_trong_danh_muc": [i for i in ids if i in cat],
+        res.append({"id": r["id"], "dau_moi": r["dau_moi"], "tiep_nhan_utc": r["tiep_nhan_utc"], "ids_nhac": ids, "ids_co_trong_danh_muc": [i for i in ids if i in cat],
                     "ids_chu_nha": [i for i in ids if i in host], "ai_ngoai": ai, "tuoi_ngay": age,
                     "de_xuat": de_xuat(ids, cat, host), "trang_thai": "REVIEW_REQUIRED (chờ duyệt)",
                     "nguoi_nhan": None})
@@ -124,8 +215,11 @@ def main(tsv: pathlib.Path, out: pathlib.Path, now: datetime | None = None) -> d
         x.update(phan_loai(x))
         trung[re.sub(r"\s+", " ", x["dau_moi"].strip().lower())].append(x["id"])
     for x in res:
-        same = [i for i in trung[re.sub(r"\s+", " ", x["dau_moi"].strip().lower())] if i != x["id"]]
-        x["trung_dau_moi_voi"] = same
+        x["_khoa"] = re.sub(r"\s+", " ", x["dau_moi"].strip().lower())
+        x["trung_dau_moi_voi"] = [i for i in trung[x["_khoa"]] if i != x["id"]]
+    tong_the = xu_ly_tong_the(res, host, link_mau(ROOT.parents[1]))
+    for x in res:
+        x.pop("_khoa")
     bac = collections.Counter(x["de_xuat"]["bac"] for x in res)
     team = collections.Counter(x["de_xuat"]["team"] for x in res if x["de_xuat"]["team"])
     tom = {"so_work_order": len(res), "cho_duyet": len(res), "co_nguoi_nhan": 0,
@@ -137,7 +231,7 @@ def main(tsv: pathlib.Path, out: pathlib.Path, now: datetime | None = None) -> d
            "theo_nhom": dict(sorted(collections.Counter(x["nhom"] for x in res).items())),
            "theo_nang_luc": dict(sorted(collections.Counter(k for x in res for k in x["nang_luc"] or ["chua_ro"]).items())),
            "canh_bao": dict(collections.Counter(c for x in res for c in x["canh_bao"]).most_common()),
-           "co_dau_moi_trung": sum(bool(x["trung_dau_moi_voi"]) for x in res)}
+           "co_dau_moi_trung": sum(bool(x["trung_dau_moi_voi"]) for x in res), "xu_ly_tong_the": tong_the}
     (out / "phan_tich.json").write_text(json.dumps({"tom_tat": tom, "work_order": res}, ensure_ascii=False, indent=1),
                                         encoding="utf-8")
     with open(out / "phan_tich.csv", "w", newline="", encoding="utf-8") as f:
