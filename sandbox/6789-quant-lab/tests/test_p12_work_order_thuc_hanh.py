@@ -56,7 +56,7 @@ def test_work_order_classification_by_id_capability_and_warnings(tmp_path):
 
 def test_practice_146_hosts_1110_base_no_task_to_unreachable_team():
     rep = th.run(n_down=10)
-    assert rep["id_chu_nha"] == 146 and rep["viec_giao_duoc"] == 1110
+    assert rep["id_chu_nha"] == 146 + 3 and rep["viec_giao_duoc"] == 1110   # + 6776, 6789, 6788 (HG 05:22Z)
     assert rep["giao_cho_tac_nhan_mat_lien_lac"] == 0 and len(rep["mat_lien_lac_gia_lap"]) == 10
     assert rep["theo_chuong"] == {str(c): 111 for c in range(10)}
     assert rep["trang_thai_cuoi"]["REVIEWED_PASS"] == 1110 and rep["nhat_ky_toan_ven"] is True

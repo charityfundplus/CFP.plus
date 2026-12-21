@@ -676,7 +676,8 @@ def test_intro_page_505_alias(world, urls, monkeypatch):
     assert c.get("/505", follow_redirects=False).status_code in (307, 308)
     assert c.get("/505", follow_redirects=False).headers["location"] == "/505/"
     assert c.get("/trung-tam-tong-dieu-phoi/").text == r.text
-    assert not (root / "505").exists() and "505" not in hosts.eligible() and len(hosts.eligible()) == 146
+    # 505 chưa có nguồn Registry chính thức (unbound) nên không có trang ID; 146 + 3 trang ID HG 05:22Z = 149 chủ nhà
+    assert not (root / "505").exists() and "505" not in hosts.eligible() and len(hosts.eligible()) == 146 + 3
     for href in ("/69/", "/bo-tam-co-dong/", "/0123456789/", "/267/", "/_internal/ops/", "/_internal/office/",
                  "/_internal/forum/sieu-bo-doi/", "/_internal/catalog/"):
         assert c.get(href).status_code == 200, href
@@ -1021,7 +1022,8 @@ def test_registry_pages_nen_1110_and_van_phong_146(world):
     v = c.get("/van-phong-146/")
     assert v.status_code == 200 and "noindex" in v.text
     got = re.findall(r'data-host="([0-9]+)"', v.text)
-    assert len(got) == len(set(got)) == 146 and sorted(got, key=lambda x: (len(x), x)) == hosts.eligible()
+    assert len(got) == len(set(got)) == len(hosts.eligible()) == 146 + 3   # + 6776, 6789, 6788 (HG 05:22Z)
+    assert sorted(got, key=lambda x: (len(x), x)) == hosts.eligible()
     for i in got:
         assert f'href="/_internal/office/{i}/"' in v.text, i
     for p in ("/505/", "/0123456789/"):
@@ -1082,3 +1084,35 @@ def test_hub69_master_template_batches_are_proposals_only(world):
     for lo in r["lo"]:
         for t in lo["trang"]:
             assert c.get(t["website"]).status_code == 200, t
+
+
+def test_id_pages_6776_6789_6788_only_with_official_registry_source(world):
+    """HG 21/12/2026 05:22Z phương án 3: thêm trang ID hiện hữu theo nguồn Registry chính thức; ID thiếu nguồn không có
+    trang. 6776, 6789, 6788 (Chuyên trách, source_match, có mã điều phối HG) có trang, Link Mẫu, Văn Phòng, đủ điều kiện
+    chủ nhà; 505 (unbound), 58 (unbound), 4498 (không có trong Registry), 500 (review_overlap) không được sinh trang."""
+    import importlib.util
+    import json as _json
+    import subprocess
+    from pathlib import Path
+    from services.forum import hosts
+    root = Path(__file__).resolve().parents[2]
+    c = _anon(world)
+    for i, ten in (("6776", "Siêu Phần Mềm"), ("6789", "Siêu Lượng Tử"), ("6788", "Siêu Trí Tuệ")):
+        r = c.get(f"/{i}/")
+        assert r.status_code == 200 and ten in r.text and 'data-id-nguon="source_match"' in r.text, i
+        assert f'href="/_internal/linkmau/{i}/"' in r.text and "LIVE: NO" in r.text and i in hosts.eligible()
+        assert 'data-testid="hub69-san-pham"' in r.text                       # một cấu hình theo ID (Lô 10)
+    for i in ("505", "58", "4498", "500"):
+        assert not (root / i / "index.html").exists(), i
+    spec = importlib.util.spec_from_file_location("brp", root / "scripts" / "build_registry_pages.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    cov = subprocess.run(["git", "-C", str(root), "show",
+                          "28eeb03:research/quantum-vault/evidence/6789-registry-coverage.json"],
+                         capture_output=True).stdout
+    if not cov:
+        pytest.skip("cần commit 28eeb03 trong kho để đọc Registry 1,558")
+    rec = _json.loads(cov)["records"]
+    for i in ("505", "58", "4498", "500"):
+        with pytest.raises(SystemExit):
+            m.trang_id(i, rec)

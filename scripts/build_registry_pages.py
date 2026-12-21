@@ -189,6 +189,43 @@ def van_phong_146() -> str:
                 f"Văn Phòng {len(ids)} ID chủ nhà", "Mỗi ID chủ nhà có trang và Văn Phòng riêng trong Sandbox.", body)
 
 
+# Trang ID theo HG 21/12/2026 05:22Z (phương án 3): chỉ ID hiện hữu có nguồn Registry chính thức (source_match) và có
+# mã điều phối Human Governance trong config/governance_codes.json. ID thiếu nguồn (505, 58, 4498, 500 …) KHÔNG sinh trang.
+ID_PAGES = ("6776", "6789", "6788")
+GOV_CODES = ROOT / "sandbox" / "6789-quant-lab" / "config" / "governance_codes.json"
+BRANCH_MARK = {"6789": "⚛", "6788": "🤖", "6776": "⚙"}
+
+
+def trang_id(i: str, rec: dict) -> str:
+    r = rec.get(i)
+    if r is None or r["status"] != "source_match":
+        raise SystemExit(f"{i}: không có nguồn Registry chính thức (source_match), không sinh trang")
+    gov = json.loads(GOV_CODES.read_text(encoding="utf-8"))["codes"].get(i)
+    if not gov:
+        raise SystemExit(f"{i}: không có mã điều phối Human Governance")
+    ten = gov.split(" • ")[0]
+    nguon = [x.split(":", 1)[1] if ":" in x else x for x in r["sources"]]
+    c = r["chapter"]
+    others = "".join(f'<a href="/{e(b)}/">{e(b)} {e(BRANCH_MARK[b])}</a> ' for b in ID_PAGES if b != i)
+    body = f"""<section class="section panel" data-id-nguon="{e(r['status'])}"><h2>Định danh theo Registry</h2>
+<dl><dt>ID Số</dt><dd>{e(i)}</dd><dt>Vai trong Registry</dt><dd>{e(", ".join(r["roles"]))}</dd>
+<dt>Chương</dt><dd><a href="/{e(c)}/">Chương {e(c)} • {e(CHAPTER[c])}</a></dd><dt>Nhóm</dt><dd>{e(r["group"])}</dd>
+<dt>Nguồn Registry</dt><dd>{e("; ".join(nguon))} ({e(STATUS[r["status"]])})</dd>
+<dt>Mã điều phối Human Governance</dt><dd>{e(gov)}</dd></dl></section>
+<section class="section"><h2>Siêu Bộ Tam • ba nhánh ngang quyền</h2><p>{e(i)} {e(BRANCH_MARK.get(i, ""))} là một nhánh của Siêu Bộ Tam,
+ngang quyền với {others}. Quyết định chung cần đủ 3/3 nhánh.</p></section>
+<section class="section"><h2>Team chủ nhà • Link Mẫu • Văn Phòng</h2><div class="chapter-grid">
+<a class="chapter-card" href="/_internal/linkmau/{e(i)}/"><strong>Link Mẫu {e(i)}</strong><small>danh mục công trình</small></a>
+<a class="chapter-card" href="/_internal/office/{e(i)}/"><strong>Văn Phòng {e(i)}</strong><small>10 Link Con</small></a>
+<div class="chapter-card" data-sbt="CHUA_KICH_HOAT"><strong>SBT • Team chủ nhà</strong><small>có trang nên đủ điều kiện làm chủ
+nhà; bản ghi SBT, Team, nhiệm vụ và tác nhân chờ Human Governance, kiểm tại /sbt-api/sbt/kich-hoat/{e(i)}</small></div></div>
+<p><strong>Listed ≠ Authorized ≠ Active.</strong> Chưa kích hoạt, Worker TẮT, không cấp ID mới. LIVE: NO.</p></section>"""
+    return page(f"{i} • {ten} • CFP+ (Sandbox)", f"CFP+ {i} • {ten} • {', '.join(r['roles'])} • Chương {c} • Nhóm "
+                f"{r['group']} • theo Registry 1,558.", f"ID {i} • {NOTE}", f"{i} {BRANCH_MARK.get(i, '')} {ten}".strip(),
+                f"<strong>{e(', '.join(r['roles']))} • Chương {e(c)} • Nhóm {e(r['group'])}</strong> • theo Registry 1,558 và "
+                "mã điều phối Human Governance.", body)
+
+
 def outputs(rec: dict) -> dict[pathlib.Path, str]:
     out = {}
     for c in (str(d) for d in range(10)):
@@ -199,12 +236,19 @@ def outputs(rec: dict) -> dict[pathlib.Path, str]:
     out[ROOT / "tong-team-111" / "index.html"] = tong_team(rec)
     out[ROOT / "team-ngay-366" / "index.html"] = team_ngay(rec)
     out[ROOT / "nen-1110" / "index.html"] = nen_1110(rec)
+    for i in ID_PAGES:
+        out[ROOT / i / "index.html"] = trang_id(i, rec)
     out[ROOT / "van-phong-146" / "index.html"] = van_phong_146()
     return out
 
 
 if __name__ == "__main__":
     rec = load(pathlib.Path(sys.argv[1]))
+    if "--check" not in sys.argv:          # trang ID ghi trước: trang khác (Tổng Team, Văn Phòng chủ nhà) đọc chúng
+        for i in ID_PAGES:
+            f = ROOT / i / "index.html"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(trang_id(i, rec), encoding="utf-8")
     bad = []
     for f, s in outputs(rec).items():
         if "--check" in sys.argv:
@@ -215,4 +259,4 @@ if __name__ == "__main__":
             f.write_text(s, encoding="utf-8")
     if bad:
         sys.exit("lệch với Registry: " + ", ".join(bad))
-    print("đã kiểm" if "--check" in sys.argv else "đã ghi", 14, "trang")
+    print("đã kiểm" if "--check" in sys.argv else "đã ghi", len(outputs(rec)), "trang")

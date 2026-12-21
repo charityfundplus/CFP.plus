@@ -53,7 +53,8 @@ def env(tmp_path):
 
 # ---------- Registry ----------
 def test_registry_sources(registry):
-    assert registry["6789"] == "directive" and registry["87783"] == "directive"
+    assert registry["87783"] == "directive" and registry["87788"] == "directive"
+    assert registry["6789"] == "repo"        # có trang ID theo Registry từ 21/12/2026 05:22Z (HG phương án 3)
     assert registry["6984"] == "repo"
 
 

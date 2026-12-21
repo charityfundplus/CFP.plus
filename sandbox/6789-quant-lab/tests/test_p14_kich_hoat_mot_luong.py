@@ -81,3 +81,13 @@ def test_store_or_gateway_read_error_is_reported_not_shown_as_missing_record(tmp
     assert c.get("/sbt/kich-hoat/tong-team/368", headers=OP).status_code == 503
     monkeypatch.setattr(app.state.gw3, "workers", lambda: (_ for _ in ()).throw(RuntimeError("gw")))
     assert c.get("/sbt/kich-hoat/368", headers=OP).status_code == 503
+
+
+def test_6776_6789_6788_pages_make_them_host_eligible(tmp_path):
+    """HG 21/12/2026 05:22Z: trang ID 6776, 6789, 6788 theo Registry → điều kiện chủ nhà của bảng kích hoạt đạt.
+    Phần SBT, Team, nhiệm vụ, tác nhân, cổng HG vẫn chưa: không miễn điều kiện nghiệm thu."""
+    app, c = _app(tmp_path)
+    for i in ("6776", "6789", "6788"):
+        d = _dk(c.get(f"/sbt/kich-hoat/{i}", headers=OP).json())
+        assert d["id_hien_huu"]["dat"] and d["chu_nha"]["dat"], i
+        assert not d["sbt_3_nhanh"]["dat"] and not d["cong_hg"]["dat"]

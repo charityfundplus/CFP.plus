@@ -30,7 +30,8 @@ def test_same_rule_as_backend_export():
     assert {r["id"] for r in rows if r["co_the_lam_chu_nha"]} == set(hosts.eligible())
     assert m.HG_HOST_NO_PAGE == hosts.HG_HOST_NO_PAGE
     e = hosts.eligible()
-    assert len(e) == 146 and {"368", "691181", "691121", "69"} <= set(e)
+    # 146 chủ nhà trước 21/12/2026 05:22Z + 3 trang ID theo HG phương án 3 (6776, 6789, 6788: có nguồn Registry)
+    assert len(e) == 146 + 3 and {"368", "691181", "691121", "69", "6776", "6789", "6788"} <= set(e)
     assert "69115" not in e and "99999999" not in e                       # dải xung đột / ID không có
 
 
@@ -68,7 +69,7 @@ def test_open_offices_for_hosts_governance_only(w):
 
 def test_hosts_list_separates_eligible_from_opened(w):
     h = w["gov"].get("/api/office/hosts").json()
-    assert h["eligible"] == 146 and h["with_office"] == 2
+    assert h["eligible"] == 146 + 3 and h["with_office"] == 2          # + 6776, 6789, 6788 (HG 21/12/2026 05:22Z)
     by = {r["id"]: r for r in h["hosts"]}
     assert by["368"]["office"] and by["368"]["office_link"] == "/_internal/office/368/" and not by["368"]["has_page"]
     assert by["69"]["office"] is False and by["69"]["office_link"] is None and by["69"]["sandbox_link"] == "/69/"
