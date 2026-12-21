@@ -48,6 +48,19 @@ class Gw3TaskIn(BaseModel):
     idem_key: str | None = Field(default=None, max_length=128)
     branch: str | None = Field(default=None, pattern="^(6789|6788|6776)$")
     mission_key: str = Field(default="", max_length=36)
+    # Yêu cầu cho kiểm tra trước khi giao (HG 21/12/2026 00:38Z); bỏ trống thì payload giữ y như cũ.
+    can: list[str] = Field(default_factory=list, max_length=16)
+    tai_nguyen: dict[str, float] = Field(default_factory=dict, max_length=8)
+
+
+class Gw3HeartbeatIn(BaseModel):
+    tai_nguyen: dict[str, float] = Field(default_factory=dict, max_length=16)
+
+
+class Gw3AcceptIn(BaseModel):
+    worker_id: str
+    fence: int = Field(ge=1)
+    ly_do: str = Field(default="", max_length=200)
 
 
 class Gw3RenewIn(BaseModel):
@@ -105,6 +118,12 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
                   migrate=gw3_migrate,   # ADDENDUM 01: tài khoản vận hành quyền tối thiểu → gw3_migrate=False
                   han_muc=han_muc)       # hạn mức SBT/nhánh/Team (None = không giới hạn); báo qua /gw3/status
     app.state.gw3 = gw                                      # cho lớp điều phối/tự giám sát (cfpq.ops), chỉ tham chiếu
+    from .gw3.dispatch import Dispatcher
+    disp = Dispatcher(gw, hb_ttl_s=float(os.environ.get("CFPQ_DIEU_PHOI_HB_TTL_S", "15")),
+                      accept_s=min(float(os.environ.get("CFPQ_DIEU_PHOI_ACCEPT_S", "10")), gw.lease_s),
+                      # vòng nền theo giây, chỉ bật khi tác nhân đầu tiên gửi nhịp tim; 0 = chỉ theo sự kiện
+                      chu_ky_s=float(os.environ.get("CFPQ_DIEU_PHOI_CHU_KY_S", "1")))
+    app.state.gw3_dispatch = disp
 
     def auth(authorization: str = Header(default="")) -> None:
         if not token:
@@ -264,7 +283,41 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
             if mi["sbt_id"] != body.owner_sbt:
                 raise HTTPException(409, "Nhiệm vụ không thuộc Siêu Bộ Tam này")
             payload["mission_key"] = body.mission_key
-        return _g(gw.submit, body.kind, body.owner_sbt, payload, body.idem_key, body.branch)
+        if body.can:
+            payload["can"] = sorted(set(body.can))
+        if body.tai_nguyen:
+            payload["tai_nguyen"] = body.tai_nguyen
+        r = _g(gw.submit, body.kind, body.owner_sbt, payload, body.idem_key, body.branch)
+        disp.tick()                                   # điều phối ngay khi nhận việc, không chờ chu kỳ
+        return r
+
+    # ---------- giao việc chủ động theo giây (HG 21/12/2026 00:38Z) ----------
+    @app.post("/gw3/workers/{worker_id}/heartbeat")
+    def gw3_heartbeat(worker_id: str, body: Gw3HeartbeatIn, p=Depends(who("execute_approved"))) -> dict:
+        """Nhịp tim của tác nhân (mỗi vài giây): báo tài nguyên, nhận hộp việc (việc được giao + phản hồi kiểm chứng).
+        Quyền nhiệm vụ lấy từ token của chính tác nhân; không cấp quyền mới."""
+        _same(p, worker_id)
+        return _g(disp.heartbeat, worker_id, body.tai_nguyen, None if p is None else _exec_missions(p))
+
+    @app.post("/gw3/tasks/{task_id}/accept")
+    def gw3_accept(task_id: str, body: Gw3AcceptIn, p=Depends(who("execute_approved"))) -> dict:
+        _same(p, body.worker_id)
+        _role_on_task(p, "executor", task_id)
+        return _g(disp.accept, task_id, body.worker_id, body.fence)
+
+    @app.post("/gw3/tasks/{task_id}/decline")
+    def gw3_decline(task_id: str, body: Gw3AcceptIn, p=Depends(who("execute_approved"))) -> dict:
+        _same(p, body.worker_id)
+        _role_on_task(p, "executor", task_id)
+        return _g(disp.decline, task_id, body.worker_id, body.fence, body.ly_do)
+
+    @app.get("/gw3/dieu-phoi")
+    def gw3_dispatch_status(p=Depends(who("read", operator_ok=True))) -> dict:
+        return disp.report()
+
+    @app.post("/gw3/dieu-phoi/tick")
+    def gw3_dispatch_tick(p=Depends(who("execute_approved", operator_ok=True))) -> dict:
+        return _g(disp.tick)
 
     @app.post("/gw3/workers/{worker_id}/run-once")
     def gw3_run_once(worker_id: str, p=Depends(who("execute_approved"))) -> dict:

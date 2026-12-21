@@ -31,6 +31,7 @@ from tests.test_sbt_gw3 import *  # noqa: E402,F401,F403
 from tests.test_p6c_gw3_batch import *  # noqa: E402,F401,F403  (24.900 việc theo lô < 60s, chạy trên PG)
 from tests.test_p9_gw3_lease_renew import *  # noqa: E402,F401,F403  (gia hạn lease, chống thực thi lại, 20/12)
 from tests.test_p11_gw3_han_muc import *  # noqa: E402,F401,F403  (hạn mức SBT/nhánh/Team, 20/12)
+from tests.test_p12_gw3_dispatch import *  # noqa: E402,F401,F403  (giao việc chủ động theo giây, 21/12)
 
 # Bài 24.900 việc < 60 giây giữ nguyên, chạy trên SQLite (tests/test_sbt_gw3.py). Trên PostgreSQL
 # mỗi lệnh là một lượt mạng nên thời gian phụ thuộc độ trễ, không phải thuật toán; không hạ ngưỡng

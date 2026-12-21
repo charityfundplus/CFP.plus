@@ -118,7 +118,8 @@ def _pg_rows(cursor):
 
 
 class _Result:
-    def __init__(self, rows):
+    def __init__(self, rows, rowcount: int = -1):
+        self.rowcount = rowcount      # số dòng UPDATE/DELETE chạm tới (-1 nếu không áp dụng)
         self._rows = list(rows)
 
     def fetchone(self):
@@ -180,9 +181,9 @@ class _DB:
     def _run(self, sql: str, params=()):
         if self.pg:
             cur = self.conn.execute(sql.replace("?", "%s"), tuple(params) if params else None)
-            return _Result(cur.fetchall() if cur.description else [])
+            return _Result(cur.fetchall() if cur.description else [], getattr(cur, "rowcount", -1))
         cur = self.conn.execute(sql, params)
-        return _Result(cur.fetchall() if cur.description else [])
+        return _Result(cur.fetchall() if cur.description else [], getattr(cur, "rowcount", -1))
 
     def execute(self, sql: str, params=()):
         word = sql.strip().upper()
@@ -1043,6 +1044,96 @@ class Gateway3:
             self.db.execute("ROLLBACK")
             raise
         return n
+
+    # ---------- giao chủ động (HG 21/12/2026 00:38Z: Gateway chọn tác nhân, kiểm tra trước khi giao) ----------
+    def touch(self, worker_id: str) -> bool:
+        """Nhịp tim: cập nhật last_seen (không ghi kiểm toán để nhịp tim theo giây không làm phình nhật ký)."""
+        n = self.db.execute("UPDATE workers SET last_seen=? WHERE worker_id=?", (self.clock(), worker_id)).rowcount
+        return bool(n)
+
+    def workers(self) -> list[dict]:
+        """Chỉ đọc: tác nhân đã đăng ký + số lease đang giữ (cho bộ giao việc và giám sát)."""
+        rows = self.db.execute("SELECT w.*, (SELECT COUNT(*) FROM tasks t WHERE t.status='LEASED' AND "
+                               "t.lease_owner=w.worker_id) AS held FROM workers w ORDER BY w.worker_id").fetchall()
+        return [{**dict(r), "capabilities": json.loads(r["capabilities"])} for r in rows]
+
+    def queued(self, limit: int = 100) -> list[dict]:
+        """Chỉ đọc: việc QUEUED đã tới giờ chạy, cũ nhất trước."""
+        rows = self.db.execute("SELECT * FROM tasks WHERE status='QUEUED' AND not_before<=? "
+                               "ORDER BY created, task_id LIMIT ?", (self.clock(), max(1, min(int(limit), 1000))))
+        return [{**dict(r), "payload": json.loads(r["payload"])} for r in rows]
+
+    def assign(self, task_id: str, worker_id: str, accept_s: float, meta: dict | None = None) -> dict | None:
+        """Giao một việc QUEUED cho đúng một tác nhân đã qua kiểm tra trước khi giao. Nguyên tử: việc đã bị nhận
+        hoặc chưa tới giờ → None. Lease ngắn accept_s: tác nhân phải xác nhận nhận việc (accept), nếu không bộ giao
+        việc thu hồi và giao Team dự phòng. Ghi TASK_LEASED (để hạn mức đếm đúng) kèm dấu dispatched."""
+        self._tx()
+        try:
+            w = self.db.execute("SELECT * FROM workers WHERE worker_id=?", (worker_id,)).fetchone()
+            if not w:
+                raise GatewayError("Tác nhân chưa đăng ký")
+            now = self.clock()
+            row = self.db.execute("SELECT * FROM tasks WHERE task_id=? AND status='QUEUED' AND not_before<=?",
+                                  (task_id, now)).fetchone()
+            if not row:
+                self.db.execute("COMMIT")
+                return None
+            fence = row["fence"] + 1
+            until = now + accept_s
+            self.db.execute("UPDATE tasks SET status='LEASED', lease_owner=?, lease_until=?, executor=?, "
+                            "executor_sbt=?, updated=?, fence=? WHERE task_id=? AND status='QUEUED'",
+                            (worker_id, until, worker_id, w["sbt_id"], now, fence, task_id))
+            self._audit("TASK_LEASED", task_id, {"worker_id": worker_id, "sbt_id": w["sbt_id"], "lease_until": until,
+                                                 "fence": fence, "dispatched": True, **(meta or {})})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return {**dict(row), "payload": json.loads(row["payload"]), "status": "LEASED", "fence": fence,
+                "lease_until": until, "executor": worker_id, "executor_sbt": w["sbt_id"]}
+
+    def accept(self, task_id: str, worker_id: str, fence: int | None) -> dict:
+        """Tác nhân xác nhận đã nhận việc được giao: lease đổi sang thời hạn chạy đầy đủ (lease_s)."""
+        self._tx()
+        try:
+            self._own_lease(task_id, worker_id, fence)
+            until = self.clock() + self.lease_s
+            self.db.execute("UPDATE tasks SET lease_until=?, updated=? WHERE task_id=?", (until, self.clock(), task_id))
+            self._audit("TASK_ACCEPTED", task_id, {"worker_id": worker_id, "fence": fence, "lease_until": until})
+            self.db.execute("COMMIT")
+        except _StaleFence as e:
+            self.db.execute("ROLLBACK")
+            self._reject_stale(task_id, worker_id, fence, e.current)
+        except _NotLeaseHolder as e:
+            self.db.execute("ROLLBACK")
+            self._reject_not_holder(task_id, worker_id, fence, e.reason)
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return {"task_id": task_id, "lease_until": until, "fence": fence}
+
+    def release(self, task_id: str, worker_id: str, fence: int, reason: str) -> bool:
+        """Trả việc chưa thực hiện về hàng đợi KHÔNG tính lượt thử (tác nhân từ chối hoặc không xác nhận kịp).
+        Chỉ đúng chủ lease và đúng fence; fence tăng ở lần giao sau nên kết quả muộn của lần này bị từ chối."""
+        self._tx()
+        try:
+            n = self.db.execute("UPDATE tasks SET status='QUEUED', lease_owner=NULL, lease_until=NULL, updated=? "
+                                "WHERE task_id=? AND status='LEASED' AND lease_owner=? AND fence=?",
+                                (self.clock(), task_id, worker_id, fence)).rowcount
+            if n:
+                self._audit("TASK_RELEASED", task_id, {"worker_id": worker_id, "fence": fence, "reason": reason[:200]})
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
+        return bool(n)
+
+    def feedback(self, worker_id: str, limit: int = 50) -> list[dict]:
+        """Phản hồi hai chiều: kết quả kiểm chứng độc lập của các việc tác nhân này đã thực hiện (mới nhất trước)."""
+        rows = self.db.execute("SELECT r.task_id, r.reviewer_sbt, r.verdict, r.note, r.ts, t.status FROM reviews r "
+                               "JOIN tasks t ON t.task_id=r.task_id WHERE t.executor=? ORDER BY r.ts DESC LIMIT ?",
+                               (worker_id, max(1, min(int(limit), 500))))
+        return [dict(r) for r in rows]
 
     # ---------- kiểm duyệt độc lập ----------
     def review(self, task_id: str, reviewer_worker: str, verdict: str, note: str = "") -> str:
