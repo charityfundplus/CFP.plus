@@ -4,7 +4,7 @@ import json, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def serve(gw, token, missions=None):
+def serve(gw, token, missions=None, disp=None):
     """missions: tập mã nhiệm vụ của token (như _exec_missions của api.py); None = không giới hạn."""
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -37,6 +37,12 @@ def serve(gw, token, missions=None):
                     return self._send(200, {"status": "REVIEW_REQUIRED"})
                 if method == "POST" and parts[:2] == ["gw3", "tasks"] and parts[3:] == ["renew"]:
                     return self._send(200, gw.renew(parts[2], body["worker_id"], fence=body["fence"]))
+                if disp is not None and method == "POST" and parts[:2] == ["gw3", "workers"] and parts[3:] == ["heartbeat"]:
+                    return self._send(200, disp.heartbeat(parts[2], body.get("tai_nguyen"), missions))
+                if disp is not None and method == "POST" and parts[:2] == ["gw3", "tasks"] and parts[3:] == ["accept"]:
+                    return self._send(200, disp.accept(parts[2], body["worker_id"], body["fence"]))
+                if disp is not None and method == "POST" and parts[:2] == ["gw3", "tasks"] and parts[3:] == ["decline"]:
+                    return self._send(200, disp.decline(parts[2], body["worker_id"], body["fence"], body.get("ly_do", "")))
                 if method == "GET" and parts[:2] == ["gw3", "tasks"] and len(parts) == 3:
                     return self._send(200, gw.task(parts[2]))
                 return self._send(404, {"detail": "không có đường"})

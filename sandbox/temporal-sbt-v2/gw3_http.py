@@ -66,3 +66,17 @@ class GatewayHttp:
 
     def task(self, task_id):
         return self._req("GET", f"/gw3/tasks/{urllib.parse.quote(task_id)}")
+
+    # ---------- chế độ nhận đẩy (Backend Lô 7, cfpq/gw3/dispatch.py) ----------
+    def heartbeat(self, worker_id, tai_nguyen=None):
+        """Nhịp tim mỗi vài giây: báo tài nguyên, nhận hộp việc (việc được giao + phản hồi kiểm chứng)."""
+        return self._req("POST", f"/gw3/workers/{urllib.parse.quote(worker_id)}/heartbeat",
+                         {"tai_nguyen": {k: float(v) for k, v in (tai_nguyen or {}).items()}})
+
+    def accept(self, task_id, worker_id, fence):
+        return self._req("POST", f"/gw3/tasks/{urllib.parse.quote(task_id)}/accept",
+                         {"worker_id": worker_id, "fence": int(fence)})
+
+    def decline(self, task_id, worker_id, fence, ly_do=""):
+        return self._req("POST", f"/gw3/tasks/{urllib.parse.quote(task_id)}/decline",
+                         {"worker_id": worker_id, "fence": int(fence), "ly_do": str(ly_do)[:200]})

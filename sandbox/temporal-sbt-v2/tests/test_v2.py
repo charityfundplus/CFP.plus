@@ -385,6 +385,93 @@ class TestGateway3Bridge(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-1000:])
         self.assertIn("KET QUA: DAT", r.stdout)
 
+    def _disp(self, gw):
+        import sys as _s
+        if not hasattr(gw, "touch"):
+            self.skipTest("Gateway 3.0 chưa có bộ giao việc (cần Backend Lô 7 1ec7334)")
+        from cfpq.gw3.dispatch import Dispatcher
+        return Dispatcher(gw, hb_ttl_s=60, accept_s=10)
+
+    def test_nhan_viec_theo_quyen_tu_choi_thi_chuyen_tuyen(self):
+        # Chỉ đạo 21/12 01:32Z: tự nhận việc theo quyền, tự chuyển tuyến (bộ giao việc Lô 7 của Backend), không trùng.
+        import nhan_viec as nv, checkpoint as cp
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg); disp = self._disp(gw)
+            gw.register_worker("w-lenovo", "6776", "6776", ["selftest", "viec_la"], max_leases=1)
+            gw.register_worker("w-du-phong", "6789", "6789", ["selftest", "viec_la"], max_leases=1)
+            dem = []
+            ok = lambda p, s: dem.append(p) or {"all_checks_pass": True}
+            cong = nv.CongTrongTienTrinh(disp)
+            nk = cp.NhatKy(os.path.join(d, "ck.jsonl"))
+            lenovo = nv.NhanViec(cong, "w-lenovo", lambda k: ok if k == "selftest" else None,
+                                 tai_nguyen=lambda: {"ram_trong_gb": 8.0}, nhat_ky=nk)
+            du_phong = nv.NhanViec(cong, "w-du-phong", lambda k: ok, tai_nguyen=lambda: {"ram_trong_gb": 8.0})
+            lenovo.mot_nhip(); du_phong.mot_nhip()                           # hai tác nhân báo còn sống
+            t1 = disp.submit("selftest", "6776", {"mission_key": "m1", "params": {}, "seed": 1}, idem_key="nv-1")
+            r1 = lenovo.mot_nhip()
+            self.assertEqual([(x["viec"], x["status"]) for x in r1], [("thuc_thi", "REVIEW_REQUIRED")])
+            self.assertEqual(gw.task(t1["task_id"])["executor"], "w-lenovo")   # chủ nhà nhận
+            t2 = disp.submit("viec_la", "6776", {"mission_key": "m2", "params": {}, "seed": 2}, idem_key="nv-2")
+            r2 = lenovo.mot_nhip()
+            self.assertEqual((r2[0]["viec"], r2[0]["ly_do"], r2[0]["sau"]), ("tu_choi", "máy này không có module viec_la", "w-du-phong"))
+            r3 = du_phong.mot_nhip()
+            self.assertEqual([x["status"] for x in r3], ["REVIEW_REQUIRED"])
+            self.assertEqual((gw.task(t2["task_id"])["executor"], len(dem)), ("w-du-phong", 2))   # chuyển tuyến, không trùng
+            self.assertEqual(lenovo.mot_nhip(), [])                             # không nhận lại việc đã xong
+            self.assertEqual([x["trang_thai"] for x in nk.doc()],
+                             ["da_nhan", "REVIEW_REQUIRED", "tu_choi_chuyen_tuyen"])
+            thieu_ram = nv.NhanViec(cong, "w-lenovo", lambda k: ok, tai_nguyen=lambda: {"ram_trong_gb": 0.5})
+            disp.submit("selftest", "6776", {"mission_key": "m3", "params": {}, "seed": 3}, idem_key="nv-3")
+            self.assertEqual(thieu_ram.mot_nhip()[0]["ly_do"], "RAM còn trống không đủ")
+            chi_m9 = nv.NhanViec(cong, "w-du-phong", lambda k: ok, nhiem_vu={"m9"}, tai_nguyen=lambda: {"ram_trong_gb": 8.0})
+            self.assertEqual(chi_m9.mot_nhip()[0]["ly_do"], "nhiệm vụ ngoài quyền tại máy")
+            # 87783 (0018): máy không báo RAM thì tự đo; đo không được thì từ chối, không nhận mù
+            import worker_pool as wp
+            goc = wp.ram_trong_gb
+            try:
+                hai = [nv.NhanViec(cong, w, lambda k: ok, tai_nguyen=lambda: {}) for w in ("w-lenovo", "w-du-phong")]
+                nhip = lambda: [x.get("ly_do") for m in hai for x in m.mot_nhip()]
+                wp.ram_trong_gb = lambda: 0.4
+                t4 = disp.submit("selftest", "6776", {"mission_key": "m4", "params": {}, "seed": 4}, idem_key="nv-4")
+                self.assertEqual(set(nhip()), {"RAM còn trống không đủ"})
+                self.assertEqual(gw.task(t4["task_id"])["status"], "QUEUED")          # không máy nào nhận mù
+                def hong(): raise OSError("không đọc được")
+                wp.ram_trong_gb = hong
+                disp.submit("selftest", "6776", {"mission_key": "m5", "params": {}, "seed": 5}, idem_key="nv-5")
+                self.assertEqual(set(nhip()), {"không đo được RAM còn trống"})
+            finally:
+                wp.ram_trong_gb = goc
+
+    def test_bao_cao_bang_phan_mem(self):
+        import bao_cao as bc, giam_sat as gs, json as js
+        with tempfile.TemporaryDirectory() as d:
+            so = gs.SoGhi(d)
+            mau = lambda luc, ok: {"luc": luc, "api": {"ok": ok, "duong_dan": {"/api/health": {"ok": ok, "ms": 20.0}}},
+                                   "temporal": {"ok": True}, "hang_doi": {"ok": None}}
+            for i, ok in enumerate([True, False, False, True, False]):
+                so.ghi(mau(f"2026-12-21T01:00:{i:02d}Z", ok))
+            so.gop()
+            import calendar, time as _t
+            now = calendar.timegm(_t.strptime("2026-12-21T02:00:00Z", "%Y-%m-%dT%H:%M:%SZ"))
+            r = bc.tao(d, 24, now=now)
+            self.assertEqual((r["so_chu_ky"], r["su_co"], r["dang_loi"], r["chua_do"], r["si_ai"]),
+                             (5, 3, ["api"], ["hang_doi"], False))
+            self.assertEqual(r["ty_le_dat_pct"]["api"], 40.0)
+            self.assertIn("Đang lỗi: api", bc.md(r))
+            with open(os.path.join(d, "su-co.jsonl"), "ab") as f:
+                f.write("{\"luc\": \"2026-12-21T01:5".encode() + "à".encode()[:1])  # dòng hỏng giữa ký tự
+            self.assertEqual(bc.tao(d, 24, now=now)["su_co"], 3)
+
+    def test_goi_cai_mot_lenh_powershell(self):
+        import shutil, subprocess
+        pw = shutil.which("pwsh")
+        if not pw:
+            self.skipTest("máy này không có pwsh")
+        r = subprocess.run([pw, "-NoProfile", "-File", os.path.join(BASE, "windows", "test-mot-lenh.ps1")],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+        self.assertIn("KET QUA: DAT", r.stdout)
+
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
         with tempfile.TemporaryDirectory() as d:
@@ -507,6 +594,60 @@ class TestHttp(unittest.TestCase):
         os.environ["CFP_GW3_TOKEN"] = "tok-kiem-thu"
     def tearDown(self):
         self.srv.shutdown(); os.environ.pop("CFP_GW3_TOKEN", None)
+
+    def test_nhan_viec_qua_http_heartbeat_accept(self):
+        import nhan_viec as nv, fake_gw3_http
+        if not hasattr(self.inner, "touch"):
+            self.skipTest("Gateway 3.0 chưa có bộ giao việc (cần Backend Lô 7)")
+        from cfpq.gw3.dispatch import Dispatcher
+        disp = Dispatcher(self.inner, hb_ttl_s=60, accept_s=10)
+        srv = fake_gw3_http.serve(self.inner, "tok-kiem-thu", missions={"nv-1"}, disp=disp)
+        try:
+            self.cfg["gw3"]["url"] = f"http://127.0.0.1:{srv.server_address[1]}"
+            g = gw3_bridge.open_gateway(self.cfg, _loopback_kiem_thu=True)
+            gw3_bridge.register(self.cfg, g, "h-push", ["selftest"])
+            w = nv.NhanViec(g, "h-push", lambda k: (lambda p, s: {"all_checks_pass": True}),
+                            tai_nguyen=lambda: {"ram_trong_gb": 8.0, "cpu_pct": 12.5})
+            self.assertEqual(w.mot_nhip(), [])                                   # nhịp tim đầu, chưa có việc
+            disp.submit("selftest", OWNER, {"mission_key": "nv-1", "params": {}, "seed": 1}, idem_key="h-1")
+            r = w.mot_nhip()
+            self.assertEqual([x["status"] for x in r], ["REVIEW_REQUIRED"])
+            disp.submit("selftest", OWNER, {"mission_key": "khac", "params": {}, "seed": 2}, idem_key="h-2")
+            self.assertEqual(w.mot_nhip(), [])                                    # token không có nhiệm vụ đó: không được giao
+        finally:
+            srv.shutdown()
+
+    def test_luong_that_ba_khoa_va_chay_khi_duoc_duyet(self):
+        import chay_luong_that as ct, fake_gw3_http
+        cfg = load_config()
+        _, ld = ct.kiem_khoa(cfg, [], env={})
+        self.assertEqual(len(ld), 4)                                             # mặc định: từ chối đủ bốn lý do
+        cfg2 = load_config(); cfg2["observe_only"] = False; cfg2["gw3"]["url"] = "https://" + gw3_bridge.GW3_HOST
+        self.assertEqual(ct.kiem_khoa(cfg2, ["--duyet", "HG-THU-1"], env={"CFP_GW3_TOKEN": "x"}), ("HG-THU-1", []))
+        self.assertTrue(ct.kiem_khoa(cfg2, ["--duyet"], env={"CFP_GW3_TOKEN": "x"})[1])
+        for sai in (["--duyet", "--giay", "5"], ["--duyet", "-x"], ["--duyet", "  "], ["--duyet", ""]):   # 87783 (0018)
+            ref, ld = ct.kiem_khoa(cfg2, sai, env={"CFP_GW3_TOKEN": "x"})
+            self.assertEqual((ref, ld), ("", ["thiếu --duyet <mã phê duyệt Human Governance>"]), sai)
+        cfg3 = load_config(); cfg3["observe_only"] = "false"; cfg3["gw3"]["url"] = cfg2["gw3"]["url"]
+        self.assertTrue(ct.kiem_khoa(cfg3, ["--duyet", "a"], env={"CFP_GW3_TOKEN": "x"})[1])   # chỉ false thật mới mở
+        if not hasattr(self.inner, "touch"):
+            self.skipTest("Gateway 3.0 chưa có bộ giao việc (cần Backend Lô 7)")
+        from cfpq.gw3.dispatch import Dispatcher
+        disp = Dispatcher(self.inner, hb_ttl_s=60, accept_s=10)
+        srv = fake_gw3_http.serve(self.inner, "tok-kiem-thu", missions={"nv-1"}, disp=disp)
+        try:
+            self.cfg["gw3"]["url"] = f"http://127.0.0.1:{srv.server_address[1]}"
+            g = gw3_bridge.open_gateway(self.cfg, _loopback_kiem_thu=True)
+            os.environ["CFP_LUONG_THAT_DIR"] = self.d
+            ct.chay(self.cfg, "HG-THU-1", giay=0.3, nhip=0.05, gw=g, worker_id="lenovo-that",
+                    exec_for=lambda k: (lambda p, s: {"all_checks_pass": True}), tai_nguyen=lambda: {"ram_trong_gb": 8.0})
+            t = disp.submit("selftest", OWNER, {"mission_key": "nv-1", "params": {}, "seed": 9}, idem_key="that-1")
+            ev = ct.chay(self.cfg, "HG-THU-1", giay=0.3, nhip=0.05, gw=g, worker_id="lenovo-that",
+                         exec_for=lambda k: (lambda p, s: {"all_checks_pass": True}), tai_nguyen=lambda: {"ram_trong_gb": 8.0})
+            self.assertEqual((ev["duyet_hg"], ev["dem"]["xong"], ev["tu_ack"]), ("HG-THU-1", 1, False))
+            self.assertEqual(self.inner.task(t["task_id"])["status"], "REVIEW_REQUIRED")   # chờ 87783, không tự kiểm
+        finally:
+            srv.shutdown(); os.environ.pop("CFP_LUONG_THAT_DIR", None)
 
     def test_mot_lan_chay_va_409_giu_thong_diep(self):
         import threading

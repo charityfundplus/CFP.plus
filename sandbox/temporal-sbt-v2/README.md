@@ -92,3 +92,23 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
 - `python nghiem_thu_mot_luong.py [evidence.json]`: nghiệm thu khô một luồng Work Order → kiểm quyền → giao → thực thi giả
   lập → kiểm chứng độc lập → phản hồi, có ca từ chối, ca kiểm trượt chuyển về Team và ca khởi động lại; không token, không
   mạng, không Worker thật.
+
+## Gói cài Lenovo một lệnh, nhận việc theo quyền, báo cáo bằng phần mềm (chỉ đạo 21/12/2026 01:32Z)
+
+- `windows/CAI-DAT-MOT-LENH.ps1`: kiểm điều kiện → in kế hoạch → hỏi xác nhận MỘT lần (gõ CO) → cài (giám sát bật,
+  Worker TẮT) → giám sát một lượt → nghiệm thu khô một luồng → báo cáo → gom Evidence (che tên máy, người dùng) vào một
+  thư mục. Kiểm bằng `pwsh -File windows/test-mot-lenh.ps1` (giả lập, an toàn trên máy đã cài).
+- `nhan_viec.py`: tác nhân ở chế độ đẩy của bộ giao việc Lô 7: nhịp tim kèm tài nguyên, kiểm quyền và năng lực tại máy,
+  xác nhận hoặc từ chối kèm lý do (bộ giao việc chuyển ngay sang Team dự phòng, không trùng), thực thi, checkpoint.
+- `bao_cao.py`: báo cáo ngắn theo giờ hoặc ngày từ dữ liệu giám sát, không SI AI.
+- `chay_luong_that.py`: luồng nghiệm thu thật, mặc định từ chối; cần đủ ba khoá (observe_only: false do anh sửa, token HG
+  cấp, `--duyet <mã>`). Tác nhân không tự kiểm, không tự ACK.
+- `may/PHUONG-AN-VPS.md`: VPS Boston 2 chỉ đọc tới khi duyệt; sau duyệt dùng chung mã và bộ giao việc làm tuyến dự phòng.
+
+### Bản 2 (87783, 0018)
+- Bộ cài kiểm SHA256 mọi tệp của gói theo `SHA256SUMS` trước khi làm gì; `-SumsSha256` ghim băm của chính `SHA256SUMS`
+  (lệnh một dòng truyền vào). Sai hoặc thiếu tệp thì dừng, mã 4, không đổi gì. Băm tính sau khi đổi CRLF về LF.
+- Không truyền `-SupervisorDir` thì đọc thư mục từ tác vụ `CFP-Supervisor` đã có (chỉ đọc, không đổi nhánh Supervisor).
+- `--duyet` từ chối mã rỗng hoặc bắt đầu bằng `-` (ví dụ `--duyet --giay 5`).
+- Máy không báo RAM thì `nhan_viec.py` tự đo tại máy; đo không được thì từ chối việc kèm lý do.
+- Che thư mục cá nhân trong Evidence cả ở dạng JSON (`\\`) và dạng `/`.

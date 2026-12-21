@@ -5,7 +5,7 @@
 # - Đăng ký CFP-HUB69-Worker ở trạng thái TẮT (Disabled). Worker chỉ bật khi Human Governance cấp quyền và token.
 # - Temporal và Gateway: chỉ kiểm có tự khởi động chưa và báo; không cài thêm dịch vụ (không trùng).
 # - Ghi Evidence vào %LOCALAPPDATA%\CFP-HUB69\giao-lenovo-evidence\<thời gian>\cong-khai\cai-dat-6776.json
-param([string]$RepoRoot, [string]$SupervisorDir, [string]$Python = "python", [string]$EvidenceRoot, [switch]$Apply)
+param([string]$RepoRoot, [string]$SupervisorDir, [string]$BackendPath, [string]$Python = "python", [string]$EvidenceRoot, [switch]$Apply)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $here "..\..\..")).Path }
@@ -19,7 +19,7 @@ $ev = [ordered]@{ schema = "cfp-cai-dat-6776/1"; t_utc = (Get-Date).ToUniversalT
 function An([string]$s) {
     if (-not $s) { return $s }
     foreach ($p in @(@($env:LOCALAPPDATA, "%LOCALAPPDATA%"), @($env:APPDATA, "%APPDATA%"), @($env:USERPROFILE, "%USERPROFILE%"), @($HOME, "%USERPROFILE%"))) {
-        if ($p[0]) { $s = $s.Replace($p[0], $p[1]) }
+        if ($p[0]) { $s = $s.Replace($p[0].Replace('\', '\\'), $p[1]).Replace($p[0].Replace('\', '/'), $p[1]).Replace($p[0], $p[1]) }   # cả dạng JSON (\\) (87783, 0018)
     }
     foreach ($t in @($env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN)) { if ($t -and $t.Length -ge 2) { $s = $s -ireplace [regex]::Escape($t), "<an>" } }
     return $s
@@ -70,7 +70,8 @@ foreach ($k in $ke) {
 }
 
 # 6. Cấu hình cho bộ giám sát (không bí mật)
-$cfgGS = [ordered]@{ CFP_LENOVO_STATE_DIR = $stateDir; CFP_BACKEND_PATH = (Join-Path $RepoRoot "sandbox/6789-quant-lab")
+if (-not $BackendPath) { $BackendPath = Join-Path $RepoRoot "sandbox/6789-quant-lab" }   # Backend Lenovo đang dùng (để so với Render)
+$cfgGS = [ordered]@{ CFP_LENOVO_STATE_DIR = $stateDir; CFP_BACKEND_PATH = $BackendPath
     CFP_GIAM_SAT_DIR = (Join-Path $local "CFP-HUB69/giam-sat"); PYTHON = $Python }
 $cfgPathGS = Join-Path $here "lenovo-giam-sat.json"
 if ($Apply) {
