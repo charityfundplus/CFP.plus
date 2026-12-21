@@ -213,7 +213,10 @@ def make_engine(url: str = "sqlite://") -> Engine:
         def _b(conn):
             conn.exec_driver_sql("BEGIN IMMEDIATE")
         return eng
-    return create_engine(url, pool_pre_ping=True)
+    # Lô 17: thời hạn kết nối mặc định như Gateway 3.0; URL tự ghi connect_timeout thì giữ của URL.
+    from ..gw3.core import pg_connect_timeout
+    kw = {} if "connect_timeout" in url else {"connect_args": {"connect_timeout": pg_connect_timeout()}}
+    return create_engine(url, pool_pre_ping=True, **kw)
 
 
 class SbtStore:

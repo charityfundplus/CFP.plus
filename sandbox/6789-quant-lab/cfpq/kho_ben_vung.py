@@ -24,6 +24,12 @@ from typing import Callable
 _PG = ("postgresql://", "postgresql+psycopg://", "postgres://")
 
 
+def _bao(msg: str) -> None:
+    """Một dòng nhật ký (Render đọc stderr). Chỉ tên lỗi, không thông điệp gốc, không URL."""
+    import sys
+    print(f"[cfpq.kho_ben_vung] {msg}", file=sys.stderr, flush=True)
+
+
 def loai_kho(url: str | None) -> str:
     """postgresql | sqlite | bo_nho | chua_dat. Chỉ nhìn tiền tố, không giữ lại URL."""
     if not url:
@@ -100,6 +106,7 @@ def la_loi_kho(e: BaseException) -> bool:
 
 
 THONG_BAO_503 = "Kho bền vững tạm không kết nối được — đóng (fail-closed), không chuyển sang kho tạm"
+THONG_BAO_KHOI_DONG = "Đang kết nối kho bền vững — đóng (fail-closed) tới khi sẵn sàng, không chuyển sang kho tạm"
 
 
 async def _tra_503(send, body: dict) -> None:
@@ -117,7 +124,9 @@ class KhoBenVungApp:
     """
 
     def __init__(self, factory: Callable[[], object], trang_thai: dict, thu_lai_s: float = 15.0,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, nen: bool | None = None):
+        """nen: dựng Backend trong luồng nền (mặc định ở chế độ bền vững) để Diễn đàn mở cổng ngay, không chờ kết nối
+        PostgreSQL (Lô 17, sau sự cố deploy 21/12 05:53Z). Ngoài chế độ bền vững: dựng ngay như trước."""
         self._factory = factory
         self._tt = dict(trang_thai)
         self._thu_lai_s = max(0.0, float(thu_lai_s))
@@ -126,9 +135,32 @@ class KhoBenVungApp:
         self._lan_thu: float | None = None
         self._loi_gan_nhat: str | None = None
         self._khoa = threading.Lock()
+        self._luong: threading.Thread | None = None
+        self._nen = self._tt["che_do_ben_vung"] if nen is None else bool(nen)
         self.so_lan_thu = 0
         if self._tt["loi_cau_hinh"] is None:
+            if self._nen:
+                self._kich_hoat_nen()
+            else:
+                self._thu_dung()
+
+    def _kich_hoat_nen(self) -> None:
+        """Mở một luồng nền dựng Backend nếu chưa có luồng nào đang chạy (thời gian chờ giữa các lần thử vẫn áp dụng)."""
+        if self._inner is not None or (self._luong is not None and self._luong.is_alive()):
+            return
+        self._luong = threading.Thread(target=self._thu_dung_an_toan, name="cfpq-kho-ben-vung", daemon=True)
+        self._luong.start()
+
+    def _thu_dung_an_toan(self) -> None:
+        try:
             self._thu_dung()
+        except Exception as e:     # luồng nền: không để lỗi lập trình làm mất dấu; ghi tên lỗi, vẫn đóng 503
+            self._loi_gan_nhat = type(e).__name__
+            _bao(f"dựng Backend lỗi ngoài kho: {type(e).__name__}")
+
+    @property
+    def dang_dung(self) -> bool:
+        return self._luong is not None and self._luong.is_alive()
 
     @property
     def san_sang(self) -> bool:
@@ -150,10 +182,11 @@ class KhoBenVungApp:
                 if not (self._tt["che_do_ben_vung"] and la_loi_kho(e)):
                     raise          # ngoài chế độ bền vững, hoặc lỗi lập trình: ném ra như trước, không che bằng 503
                 self._loi_gan_nhat = type(e).__name__
+                _bao(f"kho bền vững chưa sẵn sàng: {type(e).__name__}, thử lại sau {self._thu_lai_s:g} giây")
 
     def trang_thai(self) -> dict:
-        return {**self._tt, "san_sang": self.san_sang, "loi_gan_nhat": self._loi_gan_nhat,
-                "so_lan_thu": self.so_lan_thu}
+        return {**self._tt, "san_sang": self.san_sang, "dang_khoi_dong": self.dang_dung,
+                "loi_gan_nhat": self._loi_gan_nhat, "so_lan_thu": self.so_lan_thu}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":          # Backend không dùng lifespan; trả lời chuẩn để không treo
@@ -165,12 +198,15 @@ class KhoBenVungApp:
                     await send({"type": "lifespan.shutdown.complete"})
                     return
         if self._inner is None and self._tt["loi_cau_hinh"] is None:
-            import anyio
-            await anyio.to_thread.run_sync(self._thu_dung)
+            if self._nen:
+                self._kich_hoat_nen()          # không chờ: trả 503 ngay, luồng nền tự dựng khi kho sẵn sàng
+            else:
+                import anyio
+                await anyio.to_thread.run_sync(self._thu_dung)
         if self._inner is None:
             if scope["type"] != "http":
                 return
-            ly_do = self._tt["loi_cau_hinh"] or THONG_BAO_503
+            ly_do = self._tt["loi_cau_hinh"] or (THONG_BAO_KHOI_DONG if self.dang_dung else THONG_BAO_503)
             await _tra_503(send, {"detail": ly_do, "kho": self.trang_thai()})
             return
         await self._inner(scope, receive, send)

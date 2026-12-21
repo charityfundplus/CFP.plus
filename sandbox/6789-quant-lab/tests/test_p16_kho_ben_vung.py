@@ -81,6 +81,7 @@ def test_unreachable_pg_gives_503_not_crash_and_no_secret(env, tmp_path):
     env.setenv("CFPQ_GW3_DB", DEAD)
     env.setenv("CFPQ_SBT_DB", DEAD)
     app = asgi_from_env()                                                       # trước Lô 16: ném lỗi, sập cả Diễn đàn
+    _cho_xong(app)
     assert not app.san_sang
     r = TestClient(app).get("/health")
     assert r.status_code == 503 and r.headers["retry-after"] == "15"
@@ -112,6 +113,66 @@ def test_forum_stays_up_when_store_down(env, tmp_path):
     sys.modules.pop("services.forum.asgi", None)
 
 
+def _cho_xong(app, s: float = 15.0):
+    import time
+    end = time.monotonic() + s
+    while app.dang_dung and time.monotonic() < end:
+        time.sleep(0.02)
+    assert not app.dang_dung
+
+
+def _cho_200(c, path: str, s: float = 20.0, **kw):
+    import time
+    end = time.monotonic() + s
+    while True:
+        r = c.get(path, **kw)
+        if r.status_code == 200 or time.monotonic() > end:
+            return r
+        time.sleep(0.05)
+
+
+# ---------------- Lô 17: dựng nền, không chặn mở cổng (sự cố deploy 21/12/2026 05:53Z) ----------------
+def test_durable_mode_builds_in_background_and_never_blocks_startup():
+    import threading
+    import time
+    cho = threading.Event()
+    inner = FastAPI()
+    inner.get("/health")(lambda: {"ok": True})
+
+    def factory():
+        cho.wait(10)                    # mô phỏng pooler chậm / không trả lời
+        return inner
+    tt = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql://h/d"})
+    t0 = time.monotonic()
+    app = kbv.KhoBenVungApp(factory, tt)
+    assert time.monotonic() - t0 < 0.5 and app.dang_dung and not app.san_sang   # khởi tạo không chờ kho
+    c = TestClient(app)
+    t0 = time.monotonic()
+    r = c.get("/health")
+    assert time.monotonic() - t0 < 0.5 and r.status_code == 503                # yêu cầu cũng không chờ
+    assert "Đang kết nối" in r.json()["detail"] and r.json()["kho"]["dang_khoi_dong"] is True
+    cho.set()
+    assert _cho_200(c, "/health").status_code == 200 and app.san_sang
+
+
+def test_pg_connect_timeout_default_and_url_override(monkeypatch):
+    import psycopg
+
+    from cfpq.gw3 import core
+    from cfpq.sbt.store import make_engine
+    seen = []
+    monkeypatch.setattr(psycopg, "connect", lambda *a, **k: seen.append(k) or (_ for _ in ()).throw(
+        psycopg.OperationalError("x")))
+    for url, want in (("postgresql://u@h/d", 10), ("postgresql://u@h/d?connect_timeout=3", None)):
+        with pytest.raises(psycopg.OperationalError):
+            core._DB(url, "cfpq_gw3")
+        assert seen[-1].get("connect_timeout") == want
+    monkeypatch.setenv("CFPQ_PG_CONNECT_TIMEOUT", "999")
+    assert core.pg_connect_timeout() == 120
+    eng = make_engine("postgresql+psycopg://u@h/d")
+    assert eng.dialect.name == "postgresql"
+
+
 # ---------------- tự lên lại khi kho trở lại ----------------
 class _Clock:
     t = 0.0
@@ -132,7 +193,7 @@ def test_recovers_after_retry_window_without_restart():
             raise psycopg.OperationalError("connection refused")
         return inner
     tt = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql://h/d"})
-    app = kbv.KhoBenVungApp(factory, tt, thu_lai_s=15, clock=clock)
+    app = kbv.KhoBenVungApp(factory, tt, thu_lai_s=15, clock=clock, nen=False)
     c = TestClient(app)
     assert c.get("/health").status_code == 503 and len(calls) == 1             # chưa hết thời gian chờ: không thử lại
     clock.t = 16
@@ -152,7 +213,11 @@ def test_non_durable_mode_keeps_old_behaviour():
         kbv.KhoBenVungApp(boom, tt)
     tt2 = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql://h/d"})
     with pytest.raises(ValueError):                                             # lỗi không phải của kho: không che bằng 503
-        kbv.KhoBenVungApp(boom, tt2)
+        kbv.KhoBenVungApp(boom, tt2, nen=False)
+    app = kbv.KhoBenVungApp(boom, tt2)                                          # nền: vẫn đóng 503, ghi rõ tên lỗi
+    _cho_xong(app)
+    r = TestClient(app).get("/health")
+    assert r.status_code == 503 and r.json()["kho"]["loi_gan_nhat"] == "ValueError"
 
 
 def test_lost_connection_mid_request_is_503(tmp_path):
@@ -234,7 +299,7 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
         for r in (gw_role, sbt_role):
             c.execute(f"ALTER ROLE {r} LOGIN")
     c1 = TestClient(a0)
-    h = c1.get("/health")
+    h = _cho_200(c1, "/health")
     assert h.status_code == 200, h.text
     assert h.json()["kho"] == {"gw3": "postgresql", "sbt": "postgresql", "ben_vung": True}
     assert c1.post("/sbt", json={"id": "368", "leads": LEADS}, headers={**OP, "X-CFP-Branch": "6789"}).status_code == 201
@@ -250,6 +315,7 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
 
     # 3. "Render khởi động lại": tiến trình mới, cùng biến môi trường → nhiệm vụ, SBT, token còn nguyên
     c2 = TestClient(asgi_from_env())
+    assert _cho_200(c2, "/gw3/status", headers=OP).status_code == 200
     st2 = c2.get("/gw3/status", headers=OP).json()
     assert st1["counts"]["QUEUED"] == 1 and st2["counts"] == st1["counts"] and st2["audit"] == st1["audit"]
     assert c2.get(f"/gw3/tasks/{task_id}", headers=OP).json()["task_id"] == task_id

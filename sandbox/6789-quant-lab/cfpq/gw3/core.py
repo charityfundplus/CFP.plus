@@ -20,6 +20,7 @@ import hashlib
 import heapq
 import json
 import pathlib
+import os
 import re
 import shutil
 import sqlite3
@@ -70,6 +71,15 @@ _INTEGRITY: tuple = (sqlite3.IntegrityError,) + ((psycopg.IntegrityError,) if ps
 _PG_PREFIXES = ("postgresql://", "postgresql+psycopg://", "postgres://")
 _SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 TABLES = ("tasks", "workers", "reviews", "audit")
+
+
+def pg_connect_timeout() -> int:
+    """Giây chờ tối đa khi mở kết nối PostgreSQL (CFPQ_PG_CONNECT_TIMEOUT, mặc định 10, từ 1 tới 120)."""
+    try:
+        v = int(os.environ.get("CFPQ_PG_CONNECT_TIMEOUT", "10"))
+    except ValueError:
+        v = 10
+    return min(max(v, 1), 120)
 
 
 def is_pg_url(path: str) -> bool:
@@ -160,7 +170,9 @@ class _DB:
         # prepare_threshold=None: không dùng prepared statement (chạy được qua pooler); search_path cố định theo phiên.
         # ADDENDUM 01 (87783, 18/12): KHÔNG chạy DDL khi kết nối/kết nối lại — tài khoản vận hành quyền tối thiểu
         # không có CREATE. Lược đồ do migration riêng (tài khoản owner) tạo: migrate_pg() / scripts/migrate_gw3_pg.py.
-        self.conn = psycopg.connect(self._url, autocommit=True, prepare_threshold=None, row_factory=_pg_rows)
+        # Lô 17: thời hạn kết nối mặc định (không treo vô hạn khi pooler không trả lời); URL tự ghi thì giữ của URL.
+        kw = {} if "connect_timeout" in self._url else {"connect_timeout": pg_connect_timeout()}
+        self.conn = psycopg.connect(self._url, autocommit=True, prepare_threshold=None, row_factory=_pg_rows, **kw)
         self.conn.execute(f"SET search_path TO {self.schema}")
 
     def pg_state(self) -> dict:
