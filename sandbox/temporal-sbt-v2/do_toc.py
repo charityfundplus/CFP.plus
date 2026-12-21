@@ -16,7 +16,7 @@ def _pct(xs, p):
 
 
 def do(so_viec=200, so_tac_nhan=4, owner="6776"):
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         cfg = load_config(); cfg["gw3"]["url"] = ""; cfg["gw3"]["db"] = os.path.join(d, "gw3.db")
         cfg["gw3"]["worker_sbt"] = owner
         gw = gw3_bridge.open_gateway(cfg)

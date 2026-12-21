@@ -462,6 +462,26 @@ class TestGateway3Bridge(unittest.TestCase):
                 f.write("{\"luc\": \"2026-12-21T01:5".encode() + "à".encode()[:1])  # dòng hỏng giữa ký tự
             self.assertEqual(bc.tao(d, 24, now=now)["su_co"], 3)
 
+    def test_ps1_co_bom_cho_windows_powershell_51(self):
+        # Lenovo 21/12 03:04Z: PS 5.1 đọc .ps1 không BOM theo ANSI nên tiếng Việt UTF-8 làm hỏng cú pháp (dòng 121, 122).
+        import glob
+        tep = sorted(glob.glob(os.path.join(BASE, "windows", "*.ps1")))
+        self.assertTrue(tep)
+        for p in tep:
+            b = open(p, "rb").read()
+            if any(x > 127 for x in b):
+                self.assertTrue(b.startswith(b"\xef\xbb\xbf"), f"{os.path.basename(p)} có ký tự ngoài ASCII mà thiếu BOM UTF-8")
+        self.assertIn("* -text", open(os.path.join(BASE, ".gitattributes"), encoding="utf-8").read())
+
+    def test_cu_phap_ps1_nhu_windows_powershell_51(self):
+        import shutil, subprocess
+        pw = shutil.which("pwsh")
+        if not pw:
+            self.skipTest("máy này không có pwsh")
+        r = subprocess.run([pw, "-NoProfile", "-File", os.path.join(BASE, "windows", "kiem-cu-phap-ps51.ps1")],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:])
+
     def test_goi_cai_mot_lenh_powershell(self):
         import shutil, subprocess
         pw = shutil.which("pwsh")

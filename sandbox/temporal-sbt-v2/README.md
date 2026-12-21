@@ -112,3 +112,12 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
 - `--duyet` từ chối mã rỗng hoặc bắt đầu bằng `-` (ví dụ `--duyet --giay 5`).
 - Máy không báo RAM thì `nhan_viec.py` tự đo tại máy; đo không được thì từ chối việc kèm lý do.
 - Che thư mục cá nhân trong Evidence cả ở dạng JSON (`\\`) và dạng `/`.
+
+### Bản 3 (Lenovo 21/12/2026 03:04Z: ParserError trên Windows PowerShell 5.1)
+- Mọi tệp `windows/*.ps1` lưu UTF-8 CÓ BOM (PS 5.1 đọc tệp không BOM theo ANSI, tiếng Việt thành dấu ngoặc kép cong và
+  làm hỏng cú pháp). `windows/kiem-cu-phap-ps51.ps1` kiểm cú pháp mọi tệp theo đúng cách PS 5.1 đọc; có test.
+- `.gitattributes` (`* -text`): checkout không đổi kết thúc dòng, SHA256 khớp ở mọi máy.
+- Đọc tệp luôn theo UTF-8, ghi tệp UTF-8 không BOM; Python chạy với `PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1`, PowerShell
+  nhận đầu ra theo UTF-8; dòng stderr của Python không làm dừng bộ cài (PS 5.1 với `ErrorActionPreference = Stop`).
+- Nghiệm thu khô và đo tốc độ: thư mục tạm bỏ qua lỗi dọn (Windows giữ khóa tệp SQLite tới khi tiến trình thoát, bước dọn
+  ném lỗi và làm hỏng kết quả nghiệm thu).

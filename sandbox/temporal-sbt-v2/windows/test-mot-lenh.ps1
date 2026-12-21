@@ -1,4 +1,4 @@
-# Kiểm gói cài một lệnh bằng giả lập Task Scheduler và câu trả lời xác nhận (an toàn trên máy đã cài):
+﻿# Kiểm gói cài một lệnh bằng giả lập Task Scheduler và câu trả lời xác nhận (an toàn trên máy đã cài):
 # chép thư mục windows sang thư mục tạm và chạy từ đó; mã nguồn thật chỉ được đọc; Evidence ghi vào thư mục tạm.
 $ErrorActionPreference = "Stop"
 $global:dk = @(); $global:co = @(); $global:traLoi = "CO"
@@ -33,7 +33,7 @@ $mot = Join-Path $wd "CAI-DAT-MOT-LENH.ps1"
 $global:traLoi = "khong"
 & $mot -RepoRoot $repo -SupervisorDir $sup -Python $py -EvidenceRoot (Join-Path $tmp "ev1") *> $null
 Ok ($global:dk.Count -eq 0) "không xác nhận thì không cài gì"
-$t1 = Get-ChildItem -Recurse (Join-Path $tmp "ev1") -Filter tong-ket.json | Get-Content -Raw | ConvertFrom-Json
+$t1 = Get-ChildItem -Recurse (Join-Path $tmp "ev1") -Filter tong-ket.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
 Ok ($t1.buoc.xac_nhan -eq "khong") "Evidence ghi đã dừng"
 # 1b. Kiểm SHA256 trước khi cài (87783, 0018 bản 2): băm ghim sai hoặc tệp bị sửa thì dừng, không cài gì
 $global:traLoi = "CO"
@@ -45,14 +45,14 @@ New-Item -ItemType Directory -Force $gv2 | Out-Null
 Copy-Item -Recurse (Join-Path $repo "sandbox/temporal-sbt-v2/*") $gv2
 Add-Content (Join-Path $gv2 "giam_sat.py") "# sửa lén"
 & $mot -RepoRoot $gia -SupervisorDir $sup -Python $py -EvidenceRoot (Join-Path $tmp "ev-sua") -SumsSha256 $ghim *> $null
-$ts = Get-ChildItem -Recurse (Join-Path $tmp "ev-sua") -Filter tong-ket.json | Get-Content -Raw | ConvertFrom-Json
+$ts = Get-ChildItem -Recurse (Join-Path $tmp "ev-sua") -Filter tong-ket.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
 Ok ($LASTEXITCODE -eq 4 -and $global:dk.Count -eq 0 -and @($ts.buoc.kiem_goi.sai) -contains "./giam_sat.py") "tệp bị sửa thì dừng, nêu đúng tệp"
 # 2. CO: kiểm gói, cài, giám sát, nghiệm thu khô, báo cáo, gom Evidence
 # không truyền -SupervisorDir: bộ cài tự đọc thư mục từ tác vụ CFP-Supervisor đã có (giữ nguyên tác vụ đó)
 $global:co = @([pscustomobject]@{ TaskName = "CFP-Supervisor"; State = "Running"
     Actions = @([pscustomobject]@{ Execute = "powershell.exe"; Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $sup 'supervisor.ps1')`"" }) })
 & $mot -RepoRoot $repo -Python $py -EvidenceRoot (Join-Path $tmp "ev2") -SumsSha256 $ghim *> $null
-$tk = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter tong-ket.json | Get-Content -Raw | ConvertFrom-Json
+$tk = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter tong-ket.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
 Ok ($tk.buoc.kiem_goi.ok -eq $true -and $tk.buoc.kiem_goi.ghim -eq $true -and $tk.buoc.kiem_goi.so_tep -gt 30) "gói khớp SHA256 và băm ghim"
 Ok ($global:dk.Count -eq 2) "cài 2 tác vụ"
 Ok ((@($global:dk | Where-Object ten -eq "CFP-HUB69-Worker"))[0].s.tat -eq $true) "Worker TẮT"
@@ -60,9 +60,9 @@ Ok ($tk.buoc.nghiem_thu_kho.dat -eq $true) "nghiệm thu khô một luồng đ�
 Ok ($tk.buoc.giam_sat.ma -eq 0 -and $tk.buoc.bao_cao.ma -eq 0) "giám sát và báo cáo chạy được"
 $ds = Get-ChildItem -Recurse -File (Join-Path $tmp "ev2") | ForEach-Object { $_.Name }
 Ok (($ds -contains "giam-sat-mot-luot.json") -and ($ds -contains "nghiem-thu-kho-mot-luong.json") -and ($ds -contains "cai-dat-6776.json") -and (@($ds | Where-Object { $_ -like "bao-cao-*.md" }).Count -eq 1)) "Evidence gom đủ trong một thư mục"
-$gs = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter giam-sat-mot-luot.json | Get-Content -Raw | ConvertFrom-Json
+$gs = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter giam-sat-mot-luot.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
 Ok ($gs.heartbeat.ok -eq $true) "giám sát đọc đúng heartbeat của Supervisor"
-$all = (Get-ChildItem -Recurse -File (Join-Path $tmp "ev2") | Get-Content -Raw) -join "`n"
+$all = (Get-ChildItem -Recurse -File (Join-Path $tmp "ev2") | Get-Content -Raw -Encoding UTF8) -join "`n"
 $lo = @($env:USERNAME, $env:COMPUTERNAME, $env:USER, [Environment]::UserName, [Environment]::MachineName) | Where-Object { $_ -and $_.Length -ge 2 } | Select-Object -Unique
 Ok (@($lo | Where-Object { $all -match [regex]::Escape($_) }).Count -eq 0) "Evidence không lộ tên máy, tên người dùng"
 Ok (-not $all.Contains($HOME) -and -not $all.Contains($HOME.Replace('\', '\\'))) "Evidence không lộ thư mục cá nhân (cả dạng JSON)"

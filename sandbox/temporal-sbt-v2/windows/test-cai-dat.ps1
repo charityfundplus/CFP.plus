@@ -1,4 +1,4 @@
-# Kiểm bộ cài bằng giả lập lệnh Task Scheduler (chạy được trên pwsh Linux/Windows, không đăng ký thật).
+﻿# Kiểm bộ cài bằng giả lập lệnh Task Scheduler (chạy được trên pwsh Linux/Windows, không đăng ký thật).
 $ErrorActionPreference = "Stop"
 $global:dk = @(); $global:co = @()
 function Get-ScheduledTask { param([string]$TaskName, $ErrorAction) $global:co }
@@ -28,7 +28,7 @@ $py = if (Get-Command python3 -ErrorAction SilentlyContinue) { "python3" } else 
 $global:co = @([pscustomobject]@{ TaskName = "CFP-Supervisor"; State = "Ready"; Actions = "powershell supervisor.ps1" },
                [pscustomobject]@{ TaskName = "CFP6789-Health"; State = "Ready"; Actions = "health.ps1" })
 & $cai -RepoRoot $repo -EvidenceRoot (Join-Path $tmp "ev1") -Python $py | Out-Null
-$e1 = Get-ChildItem -Recurse (Join-Path $tmp "ev1") -Filter cai-dat-6776.json | Get-Content -Raw | ConvertFrom-Json
+$e1 = Get-ChildItem -Recurse (Join-Path $tmp "ev1") -Filter cai-dat-6776.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
 Ok ($global:dk.Count -eq 0) "không -Apply thì không đăng ký gì"
 Ok (($e1.ke_hoach | Where-Object viec -eq "se_dang_ky").Count -eq 2) "kế hoạch có 2 tác vụ mới"
 Ok ($e1.tac_vu_da_co.Count -eq 2 -and -not $e1.worker_bat -and -not $e1.token) "Evidence ghi tác vụ đã có, Worker tắt, không token"
@@ -40,9 +40,9 @@ Ok ($global:dk.Count -eq 2) "-Apply đăng ký đúng 2 tác vụ"
 Ok (-not $gs.s.tat -and $gs.s.restart -eq 0) "giám sát bật, không tự chạy lại khi lỗi"
 Ok ($wk.s.tat -eq $true) "Worker đăng ký ở trạng thái TẮT"
 Ok (Test-Path (Join-Path $wd "lenovo-giam-sat.json")) "-Apply ghi cấu hình giám sát"
-$cfgTxt = Get-Content (Join-Path $wd "lenovo-giam-sat.json") -Raw
+$cfgTxt = Get-Content (Join-Path $wd "lenovo-giam-sat.json") -Raw -Encoding UTF8
 Ok (-not ($cfgTxt -match "(?i)token|password|secret")) "cấu hình không có bí mật"
-$e2txt = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter cai-dat-6776.json | Get-Content -Raw
+$e2txt = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter cai-dat-6776.json | Get-Content -Raw -Encoding UTF8
 $lo = @($env:USERNAME, $env:COMPUTERNAME, $env:USER, [Environment]::UserName, [Environment]::MachineName) | Where-Object { $_ -and $_.Length -ge 2 } | Select-Object -Unique
 Ok (-not ($e2txt -match '"may"')) "Evidence không có trường tên máy"
 Ok (@($lo | Where-Object { $e2txt -match [regex]::Escape($_) }).Count -eq 0) "Evidence không lộ tên máy hay tên người dùng"
@@ -52,7 +52,7 @@ Set-Content -Path (Join-Path $wd "lenovo-giam-sat.json") -Value '{"cua_anh": tru
 $global:dk = @(); $global:co += @([pscustomobject]@{ TaskName = "CFP-HUB69-GiamSat"; State = "Ready"; Actions = "x" },
                                   [pscustomobject]@{ TaskName = "CFP-HUB69-Worker"; State = "Disabled"; Actions = "x" })
 & $cai -RepoRoot $repo -EvidenceRoot (Join-Path $tmp "ev2b") -Python $py -Apply | Out-Null
-Ok ((Get-Content (Join-Path $wd "lenovo-giam-sat.json") -Raw) -match "cua_anh") "không ghi đè lenovo-giam-sat.json đã có"
+Ok ((Get-Content (Join-Path $wd "lenovo-giam-sat.json") -Raw -Encoding UTF8) -match "cua_anh") "không ghi đè lenovo-giam-sat.json đã có"
 Ok (Test-Path (Join-Path $wd "lenovo-giam-sat.moi.json")) "ghi bản mới cạnh đó để so"
 Ok ($global:dk.Count -eq 0) "chạy lại khi đã cài: không đăng ký thêm gì"
 Remove-Item (Join-Path $wd "lenovo-giam-sat.json"), (Join-Path $wd "lenovo-giam-sat.moi.json")

@@ -1,4 +1,4 @@
-# CFP+ 6776 • Bộ cài tự khởi động trên Lenovo (Observe) • 21/12/2026 • SANDBOX
+﻿# CFP+ 6776 • Bộ cài tự khởi động trên Lenovo (Observe) • 21/12/2026 • SANDBOX
 # Mặc định chỉ IN RA kế hoạch, không đổi gì. Thêm -Apply để đăng ký.
 # - Dùng lại tác vụ CFP đã có (CFP-Supervisor, CFP6789-Health, CFP6789-Backup, ...): không ghi đè, không gỡ, không tạo trùng.
 # - Đăng ký CFP-HUB69-GiamSat (khi đăng nhập): chạy giam_sat.py liên tục, Observe, không tự chạy lại khi lỗi.
@@ -25,13 +25,15 @@ function An([string]$s) {
     return $s
 }
 
+function Ghi([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding $false)) }   # UTF-8 không BOM
+
 # 1. Python
 try { $ev.python = (& $Python --version 2>&1 | Out-String).Trim() } catch { $ev.python = "khong_chay_duoc: $Python" }
 
 # 2. Thư mục heartbeat của Supervisor (đọc supervisor.json, mặc định <SupervisorDir>\state)
 $stateDir = Join-Path $SupervisorDir "state"
 $cfgPath = Join-Path $SupervisorDir "supervisor.json"
-if (Test-Path $cfgPath) { try { $c = Get-Content $cfgPath -Raw | ConvertFrom-Json; if ($c.state_dir) { $stateDir = $c.state_dir } } catch { } }
+if (Test-Path $cfgPath) { try { $c = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json; if ($c.state_dir) { $stateDir = $c.state_dir } } catch { } }
 $ev.heartbeat_dir = An $stateDir
 $ev.heartbeat_co = Test-Path (Join-Path $stateDir "supervisor-heartbeat.json")
 
@@ -76,10 +78,10 @@ $cfgGS = [ordered]@{ CFP_LENOVO_STATE_DIR = $stateDir; CFP_BACKEND_PATH = $Backe
 $cfgPathGS = Join-Path $here "lenovo-giam-sat.json"
 if ($Apply) {
     if (Test-Path $cfgPathGS) {   # không ghi đè cấu hình anh đã có (87783, 0017): ghi bản mới cạnh đó để so
-        $cfgGS | ConvertTo-Json | Set-Content -Path (Join-Path $here "lenovo-giam-sat.moi.json") -Encoding UTF8
+        Ghi (Join-Path $here "lenovo-giam-sat.moi.json") ($cfgGS | ConvertTo-Json)
         $ev.cau_hinh_viec = "giu_ban_cu_ghi_ban_moi_canh_do"
     } else {
-        $cfgGS | ConvertTo-Json | Set-Content -Path $cfgPathGS -Encoding UTF8
+        Ghi $cfgPathGS ($cfgGS | ConvertTo-Json)
         $ev.cau_hinh_viec = "tao_moi"
     }
 }
@@ -90,7 +92,7 @@ $ev.cau_hinh_giam_sat = $an
 $dir = Join-Path $EvidenceRoot ((Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmss-fff") + "/cong-khai")
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $out = Join-Path $dir "cai-dat-6776.json"
-$ev | ConvertTo-Json -Depth 6 | Set-Content -Path $out -Encoding UTF8
+Ghi $out ($ev | ConvertTo-Json -Depth 6)
 Write-Host "Evidence: $out"
 foreach ($k in $ev.ke_hoach) { Write-Host ("{0}: {1}" -f $k.ten, $k.viec) }
 if (-not $Apply) { Write-Host "Chưa thay đổi gì. Chạy lại với -Apply để đăng ký." }

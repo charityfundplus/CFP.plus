@@ -74,7 +74,7 @@ def dat(ev):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         ev = chay(d)
     ev["dat"] = bool(dat(ev))
     out = json.dumps(ev, ensure_ascii=False, indent=1)

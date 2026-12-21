@@ -1,0 +1,2 @@
+# Gói chạy trên Windows: không đổi kết thúc dòng khi checkout (giữ đúng SHA256, giữ BOM của .ps1)
+* -text

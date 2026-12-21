@@ -1,4 +1,4 @@
-# CFP+ 6776 • Gói cài Lenovo MỘT LỆNH (Observe) • 21/12/2026 • SANDBOX
+﻿# CFP+ 6776 • Gói cài Lenovo MỘT LỆNH (Observe) • 21/12/2026 • SANDBOX
 # Anh chạy một lần: kiểm điều kiện → in kế hoạch → hỏi xác nhận MỘT lần → cài → chạy giám sát một lượt → nghiệm thu khô
 # một luồng → báo cáo bằng phần mềm → gom Evidence vào một thư mục. Worker đăng ký nhưng TẮT; không token; không SI AI.
 # Không gỡ, không ghi đè tác vụ hay cấu hình đã có; không khởi động lại máy; không dừng tiến trình nào.
@@ -21,11 +21,25 @@ function An([string]$s) {
     foreach ($t in @($env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN)) { if ($t -and $t.Length -ge 2) { $s = $s -ireplace [regex]::Escape($t), "<an>" } }
     return $s
 }
+# Windows PowerShell 5.1 (0018 bản 3): tệp .ps1 lưu UTF-8 CÓ BOM; đọc tệp luôn -Encoding UTF8; ghi tệp UTF-8 không BOM
+# (Python đọc được); Python in ra UTF-8 và PowerShell nhận đúng UTF-8; lỗi in ra stderr của Python không làm dừng bộ cài.
+function Ghi([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding $false)) }
+function Doc([string]$p) { return [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8) }   # bỏ BOM nếu có
 function Py([string[]]$a, [hashtable]$envs) {
-    $envs = @{ PYTHONDONTWRITEBYTECODE = "1" } + $envs   # không ghi __pycache__ vào mã nguồn
+    # không ghi __pycache__ vào mã nguồn; vào ra UTF-8 kể cả khi đầu ra bị chuyển hướng (Windows mặc định cp1252)
+    $envs = @{ PYTHONDONTWRITEBYTECODE = "1"; PYTHONIOENCODING = "utf-8"; PYTHONUTF8 = "1" } + $envs
     $old = @{}; foreach ($k in $envs.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-    try { $o = (& $Python @a 2>&1 | Out-String); return @{ ma = $LASTEXITCODE; ra = $o } }
-    finally { foreach ($k in $envs.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
+    $encCu = [Console]::OutputEncoding; $eapCu = $ErrorActionPreference
+    try {
+        try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
+        $ErrorActionPreference = "Continue"   # PS 5.1: dòng stderr của chương trình ngoài + "Stop" sẽ dừng cả bộ cài
+        $o = (& $Python @a 2>&1 | ForEach-Object { "$_" } | Out-String); return @{ ma = $LASTEXITCODE; ra = $o }
+    }
+    finally {
+        $ErrorActionPreference = $eapCu
+        try { [Console]::OutputEncoding = $encCu } catch { }
+        foreach ($k in $envs.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) }
+    }
 }
 $dir = Join-Path $EvidenceRoot ((Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmss-fff") + "-mot-lenh/cong-khai")
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -37,7 +51,7 @@ function Bam([string]$p) {   # SHA256 sau khi đổi CRLF → LF, để bản gi
     return -join ($h.ComputeHash($e.GetBytes($t)) | ForEach-Object { $_.ToString("x2") })
 }
 function Dung([int]$ma, [string]$msg) {
-    Write-Host $msg; (An ($ev | ConvertTo-Json -Depth 6)) | Set-Content (Join-Path $dir "tong-ket.json") -Encoding UTF8; exit $ma
+    Write-Host $msg; Ghi (Join-Path $dir "tong-ket.json") (An ($ev | ConvertTo-Json -Depth 6)); exit $ma
 }
 
 # 0. Kiểm SHA256 của gói trước khi làm bất cứ việc gì
@@ -49,7 +63,7 @@ $kg.sums_sha256 = Bam $sums
 if ($SumsSha256 -and ($kg.sums_sha256 -ne $SumsSha256.Trim().ToLower())) {
     Dung 4 "SHA256SUMS không khớp băm ghim trong lệnh. Dừng, chưa thay đổi gì." }
 $n = 0
-foreach ($dong in Get-Content $sums) {
+foreach ($dong in Get-Content $sums -Encoding UTF8) {
     if ($dong -notmatch '^([0-9a-f]{64})\s+\*?(.+)$') { continue }
     $f = Join-Path $v2 ($Matches[2].Trim() -replace '^\./', ''); $n++
     if (-not (Test-Path $f)) { $kg.thieu += $Matches[2].Trim() } elseif ((Bam $f) -ne $Matches[1]) { $kg.sai += $Matches[2].Trim() }
@@ -63,7 +77,7 @@ Write-Host ("Gói khớp SHA256: {0} tệp{1}" -f $n, $(if ($SumsSha256) { ", SH
 $pv = try { (& $Python --version 2>&1 | Out-String).Trim() } catch { "" }
 $ok = $pv -match "Python 3\.(1[0-9]|[2-9][0-9])"
 $ev.buoc.dieu_kien = [ordered]@{ ok = $ok; python = $pv; ma_nguon = (Test-Path (Join-Path $v2 "giam_sat.py")) }
-if (-not $ok) { Write-Host "Cần Python 3.10 trở lên (lệnh: $Python)."; $ev | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $dir "tong-ket.json") -Encoding UTF8; exit 2 }
+if (-not $ok) { Write-Host "Cần Python 3.10 trở lên (lệnh: $Python)."; Ghi (Join-Path $dir "tong-ket.json") (An ($ev | ConvertTo-Json -Depth 6)); exit 2 }
 
 # 1b. Thư mục Supervisor đang chạy: lấy từ tác vụ CFP-Supervisor đã có (chỉ đọc), để anh không phải gõ đường dẫn
 if (-not $SupervisorDir) {
@@ -85,7 +99,7 @@ $ev.buoc.ke_hoach = "da_in"
 # 3. Xác nhận MỘT lần
 $tl = Read-Host "Gõ CO để cài theo kế hoạch trên (giám sát bật, Worker TẮT), phím khác để dừng"
 if ($tl -ne "CO") {
-    $ev.buoc.xac_nhan = "khong"; $ev | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $dir "tong-ket.json") -Encoding UTF8
+    $ev.buoc.xac_nhan = "khong"; Ghi (Join-Path $dir "tong-ket.json") (An ($ev | ConvertTo-Json -Depth 6))
     Write-Host "Đã dừng, chưa thay đổi gì. Evidence: $dir"; exit 0
 }
 $ev.buoc.xac_nhan = "co"
@@ -96,11 +110,11 @@ $ev.buoc.cai = "xong"
 
 # 5. Giám sát một lượt (dùng cấu hình bộ cài ghi; có bản .moi thì dùng bản anh đang có)
 $cfgP = Join-Path $here "lenovo-giam-sat.json"
-$c = Get-Content $cfgP -Raw | ConvertFrom-Json
+$c = Doc $cfgP | ConvertFrom-Json
 $gsDir = Join-Path $dir "giam-sat"
 $envs = @{ CFP_LENOVO_STATE_DIR = $c.CFP_LENOVO_STATE_DIR; CFP_BACKEND_PATH = $c.CFP_BACKEND_PATH; CFP_GIAM_SAT_DIR = $gsDir }
 $g = Py @((Join-Path $v2 "giam_sat.py"), "--mot-lan") $envs
-$g.ra | Set-Content (Join-Path $dir "giam-sat-mot-luot.json") -Encoding UTF8
+Ghi (Join-Path $dir "giam-sat-mot-luot.json") $g.ra
 $ev.buoc.giam_sat = [ordered]@{ ma = $g.ma }
 
 # 6. Nghiệm thu khô một luồng (Backend của bản vừa tải; không token, không mạng)
@@ -113,10 +127,10 @@ $ev.buoc.bao_cao = [ordered]@{ ma = $b.ma }
 
 # 8. Gom Evidence, che tên máy, tên người dùng, thư mục cá nhân
 foreach ($f in Get-ChildItem -Recurse -File (Split-Path $dir)) {
-    $t = Get-Content $f.FullName -Raw; if ($null -ne $t) { (An $t) | Set-Content $f.FullName -Encoding UTF8 -NoNewline }
+    $t = Doc $f.FullName; if ($t) { Ghi $f.FullName (An $t) }
 }
 $ev.thu_muc = An $dir
-(An ($ev | ConvertTo-Json -Depth 6)) | Set-Content (Join-Path $dir "tong-ket.json") -Encoding UTF8
+Ghi (Join-Path $dir "tong-ket.json") (An ($ev | ConvertTo-Json -Depth 6))
 Write-Host "=== XONG ==="
 Write-Host ("Giám sát: mã {0} • Nghiệm thu khô: {1} • Báo cáo: mã {2}" -f $g.ma, $(if ($n.ma -eq 0) { "ĐẠT" } else { "KHÔNG ĐẠT" }), $b.ma)
 Write-Host "Evidence (gửi 87783): $(Split-Path $dir)"
