@@ -51,7 +51,7 @@ class Dispatcher:
         self._pending: dict[str, tuple[str, int, float]] = {}   # task_id -> (worker, fence, hạn xác nhận)
         self._excluded: dict[str, set[str]] = {}  # task_id -> tác nhân đã từ chối / quá hạn với việc này
         self._no_team: set[str] = set()          # việc đã ghi NO_ELIGIBLE_TEAM (ghi một lần cho tới khi giao được)
-        self.metrics = {"giao": 0, "xac_nhan": 0, "tra_lai": 0, "qua_han": 0, "khong_co_team": 0,
+        self.metrics = {"giao": 0, "xac_nhan": 0, "tra_lai": 0, "qua_han": 0, "lease_qua_han": 0, "khong_co_team": 0,
                         "do_tre_giao_ms": []}
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -133,14 +133,19 @@ class Dispatcher:
         return n
 
     def tick(self, limit: int = 200) -> dict:
-        """Một lượt điều phối: thu hồi việc giao mà không được xác nhận, rồi giao các việc QUEUED."""
+        """Một lượt điều phối: thu hồi việc giao mà không được xác nhận, thu hồi lease quá hạn (tác nhân đã nhận
+        rồi mất liên lạc: 6776 phát hiện 21/12/2026), rồi giao các việc QUEUED. Lease quá hạn đi qua cùng luật
+        xếp lại/BLOCKED của Gateway (tính lượt thử, có backoff); fence cũ bị từ chối nên không thực thi trùng."""
         t0 = time.perf_counter()
         with self._lock:
             now = self.clock()
             expired = self._expire(now)
+            reaped = self.gw.reap_expired()
+            self.metrics["lease_qua_han"] += reaped
             given = 0
             if not self._res:                    # chưa có tác nhân nhận đẩy: không làm gì thêm
-                return {"giao": 0, "qua_han_thu_hoi": expired, "ms": round((time.perf_counter() - t0) * 1000, 2)}
+                return {"giao": 0, "qua_han_thu_hoi": expired, "lease_qua_han": reaped,
+                        "ms": round((time.perf_counter() - t0) * 1000, 2)}
             workers = self.gw.workers()
             for task in self.gw.queued(limit):
                 c = self.choose(task, workers, now)
@@ -164,7 +169,8 @@ class Dispatcher:
                 self.metrics["giao"] += 1
                 self.metrics["do_tre_giao_ms"].append(round((now - task["created"]) * 1000, 1))
                 del self.metrics["do_tre_giao_ms"][:-1000]
-        return {"giao": given, "qua_han_thu_hoi": expired, "ms": round((time.perf_counter() - t0) * 1000, 2)}
+        return {"giao": given, "qua_han_thu_hoi": expired, "lease_qua_han": reaped,
+                "ms": round((time.perf_counter() - t0) * 1000, 2)}
 
     def submit(self, *a, **k) -> dict:
         """Nhận việc rồi điều phối ngay (không chờ chu kỳ)."""

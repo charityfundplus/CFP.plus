@@ -231,3 +231,34 @@ def test_mission_restricted_agent_never_gets_task_without_mission_like_claim():
     t = gw.task(ok["task_id"])
     assert t["status"] == "LEASED" and t["executor"] == "m1"
     assert gw.task(free["task_id"])["status"] == "QUEUED"
+
+
+def test_accepted_lease_expiry_is_reaped_each_tick_and_reassigned_without_duplicate():
+    """6776 (21/12/2026): tác nhân nhận việc rồi mất liên lạc quá hạn lease → mỗi lượt điều phối tự thu hồi, giao lại
+    cho tác nhân khác còn nhịp tim; tác nhân cũ quay lại với fence cũ bị từ chối (không thực thi trùng)."""
+    c = Clock()
+    gw, d = _setup(c)
+    gw.register_worker("wA", "368", "6789", ["selftest"])
+    gw.register_worker("wB", "3680", "6789", ["selftest"])
+    d.heartbeat("wA")
+    r = d.submit("selftest", "368", {"seed": 7})
+    tid = r["task_id"]
+    t = gw.task(tid)
+    assert t["executor"] == "wA"
+    fence_a = t["fence"]
+    d.accept(tid, "wA", fence_a)
+    assert gw.task(tid)["status"] == "LEASED"
+    c.t += 61                                   # quá lease 60 giây; wA im lặng
+    out = d.tick()                              # lượt điều phối (vòng nền) tự thu hồi, không chờ bộ giám sát
+    assert out["lease_qua_han"] == 1 and d.metrics["lease_qua_han"] == 1
+    t = gw.task(tid)
+    assert t["status"] == "QUEUED" and t["attempts"] == 1 and t["lease_owner"] is None
+    assert _ev(gw, tid, "LEASE_EXPIRED")[0]["worker_id"] == "wA"
+    c.t += 3                                    # qua backoff 2 giây; wB gửi nhịp tim → được giao ngay
+    d.heartbeat("wB")
+    t = gw.task(tid)
+    assert t["status"] == "LEASED" and t["executor"] == "wB" and t["fence"] > fence_a
+    with pytest.raises(GatewayError):           # wA quay lại với fence cũ: bị từ chối
+        gw.complete(tid, "wA", {"ok": True}, fence=fence_a)
+    assert d.tick()["lease_qua_han"] == 0       # không thu hồi lại việc đang có chủ hợp lệ
+    assert sum(1 for x in _ev(gw, tid, "TASK_LEASED")) == 2
