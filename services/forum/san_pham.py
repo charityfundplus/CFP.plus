@@ -28,6 +28,9 @@ MODULES = ("dinh-danh", "ba-nhanh", "link-con", "phat-hanh")
 # Trang có tên (không phải ID). Chỉ 505 có ID Số; các trang còn lại không có ID và không được cấp ID.
 TRANG_CO_TEN = {"trung-tam-tong-dieu-phoi": "505", "bo-tam-co-dong": None, "tong-team-111": None,
                 "team-ngay-366": None, "nen-1110": None, "van-phong-146": None}
+# ID đặc cách theo quyết định Human Governance: không suy Nhóm/Chương theo chữ số đầu.
+# 58: HG 21/12/2026 05:48Z mục 1, phương án A (87783 06:39Z: khối Định danh của /58/ không được ghi Nhóm 135 • Chương 5).
+DAC_CACH = {"58": "Đặc cách xuyên suốt 5 Nhóm • 10 Chương (Human Governance 21/12/2026)"}
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S | re.I)
 _GROUP = re.compile(r'data-group="([^"]+)"')
 
@@ -74,6 +77,7 @@ class SanPham:
             "parent_id": ent.parent_id if ent else (item or {}).get("parent_id"),
             # Trang có tên (kể cả 505) không suy nhóm theo chữ số đầu: thẻ D & V trỏ /505/ theo HG 20/12 23:47Z.
             "nhom": None if slug else self._nhom(chuong), "chuong": chuong, "ten_chuong": CHAPTERS.get(chuong) if chuong else None,
+            "dac_cach": DAC_CACH.get(cid) if cid else None,
             "team_chu_nha": cid if cid in self.hosts else None,
             # Nhánh có trang ID theo Registry (6789/6788/6776, HG 05:22Z) thì dẫn tới trang đó; người phụ trách từng nhánh
             # của SBT này chưa được Human Governance phân công → None (hiển thị "chưa phân công", không phải thiếu nguồn).
@@ -92,6 +96,8 @@ class SanPham:
                        "endpoint": f"/api/san-pham/{key}",
                        "module": {m: f"/api/san-pham/{key}/module/{m}" for m in MODULES}},
         }
+        if cfg["dac_cach"]:
+            cfg["nhom"] = cfg["chuong"] = cfg["ten_chuong"] = None   # đặc cách: không gán một Nhóm/Chương theo chữ số
         cfg["phien_ban"] = "sha256:" + hashlib.sha256(
             json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
         return cfg
@@ -118,9 +124,12 @@ def _v(x) -> str:
 
 def ve_module(ten: str, c: dict) -> str:
     if ten == "dinh-danh":
-        hang = (("ID Số", c["id"]), ("Tên", c["title"]), ("Parent ID", c["parent_id"]), ("Nhóm", c["nhom"]),
-                ("Chương", f'{c["chuong"]} • {c["ten_chuong"]}' if c["chuong"] else None),
-                ("Team chủ nhà", c["team_chu_nha"]))
+        if c.get("dac_cach"):
+            vi_tri = (("Vị trí", c["dac_cach"]),)
+        else:
+            vi_tri = (("Nhóm", c["nhom"]), ("Chương", f'{c["chuong"]} • {c["ten_chuong"]}' if c["chuong"] else None))
+        hang = (("ID Số", c["id"]), ("Tên", c["title"]), ("Parent ID", c["parent_id"])) + vi_tri + (
+                ("Team chủ nhà", c["team_chu_nha"]),)
         body = "".join(f"<dt>{html.escape(k)}</dt><dd>{_v(v)}</dd>" for k, v in hang)
         return f'<section class="section hub69-mod" data-module="dinh-danh"><h2>Định danh</h2><dl>{body}</dl></section>'
     if ten == "ba-nhanh":

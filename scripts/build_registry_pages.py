@@ -290,6 +290,18 @@ def outputs(rec: dict) -> dict[pathlib.Path, str]:
     for i in DAC_CACH:
         out[ROOT / i / "index.html"] = trang_dac_cach(i, rec)
     out[ROOT / "van-phong-146" / "index.html"] = van_phong_146()
+    # 87783 (21/12/2026 06:39Z): nút dẫn tới Văn Phòng chủ nhà trên trang viết tay ghi đúng số thật, không cố định 146.
+    sys.path.insert(0, str(ROOT))
+    from services.forum import hosts
+    n = len(hosts.eligible())
+    for trang in ("0123456789", "trung-tam-tong-dieu-phoi"):
+        f = ROOT / trang / "index.html"
+        s = f.read_text(encoding="utf-8")
+        s2 = re.sub(r'(<a class="button secondary" href="/van-phong-146/">Văn Phòng )\d+( ID chủ nhà</a>)',
+                    lambda m: f"{m.group(1)}{n}{m.group(2)}", s)
+        if s2 == s and f"Văn Phòng {n} ID chủ nhà" not in s:
+            raise SystemExit(f"{trang}: không thấy nút Văn Phòng chủ nhà")
+        out[f] = s2
     return out
 
 

@@ -1158,3 +1158,25 @@ def test_ba_nhanh_block_consistent_with_registry_header(world):
         assert "chờ nguồn" not in khoi and "chưa phân công" in khoi, i
         for b in ("6789", "6788", "6776"):
             assert f'href="/{b}/"' in khoi, (i, b)
+
+
+def test_58_dinh_danh_block_follows_dac_cach_decision(world):
+    """87783 (21/12/2026 06:39Z): khối Định danh cuối /58/ không ghi Nhóm 135 • Chương 5 (trái quyết định đặc cách HG 05:48Z);
+    nút dẫn Văn Phòng chủ nhà ghi đúng số chủ nhà thật."""
+    import re
+    from services.forum import hosts
+    c = _anon(world)
+    t = c.get("/58/").text
+    m = re.search(r'data-module="dinh-danh".*?</section>', t, re.S)
+    assert m
+    khoi = m.group(0)
+    assert "Đặc cách xuyên suốt 5 Nhóm • 10 Chương" in khoi
+    assert "<dt>Nhóm</dt>" not in khoi and "<dt>Chương</dt>" not in khoi and "135" not in khoi
+    cfg = c.get("/api/san-pham/58").json()
+    assert cfg["nhom"] is None and cfg["chuong"] is None and cfg["dac_cach"]
+    n = len(hosts.eligible())
+    for p in ("/0123456789/", "/505/"):
+        b = c.get(p).text
+        assert f">Văn Phòng {n} ID chủ nhà</a>" in b and ">Văn Phòng 146 ID chủ nhà</a>" not in b, p
+    other = c.get("/api/san-pham/6776").json()                      # ID thường vẫn suy Nhóm/Chương như trước
+    assert other["dac_cach"] is None and other["chuong"] == "6"
