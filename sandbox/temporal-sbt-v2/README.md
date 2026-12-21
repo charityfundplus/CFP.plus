@@ -66,3 +66,11 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   việc rỗng). Đây là độ trễ phần điều phối, không phải năng lực Render/PostgreSQL hay của SBT.
 - `python3 dong_bo_backend.py <commit> [đường dẫn Backend]`: so từng tệp Backend trên máy (Lenovo hoặc VPS) với SHA256SUMS
   của commit đang chạy trên Render; báo khớp, lệch, thiếu. Chỉ đọc; mạng chỉ tới raw.githubusercontent.com của kho.
+
+## Bộ giám sát bằng code trên Lenovo (P0 tinh gọn 21/12/2026)
+
+- `python giam_sat.py --mot-lan --commit 165ebb7` chạy một lượt; bỏ `--mot-lan` để chạy liên tục (mặc định 10 giây).
+- Kiểm: heartbeat Supervisor (Observe, GREEN, mới), API Render Sandbox (/api/health, /505/, mili giây), phiên bản Backend so
+  với commit Render (lấy từ trường build của /api/health; tối đa mỗi giờ một lần tải SHA256SUMS từ raw.githubusercontent.com), cổng Temporal trên máy, tài nguyên (đĩa, RAM). Hàng đợi Gateway chưa đọc vì cần token.
+- Sự cố (đạt → lỗi, lỗi → đạt) ghi ngay vào `su-co.jsonl` kèm giây; mỗi giờ một tệp `tong-hop-<ngày>-<giờ>.json`.
+- Không SI AI, không sửa, không tự phục hồi; một phép kiểm hỏng chỉ ghi lỗi của mục đó, không dừng bộ giám sát.

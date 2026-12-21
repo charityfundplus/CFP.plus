@@ -1,0 +1,197 @@
+"""Bộ giám sát bằng code cho Lenovo Local (Observe): không dùng SI AI, không sửa gì, không tự phục hồi.
+Mỗi chu kỳ (mặc định 10 giây) kiểm: heartbeat Supervisor, API Render Sandbox, phiên bản Backend so với Render,
+kết nối Temporal local, hàng đợi Gateway (cần token, chưa cấp thì ghi rõ), tài nguyên máy.
+Sự cố (đổi từ đạt sang lỗi) ghi ngay vào su-co.jsonl kèm thời điểm, tính bằng giây; mỗi giờ gộp một tệp tong-hop-<giờ>.json.
+Mạng: mỗi chu kỳ gọi https://cfp-forum-office-sandbox-p0.onrender.com (/api/health, /505/) và cổng Temporal trên máy này;
+tối đa mỗi giờ một lần tải SHA256SUMS của commit Render từ https://raw.githubusercontent.com/charityfundplus/CFP.plus
+(kiểm phiên bản Backend). Commit lấy từ trường build của /api/health, hoặc từ --commit nếu truyền.
+Dùng: python giam_sat.py [--mot-lan] [--chu-ky 10] [--commit 165ebb7]
+Biến: CFP_LENOVO_STATE_DIR (heartbeat Supervisor), CFP_GIAM_SAT_DIR (nơi ghi), CFP_BACKEND_PATH, TEMPORAL_SERVER_LOCAL."""
+import json, os, re, shutil, socket, statistics, sys, time, urllib.request
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gw3_bridge
+
+API = f"https://{gw3_bridge.GW3_HOST}"
+DUONG_DAN_API = ("/api/health", "/505/")   # Render Sandbox: /health trả 404 (87783, 0016)
+
+
+def _get(url, timeout=10):
+    gw3_bridge.check_gw3_url(url.split("/", 3)[0] + "//" + url.split("/", 3)[2])   # chỉ máy Sandbox, https
+    t0 = time.perf_counter()
+    req = urllib.request.Request(url, headers={"User-Agent": "cfp-giam-sat-6776"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        body = r.read(200_000)
+        return r.status, round((time.perf_counter() - t0) * 1000, 1), body
+
+
+def kiem_heartbeat(max_phut=30, now=None):
+    d = os.environ.get("CFP_LENOVO_STATE_DIR", "")
+    if not d:
+        return {"ok": None, "ly_do": "chưa đặt CFP_LENOVO_STATE_DIR"}
+    f = os.path.join(d, "supervisor-heartbeat.json")
+    try:
+        hb = json.loads(open(f, encoding="utf-8-sig").read())
+        if not isinstance(hb, dict):
+            raise ValueError("không phải đối tượng JSON")
+        from datetime import datetime, timezone
+        t = datetime.fromisoformat(str(hb.get("t_utc", "")).replace("Z", "+00:00"))
+        tuoi = ((now or datetime.now(timezone.utc)) - t).total_seconds() / 60
+    except (OSError, ValueError, TypeError, AttributeError) as e:   # TypeError: thời gian không có múi giờ (87783)
+        return {"ok": False, "ly_do": f"heartbeat không đọc được: {type(e).__name__}"}
+    ly_do = [x for x, sai in ((f"cũ {tuoi:.0f} phút", not -5 <= tuoi <= max_phut),
+                              (f"chế độ {hb.get('mode')!r}", hb.get("mode") != "Observe"),
+                              (f"trạng thái {hb.get('status')!r}", hb.get("status") != "GREEN")) if sai]
+    return {"ok": not ly_do, "tuoi_phut": round(tuoi, 1), "ly_do": ly_do}
+
+
+def kiem_api(get=_get):
+    kq = {}
+    for p in DUONG_DAN_API:
+        try:
+            st, ms, body = get(API + p)
+            kq[p] = {"ok": st == 200, "ma": st, "ms": ms}
+            if p == "/api/health" and st == 200:
+                try:
+                    h = json.loads(body)
+                    kq[p]["phien_ban"] = h.get("version")
+                    b = str(h.get("build") or "")
+                    kq[p]["build"] = b[:12] if re.fullmatch(r"[0-9a-f]{7,40}", b) else None
+                except (ValueError, AttributeError):
+                    kq[p]["phien_ban"] = None
+        except Exception as e:
+            kq[p] = {"ok": False, "loi": type(e).__name__}
+    return {"ok": all(v["ok"] for v in kq.values()), "duong_dan": kq}
+
+
+def kiem_phien_ban(commit, cache={}):
+    """So Backend trên máy với Render; chạy tối đa mỗi giờ một lần (đọc đĩa + một tệp nhỏ trên GitHub)."""
+    goc = os.environ.get("CFP_BACKEND_PATH", "")
+    if not commit or not goc:
+        return {"ok": None, "ly_do": "chưa có commit Render hoặc CFP_BACKEND_PATH"}
+    if cache.get("key") == (commit, goc) and time.time() - cache.get("t", 0) < 3600:
+        return cache["kq"]
+    import dong_bo_backend as db
+    try:
+        chuan, nguon = db.lay_chuan(commit)
+        r = db.so(chuan, goc)
+        kq = {"ok": r["dong_bo"], "nguon": nguon, "khop": r["khop"], "lech": len(r["lech"]), "thieu": len(r["thieu"])}
+    except Exception as e:
+        kq = {"ok": False, "loi": type(e).__name__}
+    cache.update(key=(commit, goc), t=time.time(), kq=kq)
+    return kq
+
+
+def kiem_temporal(addr=None):
+    addr = addr if addr is not None else os.environ.get("TEMPORAL_SERVER_LOCAL", "localhost:7233")
+    if not addr:
+        return {"ok": None, "ly_do": "chưa có địa chỉ Temporal"}
+    host, _, port = addr.rpartition(":")
+    if host not in ("localhost", "127.0.0.1"):
+        return {"ok": False, "ly_do": "chỉ kiểm Temporal trên máy này"}
+    t0 = time.perf_counter()
+    try:
+        with socket.create_connection((host, int(port)), timeout=3):
+            return {"ok": True, "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "loi": type(e).__name__}
+
+
+def kiem_hang_doi():
+    return {"ok": None, "ly_do": "cần token tác nhân do Human Governance cấp; chưa đọc hàng đợi Gateway"}
+
+
+def kiem_tai_nguyen(goc="."):
+    du = shutil.disk_usage(os.path.abspath(goc))
+    kq = {"dia_trong_gb": round(du.free / 2**30, 1), "dia_dung_pct": round(100 * du.used / du.total, 1)}
+    try:
+        if os.name == "nt":
+            import ctypes
+            class M(ctypes.Structure):
+                _fields_ = [("l", ctypes.c_ulong), ("pct", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in
+                            ("tong", "trong", "pt", "pf", "vt", "vf", "ve")]
+            m = M(); m.l = ctypes.sizeof(M); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            kq["ram_dung_pct"] = int(m.pct)
+        else:
+            mi = dict(l.split(":", 1) for l in open("/proc/meminfo") if ":" in l)
+            tong, con = int(mi["MemTotal"].split()[0]), int(mi["MemAvailable"].split()[0])
+            kq["ram_dung_pct"] = round(100 * (tong - con) / tong, 1)
+    except Exception:
+        pass
+    kq["ok"] = kq["dia_dung_pct"] < 95 and kq.get("ram_dung_pct", 0) < 95
+    return kq
+
+
+def _an_toan(fn, *a):
+    """Một phép kiểm hỏng không bao giờ làm dừng bộ giám sát: ghi thành lỗi của mục đó (87783, 0016)."""
+    try:
+        return fn(*a)
+    except Exception as e:
+        return {"ok": False, "loi": f"{type(e).__name__}: {str(e)[:120]}"}
+
+
+def mot_chu_ky(commit="", get=_get):
+    api = _an_toan(kiem_api, get)
+    build = (api.get("duong_dan", {}).get("/api/health") or {}).get("build") if isinstance(api, dict) else None
+    return {"luc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "heartbeat": _an_toan(kiem_heartbeat), "api": api,
+            "phien_ban": _an_toan(kiem_phien_ban, commit or build or ""),
+            "temporal": _an_toan(kiem_temporal), "hang_doi": _an_toan(kiem_hang_doi),
+            "tai_nguyen": _an_toan(kiem_tai_nguyen)}
+
+
+class SoGhi:
+    """Ghi sự cố khi một mục đổi sang lỗi hoặc hết lỗi; gộp theo giờ. Chỉ ghi trong thư mục riêng."""
+    def __init__(self, thu_muc):
+        self.d = thu_muc; os.makedirs(thu_muc, exist_ok=True); self.truoc = {}; self.gio = None; self.mau = []
+
+    def ghi(self, kq):
+        for muc, v in kq.items():
+            if muc == "luc":
+                continue
+            ok = v.get("ok")
+            if muc in self.truoc and ok is not None and ok != self.truoc[muc]:
+                with open(os.path.join(self.d, "su-co.jsonl"), "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"luc": kq["luc"], "muc": muc, "tu": self.truoc[muc], "sang": ok,
+                                        "chi_tiet": v}, ensure_ascii=False) + "\n")
+            if ok is not None:
+                self.truoc[muc] = ok
+        gio = kq["luc"][:13]
+        if self.gio and gio != self.gio:
+            self.gop()
+        self.gio = gio; self.mau.append(kq)
+
+    def gop(self):
+        if not self.mau:
+            return None
+        tong = {}
+        for kq in self.mau:
+            for muc, v in kq.items():
+                if muc != "luc":
+                    t = tong.setdefault(muc, {"dat": 0, "loi": 0, "chua_do": 0})
+                    t["dat" if v.get("ok") is True else "loi" if v.get("ok") is False else "chua_do"] += 1
+        ms = [p["ms"] for kq in self.mau for p in (kq.get("api") or {}).get("duong_dan", {}).values() if "ms" in p]
+        out = {"gio_utc": self.gio, "so_chu_ky": len(self.mau), "muc": tong,
+               "api_ms": {"p50": statistics.median(ms), "max": max(ms)} if ms else None}
+        p = os.path.join(self.d, f"tong-hop-{self.gio.replace(':', '').replace('-', '').replace('T', '-')}.json")
+        open(p, "w", encoding="utf-8").write(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
+        self.mau = []
+        return p
+
+
+def main(argv):
+    chu_ky = float(argv[argv.index("--chu-ky") + 1]) if "--chu-ky" in argv else 10.0
+    commit = argv[argv.index("--commit") + 1] if "--commit" in argv else ""
+    so = SoGhi(os.environ.get("CFP_GIAM_SAT_DIR") or os.path.join(HERE, "state", "giam-sat"))
+    while True:
+        kq = mot_chu_ky(commit)
+        so.ghi(kq)
+        if "--mot-lan" in argv:
+            so.gop()
+            print(json.dumps(kq, ensure_ascii=False, indent=1))
+            return 0
+        time.sleep(max(1.0, chu_ky))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

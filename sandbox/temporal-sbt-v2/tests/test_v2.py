@@ -248,6 +248,61 @@ class TestGateway3Bridge(unittest.TestCase):
             with self.assertRaises(ValueError):
                 db.doc_sums(f"{h(b'x')}  ../../etc/passwd\n")
 
+    def test_giam_sat_bang_code_su_co_theo_giay_gop_theo_gio(self):
+        # P0 tinh gọn 21/12: kiểm heartbeat, API, kết nối, tài nguyên bằng code; sự cố ghi ngay, gộp theo giờ.
+        import giam_sat as gs, json as js
+        self.assertIn("raw.githubusercontent.com", gs.__doc__)               # mô tả nói đúng lần gọi GitHub mỗi giờ
+        from datetime import datetime, timezone, timedelta
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["CFP_LENOVO_STATE_DIR"] = d
+            try:
+                now = datetime.now(timezone.utc)
+                def hb(**kw):
+                    open(os.path.join(d, "supervisor-heartbeat.json"), "w").write(js.dumps(
+                        {"t_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": "Observe", "status": "GREEN", **kw}))
+                hb(); self.assertTrue(gs.kiem_heartbeat()["ok"])
+                hb(mode="Enforce"); self.assertFalse(gs.kiem_heartbeat()["ok"])
+                hb(t_utc=(now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")); self.assertFalse(gs.kiem_heartbeat()["ok"])
+                open(os.path.join(d, "supervisor-heartbeat.json"), "w").write("[1]")
+                self.assertFalse(gs.kiem_heartbeat()["ok"])
+                hb(t_utc=now.strftime("%Y-%m-%dT%H:%M:%S"))                    # không múi giờ: lỗi, không dừng
+                self.assertFalse(gs.kiem_heartbeat()["ok"])
+                kq = gs.mot_chu_ky("", lambda u: (200, 1.0, b"{}"))
+                self.assertIs(kq["heartbeat"]["ok"], False)
+                self.assertIn("phien_ban", kq)
+                def no(*a): raise RuntimeError("hong")
+                self.assertEqual(gs._an_toan(no)["ok"], False)
+            finally:
+                os.environ.pop("CFP_LENOVO_STATE_DIR", None)
+            goi = []
+            def get_tot(url):
+                goi.append(url); return 200, 12.0, b'{"status": "ok", "version": "0.9", "build": "165ebb7abcdef0123"}'
+            a = gs.kiem_api(get_tot)
+            self.assertTrue(a["ok"]); self.assertEqual(a["duong_dan"]["/api/health"]["phien_ban"], "0.9")
+            self.assertEqual(a["duong_dan"]["/api/health"]["build"], "165ebb7abcde")
+            self.assertEqual(sorted(u.split(gw3_bridge.GW3_HOST)[1] for u in goi), ["/505/", "/api/health"])
+            self.assertTrue(all(u.startswith("https://" + gw3_bridge.GW3_HOST + "/") for u in goi))
+            def get_404(url): return (404, 5.0, b"") if url.endswith("/health") and "/api/" not in url else (200, 5.0, b"{}")
+            self.assertTrue(gs.kiem_api(get_404)["ok"])                     # không gọi /health (404 trên Render)
+            def get_hong(url): raise OSError("mat ket noi")
+            self.assertFalse(gs.kiem_api(get_hong)["ok"])
+            with self.assertRaises(ValueError):
+                gs._get("https://evil.example/health")                      # chỉ gọi máy Sandbox
+            self.assertFalse(gs.kiem_temporal("vps.example:7233")["ok"])    # chỉ kiểm Temporal trên máy này
+            self.assertIsNone(gs.kiem_hang_doi()["ok"])                     # chưa có token: không đoán
+            so = gs.SoGhi(os.path.join(d, "gs"))
+            mau = lambda luc, ok: {"luc": luc, "api": {"ok": ok, "duong_dan": {"/api/health": {"ok": ok, "ms": 10.0}}},
+                                   "temporal": {"ok": True}, "hang_doi": {"ok": None}}
+            so.ghi(mau("2026-12-21T00:00:00Z", True)); so.ghi(mau("2026-12-21T00:00:10Z", False))
+            so.ghi(mau("2026-12-21T00:00:20Z", True)); so.ghi(mau("2026-12-21T01:00:00Z", True))
+            su_co = [js.loads(x) for x in open(os.path.join(d, "gs", "su-co.jsonl"))]
+            self.assertEqual([(x["muc"], x["tu"], x["sang"], x["luc"][11:]) for x in su_co],
+                             [("api", True, False, "00:00:10Z"), ("api", False, True, "00:00:20Z")])
+            th = js.load(open(os.path.join(d, "gs", "tong-hop-20261221-00.json")))
+            self.assertEqual((th["so_chu_ky"], th["muc"]["api"], th["muc"]["hang_doi"]),
+                             (3, {"dat": 2, "loi": 1, "chua_do": 0}, {"dat": 0, "loi": 0, "chua_do": 3}))
+            self.assertTrue(gs.kiem_tai_nguyen(d)["dia_trong_gb"] >= 0)
+
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).
         with tempfile.TemporaryDirectory() as d:
