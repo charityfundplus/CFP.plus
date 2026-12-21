@@ -146,9 +146,22 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         out["owner_id"] = owner
         return out
 
+    from .kho_ben_vung import THONG_BAO_503, loai_kho, loi_ket_noi_classes
+
+    kho_tt = {"gw3": loai_kho(gw3_path), "sbt": loai_kho(sbt_db)}
+    kho_tt["ben_vung"] = kho_tt["gw3"] == "postgresql" and kho_tt["sbt"] == "postgresql"
+
+    async def _mat_ket_noi_kho(request, exc):   # Lô 16: mất kết nối kho → 503, không 500, không ghi nơi khác
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": THONG_BAO_503, "kho": kho_tt}, status_code=503,
+                            headers={"Cache-Control": "no-store", "Retry-After": "15"})
+
+    for _cls in loi_ket_noi_classes():
+        app.add_exception_handler(_cls, _mat_ket_noi_kho)
+
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "status": STATUS, "version": __version__, "live_trading": False}
+        return {"ok": True, "status": STATUS, "version": __version__, "live_trading": False, "kho": kho_tt}
 
     @app.get("/models", dependencies=[Depends(auth)])
     def models() -> dict:
@@ -477,18 +490,33 @@ def han_muc_from_config(path: str | None = None) -> dict | None:
 
 
 def app_from_env() -> FastAPI:
+    """Dựng Backend từ biến môi trường. Lô 16: chế độ kho bền vững (CFPQ_REQUIRE_PG=1 hoặc có kho PostgreSQL) đòi cả
+    hai kho là PostgreSQL, không bao giờ rơi về SQLite tạm, và mặc định không DDL (quyền tối thiểu)."""
+    from .kho_ben_vung import danh_gia, mac_dinh_migrate
+    tt = danh_gia()
+    if tt["loi_cau_hinh"]:
+        raise RuntimeError(tt["loi_cau_hinh"])
+    ben_vung = tt["che_do_ben_vung"]
     sbt_db = os.getenv("CFPQ_SBT_DB") or None
     # Khi bật Backend SBT qua biến môi trường, xác thực riêng từng tác nhân (P3) bật mặc định.
-    return create_app(os.getenv("CFPQ_API_TOKEN"), os.getenv("CFPQ_GW3_DB", ":memory:"), sbt_db,
+    return create_app(os.getenv("CFPQ_API_TOKEN"), os.getenv("CFPQ_GW3_DB") or ":memory:", sbt_db,
                       os.getenv("CFPQ_REPO_ROOT") or None,
                       hg_token=os.getenv("CFPQ_HG_TOKEN") or None,
                       legacy_shared_token=False,   # dịch vụ thật: không bao giờ dùng đường token chung cũ
                       upgrade_db=os.getenv("CFPQ_UPGRADE_DB") or None,
                       # CFPQ_GW3_MIGRATE=0: không bao giờ chạy DDL khi khởi động (migration riêng bằng owner)
-                      gw3_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_GW3_MIGRATE", ""), None),
+                      gw3_migrate=mac_dinh_migrate(os.getenv("CFPQ_GW3_MIGRATE"), ben_vung),
                       # CFPQ_SBT_MIGRATE=0: kho SBT + token tác nhân trên PostgreSQL không chạy DDL (migrate_sbt_pg.py)
-                      sbt_migrate={"0": False, "1": True}.get(os.getenv("CFPQ_SBT_MIGRATE", ""), None),
+                      sbt_migrate=mac_dinh_migrate(os.getenv("CFPQ_SBT_MIGRATE"), ben_vung),
                       han_muc=han_muc_from_config())
+
+
+def asgi_from_env():
+    """Điểm gắn cho dịch vụ (services/forum/asgi.py): như app_from_env nhưng kho chưa sẵn sàng thì trả 503 có lý do
+    thay vì làm sập cả Diễn đàn, và tự dựng lại khi kho trở lại (cfpq.kho_ben_vung.KhoBenVungApp)."""
+    from .kho_ben_vung import KhoBenVungApp, danh_gia
+    return KhoBenVungApp(app_from_env, danh_gia(),
+                         thu_lai_s=float(os.getenv("CFPQ_KHO_THU_LAI_S", "15")))
 
 
 class IssueIn(BaseModel):

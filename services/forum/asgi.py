@@ -22,9 +22,10 @@ if os.getenv("CFPQ_MOUNT") == "1":
     _pkg = Path(__file__).resolve().parents[2] / "sandbox" / "6789-quant-lab"
     if str(_pkg) not in sys.path:
         sys.path.insert(0, str(_pkg))
-    from cfpq.api import app_from_env  # noqa: E402
+    from cfpq.api import asgi_from_env  # noqa: E402
 
-    app.mount(SBT_PREFIX, app_from_env())
+    # Lô 16: kho bền vững chưa sẵn sàng → /sbt-api trả 503, Diễn đàn vẫn chạy, không rơi về kho tạm
+    app.mount(SBT_PREFIX, asgi_from_env())
 
     from starlette.routing import Mount  # noqa: E402
     from starlette.staticfiles import StaticFiles  # noqa: E402
