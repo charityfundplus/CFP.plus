@@ -1027,3 +1027,58 @@ def test_registry_pages_nen_1110_and_van_phong_146(world):
     for p in ("/505/", "/0123456789/"):
         t = c.get(p).text
         assert 'href="/nen-1110/"' in t and 'href="/van-phong-146/"' in t, p
+
+
+def test_hub69_formula_one_config_feeds_website_app_endpoint_module(world):
+    """HG 21/12/2026 01:40Z mục 4, 01:42Z mục 1: một cấu hình theo ID sinh Website, App (manifest), endpoint Backend
+    và Module; áp cho trang đã có thay vì viết riêng từng trang. Chỉ ID có nguồn, trường thiếu nguồn = None."""
+    import re as _re
+    import sys
+    from pathlib import Path
+    from services.forum import hosts
+    from services.forum.san_pham import LINK_CON, MODULES
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sandbox" / "6789-quant-lab"))
+    from cfpq.sbt.office import LINK_CON as OFFICE_LINK_CON
+    assert [n for _, _, n in OFFICE_LINK_CON] == list(LINK_CON)
+    c = _anon(world)
+    cfg = c.get("/api/san-pham/6911").json()
+    assert cfg["id"] == "6911" and cfg["chuong"] == "6" and cfg["nhom"] == "246"
+    assert cfg["team_chu_nha"] == ("6911" if "6911" in hosts.eligible() else None)
+    assert all(v["phu_trach"] is None for v in cfg["nhanh"].values()) and list(cfg["nhanh"]) == ["6789", "6788", "6776"]
+    assert [x["so"] for x in cfg["link_con"]] == list(range(10)) and cfg["live"] is False
+    assert cfg["trang_thai_governance"].startswith("CHO_HG")
+    # Không tự cấp ID: khoá không có trong Registry/trang đã xuất bản → 404 ở mọi đầu ra.
+    for path in ("/api/san-pham/98765432109876", "/api/san-pham/98765432109876/manifest.webmanifest",
+                 "/api/san-pham/khong-co/module/dinh-danh", "/api/san-pham/6911/module/khong-co"):
+        assert c.get(path).status_code == 404, path
+    # 505 và trang có tên của nó là một sản phẩm, một cấu hình; nhóm không suy theo chữ số đầu.
+    a, b = c.get("/api/san-pham/505").json(), c.get("/api/san-pham/trung-tam-tong-dieu-phoi").json()
+    assert a == b and a["nhom"] is None and a["dau_ra"]["website"] == "/505/"
+    assert c.get("/api/san-pham/tong-team-111").json()["id"] is None   # trang có tên, không được cấp ID
+    m = c.get("/api/san-pham/6911/manifest.webmanifest")
+    assert m.headers["content-type"].startswith("application/manifest+json")
+    assert m.json()["start_url"] == "/6911/" and m.json()["cfp_phien_ban"] == cfg["phien_ban"]
+    for ten in MODULES:
+        r = c.get(f"/api/san-pham/6911/module/{ten}")
+        assert r.status_code == 200 and f'data-module="{ten}"' in r.text and "<script" not in r.text
+    for route, key in (("/6911/", "6911"), ("/69/", "69"), ("/505/", "505"), ("/nen-1110/", "nen-1110"),
+                       ("/van-phong-146/", "van-phong-146"), ("/tong-team-111/", "tong-team-111"),
+                       ("/team-ngay-366/", "team-ngay-366"), ("/bo-tam-co-dong/", "bo-tam-co-dong")):
+        page = c.get(route).text
+        api = c.get(f"/api/san-pham/{key}").json()
+        assert f'data-phien-ban="{api["phien_ban"]}"' in page, route
+        assert f'<link rel="manifest" href="{api["dau_ra"]["app_manifest"]}">' in page, route
+        blk = page[page.index('data-testid="hub69-san-pham"'):]
+        for h in sorted(set(_re.findall(r'href="(/[^"#?]*)"', blk))):
+            assert c.get(h).status_code != 404, (route, h)
+
+
+def test_hub69_master_template_batches_are_proposals_only(world):
+    c = _anon(world)
+    r = c.get("/api/san-pham/lo-trinh-duyet").json()
+    assert "chưa được Human Governance duyệt" in r["mau_goc"]
+    assert [x["lo"] for x in r["lo"]] == [1, 2, 3] and all(x["trang_thai"] == "CHO_HG_DUYET" for x in r["lo"])
+    assert len(r["lo"][0]["trang"]) == 6 and len(r["lo"][1]["trang"]) == 10
+    for lo in r["lo"]:
+        for t in lo["trang"]:
+            assert c.get(t["website"]).status_code == 200, t

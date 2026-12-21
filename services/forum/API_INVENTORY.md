@@ -86,6 +86,10 @@ Sinh tự động bởi `python -m services.forum.inventory --write` • CI ki�
 | office | GET | `/api/office/taxonomy` | công khai |  |  | cfp_office |
 | office | POST | `/api/office/topics` | đăng nhập |  | header X-CFP-Forum + Origin | cfp_office |
 | office | GET | `/api/office/topics/{tid}` | công khai (+phiên nếu có) |  |  | cfp_office |
+| san-pham | GET | `/api/san-pham/lo-trinh-duyet` | công khai |  |  | tất cả (chỉ đọc trạng thái) |
+| san-pham | GET | `/api/san-pham/{key}` | công khai |  |  | tất cả (chỉ đọc trạng thái) |
+| san-pham | GET | `/api/san-pham/{key}/manifest.webmanifest` | công khai |  |  | tất cả (chỉ đọc trạng thái) |
+| san-pham | GET | `/api/san-pham/{key}/module/{ten}` | công khai |  |  | tất cả (chỉ đọc trạng thái) |
 | worker | POST | `/api/worker/control` | đăng nhập | governance Văn Phòng • kill switch (dừng/chạy lại) • ghi log kill_switch | header X-CFP-Forum + Origin | cfp_worker.control (qua worker_governance) + logs |
 | worker | GET | `/api/worker/status` | công khai | công khai, chỉ số tổng hợp (không có nội dung lỗi/kết quả chi tiết) |  | cfp_worker (chỉ đọc) |
 

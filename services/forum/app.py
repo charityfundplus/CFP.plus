@@ -16,6 +16,7 @@ bộ /_internal/forum/<key>/ cho đến khi Registry phê duyệt Canonical ID.
 from __future__ import annotations
 
 import hashlib
+import json
 import hmac
 import html
 import os
@@ -1057,7 +1058,40 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         INTRO_ID_ALIASES = {"505": "trung-tam-tong-dieu-phoi"}
         _site_real = site_root.resolve()
 
-        def site_page(rel: Path, cid: str | None) -> Response:
+        from services.forum import hosts as _hosts
+        from services.forum.san_pham import MODULES as SP_MODULES, SanPham, khoi_chen, lo_trinh_duyet
+        san_pham = SanPham(registry, catalog, site_root, _hosts.eligible())
+        app.state.san_pham = san_pham
+
+        # Công thức HUB 69 (ĐỀ XUẤT, Mẫu Gốc chưa duyệt): một cấu hình theo ID → Website • App • endpoint • Module.
+        def _sp(key: str) -> SanPham:
+            try:
+                san_pham.khoa(key)
+            except KeyError:
+                raise HTTPException(404, "Chưa có ID hoặc trang này trong nguồn đã xác minh (không tự cấp ID).")
+            return san_pham
+
+        @app.get("/api/san-pham/lo-trinh-duyet", tags=["san-pham"])
+        def san_pham_lo():
+            return {"mau_goc": "HUB 69 • ĐỀ XUẤT v2, chưa được Human Governance duyệt", "lo": lo_trinh_duyet(san_pham)}
+
+        @app.get("/api/san-pham/{key}", tags=["san-pham"])
+        def san_pham_cau_hinh(key: str):
+            return _sp(key).cau_hinh(key)
+
+        @app.get("/api/san-pham/{key}/manifest.webmanifest", tags=["san-pham"])
+        def san_pham_manifest(key: str):
+            return Response(json.dumps(_sp(key).manifest(key), ensure_ascii=False),
+                            media_type="application/manifest+json")
+
+        @app.get("/api/san-pham/{key}/module/{ten}", tags=["san-pham"])
+        def san_pham_module(key: str, ten: str):
+            if ten not in SP_MODULES:
+                raise HTTPException(404)
+            return Response(_sp(key).module(key, ten), media_type="text/html; charset=utf-8",
+                            headers={"X-Robots-Tag": "noindex, nofollow"})
+
+        def site_page(rel: Path, cid: str | None, sp_key: str | None = None) -> Response:
             # Chỉ phục vụ: index.html gốc, <ID số>/index.html, <slug giới thiệu có tên>/index.html.
             parts = Path(rel).parts
             ok = (parts == ("index.html",)
@@ -1097,6 +1131,15 @@ def create_app(stores: Stores | None = None) -> FastAPI:
                 page = page.replace("</head>", '<link rel="stylesheet" href="/_internal/site/all-in-one.css">'
                                     '<script src="/_internal/site/all-in-one.js" defer></script></head>', 1)
             page = page.replace("</head>", '<link rel="stylesheet" href="/_internal/site/sandbox.css"></head>', 1)
+            sp_key = sp_key or cid
+            if sp_key:
+                try:
+                    cfg = san_pham.cau_hinh(sp_key)
+                except KeyError:
+                    cfg = None
+                if cfg:
+                    page = page.replace("</head>", f'<link rel="manifest" href="{cfg["dau_ra"]["app_manifest"]}"></head>', 1)
+                    page = re.sub(r"(</main>|</body>)", lambda m: khoi_chen(cfg) + m.group(1), page, count=1)
             page = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + bar, page, count=1)
             return Response(page, media_type="text/html; charset=utf-8",
                             headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"})
@@ -1122,7 +1165,7 @@ def create_app(stores: Stores | None = None) -> FastAPI:
         # Hàm route không tham số (closure), để không có tham số truy vấn nào đổi được đường dẫn.
         def _intro_routes(slug: str):
             def page():
-                return site_page(Path(slug) / "index.html", None)
+                return site_page(Path(slug) / "index.html", None, slug)
 
             def redirect():
                 return RedirectResponse(f"/{slug}/")
@@ -1135,7 +1178,7 @@ def create_app(stores: Stores | None = None) -> FastAPI:
 
         def _alias_routes(cid: str, slug: str):
             def page():
-                return site_page(Path(slug) / "index.html", None)
+                return site_page(Path(slug) / "index.html", None, cid)
 
             def redirect():
                 return RedirectResponse(f"/{cid}/")
