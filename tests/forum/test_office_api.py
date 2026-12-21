@@ -1060,9 +1060,10 @@ def test_hub69_formula_one_config_feeds_website_app_endpoint_module(world):
     for path in ("/api/san-pham/98765432109876", "/api/san-pham/98765432109876/manifest.webmanifest",
                  "/api/san-pham/khong-co/module/dinh-danh", "/api/san-pham/6911/module/khong-co"):
         assert c.get(path).status_code == 404, path
-    # 505 và trang có tên của nó là một sản phẩm, một cấu hình; nhóm không suy theo chữ số đầu.
+    # 505 và trang có tên của nó là một sản phẩm, một cấu hình; nhóm không suy theo chữ số đầu mà theo quyết định HG
+    # (Nhóm D • V, 21/12/2026 07:57Z mục 5), không Chương.
     a, b = c.get("/api/san-pham/505").json(), c.get("/api/san-pham/trung-tam-tong-dieu-phoi").json()
-    assert a == b and a["nhom"] is None and a["dau_ra"]["website"] == "/505/"
+    assert a == b and a["nhom"].startswith("D • V") and a["chuong"] is None and a["dau_ra"]["website"] == "/505/"
     assert c.get("/api/san-pham/tong-team-111").json()["id"] is None   # trang có tên, không được cấp ID
     m = c.get("/api/san-pham/6911/manifest.webmanifest")
     assert m.headers["content-type"].startswith("application/manifest+json")
@@ -1180,3 +1181,19 @@ def test_58_dinh_danh_block_follows_dac_cach_decision(world):
         assert f">Văn Phòng {n} ID chủ nhà</a>" in b and ">Văn Phòng 146 ID chủ nhà</a>" not in b, p
     other = c.get("/api/san-pham/6776").json()                      # ID thường vẫn suy Nhóm/Chương như trước
     assert other["dac_cach"] is None and other["chuong"] == "6"
+
+
+def test_505_dinh_danh_block_is_nhom_d_v_not_chuong_5(world):
+    """HG 21/12/2026 07:57Z mục 5: ID 505 thuộc Nhóm D • V, không thuộc Chương 5 (87783 ghi chú khối Định danh /505/)."""
+    import re
+    c = _anon(world)
+    for p in ("/505/", "/trung-tam-tong-dieu-phoi/"):
+        t = c.get(p).text
+        m = re.search(r'data-module="dinh-danh".*?</section>', t, re.S)
+        assert m, p
+        khoi = m.group(0)
+        assert "D • V" in khoi and "<dt>Chương</dt>" not in khoi and "Cộng Đồng" not in khoi, p
+    cfg = c.get("/api/san-pham/505").json()
+    assert cfg["chuong"] is None and cfg["ten_chuong"] is None and cfg["nhom"].startswith("D • V")
+    other = c.get("/api/san-pham/6776").json()
+    assert other["nhom_hg"] is None and other["chuong"] == "6"

@@ -31,6 +31,9 @@ TRANG_CO_TEN = {"trung-tam-tong-dieu-phoi": "505", "bo-tam-co-dong": None, "tong
 # ID đặc cách theo quyết định Human Governance: không suy Nhóm/Chương theo chữ số đầu.
 # 58: HG 21/12/2026 05:48Z mục 1, phương án A (87783 06:39Z: khối Định danh của /58/ không được ghi Nhóm 135 • Chương 5).
 DAC_CACH = {"58": "Đặc cách xuyên suốt 5 Nhóm • 10 Chương (Human Governance 21/12/2026)"}
+# ID thuộc một Nhóm theo quyết định Human Governance, không thuộc Chương theo chữ số đầu.
+# 505: Trung Tâm Tổng Điều Phối, Nhóm D • V, không thuộc Chương 5 (HG 20/12/2026 22:24Z, 21/12/2026 07:57Z mục 5).
+NHOM_HG = {"505": "D • V • Trung Tâm Tổng Điều Phối toàn hệ sinh thái (Human Governance 21/12/2026)"}
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S | re.I)
 _GROUP = re.compile(r'data-group="([^"]+)"')
 
@@ -78,6 +81,7 @@ class SanPham:
             # Trang có tên (kể cả 505) không suy nhóm theo chữ số đầu: thẻ D & V trỏ /505/ theo HG 20/12 23:47Z.
             "nhom": None if slug else self._nhom(chuong), "chuong": chuong, "ten_chuong": CHAPTERS.get(chuong) if chuong else None,
             "dac_cach": DAC_CACH.get(cid) if cid else None,
+            "nhom_hg": NHOM_HG.get(cid) if cid else None,
             "team_chu_nha": cid if cid in self.hosts else None,
             # Nhánh có trang ID theo Registry (6789/6788/6776, HG 05:22Z) thì dẫn tới trang đó; người phụ trách từng nhánh
             # của SBT này chưa được Human Governance phân công → None (hiển thị "chưa phân công", không phải thiếu nguồn).
@@ -98,6 +102,9 @@ class SanPham:
         }
         if cfg["dac_cach"]:
             cfg["nhom"] = cfg["chuong"] = cfg["ten_chuong"] = None   # đặc cách: không gán một Nhóm/Chương theo chữ số
+        if cfg["nhom_hg"]:
+            cfg["nhom"] = cfg["nhom_hg"]
+            cfg["chuong"] = cfg["ten_chuong"] = None                   # không suy Chương theo chữ số đầu
         cfg["phien_ban"] = "sha256:" + hashlib.sha256(
             json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
         return cfg
@@ -126,6 +133,8 @@ def ve_module(ten: str, c: dict) -> str:
     if ten == "dinh-danh":
         if c.get("dac_cach"):
             vi_tri = (("Vị trí", c["dac_cach"]),)
+        elif c.get("nhom_hg"):
+            vi_tri = (("Nhóm", c["nhom_hg"]),)
         else:
             vi_tri = (("Nhóm", c["nhom"]), ("Chương", f'{c["chuong"]} • {c["ten_chuong"]}' if c["chuong"] else None))
         hang = (("ID Số", c["id"]), ("Tên", c["title"]), ("Parent ID", c["parent_id"])) + vi_tri + (
