@@ -155,3 +155,11 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   6789 đang cài để so phiên bản với Render. Không đăng ký, không sửa cấu hình giám sát đã cài.
 - `giam_sat.py`: chờ Render 30 giây; hết giờ thì thử lại một lần chờ 90 giây (gói free ngủ), ghi `phai_danh_thuc`;
   heartbeat lỗi thì ghi tệp đã tìm và thư mục có hay không.
+
+## Sửa sau Evidence Lenovo 21/12/2026 04:25Z (0021, trên Lô 12)
+- Lenovo không có bản Backend 6789 cài sẵn. `CHAY-PHAN-THIEU.ps1` không đi tìm Python Backend nữa: chạy nghiệm thu khô,
+  bốn lỗi, thí điểm Team bằng Python có sẵn, Backend là mã `sandbox/6789-quant-lab` của worktree (Lô 12 không cần numpy,
+  `config.py` không cần PyYAML). Thí điểm ghi activity giả lập khi máy thiếu thư viện mô hình.
+- Supervisor chỉ là tác vụ chạy `supervisor.ps1`. Tác vụ chạy `Run.ps1` (CFP505 Temporal Pilot) là pilot Temporal cũ, báo
+  riêng ở `temporal_pilot`, không coi là Supervisor (bản trước nhận nhầm).
+- Giám sát một lượt so phiên bản với Render bằng Backend của worktree khi máy không có bản cài (`backend_src_nguon`).

@@ -42,6 +42,9 @@ Ok ((@($tk.buoc.tac_vu_cfp).Count -eq 3) -and ($tk.buoc.supervisor.tac_vu_ten -e
 Ok (($ds -contains "giam-sat-mot-luot.json") -and $tk.buoc.giam_sat_mot_luot.heartbeat_dir_dat) "giám sát một lượt chạy với thư mục heartbeat tìm được"
 # 2. Không có tác vụ CFP-Supervisor (Lenovo 21/12 04:09Z): báo rõ, tìm heartbeat trong %LOCALAPPDATA%\CFP-HUB69, không đăng ký
 $global:co = @($global:co | Where-Object TaskName -ne "CFP-Supervisor"); $global:goi = @(); $global:lanRender = 0
+# Lenovo 21/12 04:31Z: có tác vụ pilot Temporal cũ chạy Run.ps1; không được nhận nhầm là Supervisor
+$global:co += [pscustomobject]@{ TaskName = "CFP505 Temporal Pilot"; TaskPath = "\"; State = "Ready"; Settings = [pscustomobject]@{ Enabled = $true }; Principal = [pscustomobject]@{ LogonType = "Interactive" }
+    Actions = @([pscustomobject]@{ Execute = "powershell.exe"; Arguments = "-NoProfile -File `"C:\x\Temporal\Pilot505\Run.ps1`"" }) }
 $cu = $env:LOCALAPPDATA; $env:LOCALAPPDATA = Join-Path $tmp "lad"
 New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA "CFP-HUB69/sup-cu/state") | Out-Null
 '{"mode":"Observe"}' | Set-Content (Join-Path $env:LOCALAPPDATA "CFP-HUB69/sup-cu/state/supervisor-heartbeat.json")
@@ -50,5 +53,7 @@ finally { $env:LOCALAPPDATA = $cu }
 $t2 = Get-ChildItem -Recurse (Join-Path $tmp "ev2") -Filter tong-ket.json | Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json
 Ok (($t2.buoc.supervisor.tac_vu.co -eq $false) -and ($t2.buoc.supervisor.ke_hoach_s4u -match "a95fa9e") -and ($global:goi.Count -eq 0)) "không có tác vụ Supervisor: báo bước a95fa9e còn chờ, không đăng ký"
 Ok ((@($t2.buoc.supervisor.heartbeat_tep).Count -eq 1) -and $t2.buoc.giam_sat_mot_luot.heartbeat_dir_dat) "tìm được heartbeat trong thư mục CFP-HUB69"
+Ok (($t2.buoc.supervisor.tac_vu_ten -eq "") -and (@($t2.buoc.temporal_pilot).Count -eq 1) -and ($t2.buoc.temporal_pilot[0].ten -eq "CFP505 Temporal Pilot")) "tác vụ Run.ps1 (pilot Temporal) báo riêng, không nhận là Supervisor"
+Ok ($t2.buoc.giam_sat_mot_luot.backend_src_dat -and ($t2.buoc.giam_sat_mot_luot.backend_src_nguon -eq "worktree") -and ($t2.buoc.backend_local.thu_muc_co -eq $false)) "không có Backend cài sẵn: giám sát so phiên bản bằng Backend của worktree"
 Remove-Item -Recurse -Force $tmp
 if ($loi.Count) { Write-Host "KET QUA: TRUOT $($loi.Count)"; exit 1 } else { Write-Host "KET QUA: DAT"; exit 0 }

@@ -1,11 +1,13 @@
 ﻿# CFP+ 6776 • Chạy PHẦN CÒN THIẾU sau khi đã cài 9426fb8 trên Lenovo • 21/12/2026 • SANDBOX
 # KHÔNG cài lại gì, KHÔNG đăng ký hay sửa tác vụ, KHÔNG khởi động hay dừng tiến trình. Chỉ chạy và đọc:
-#  1. Nghiệm thu khô một luồng, đối chiếu bốn lỗi, thí điểm khô Team, bằng Python của Backend 6789 trên máy (có numpy).
+#  1. Nghiệm thu khô một luồng, đối chiếu bốn lỗi, thí điểm khô Team, bằng Python có sẵn trên máy. Backend là mã
+#     sandbox/6789-quant-lab của chính worktree (CFP_BACKEND_PATH); từ Lô 12 Gateway 3.0 không cần numpy.
 #  2. Render (Backend và Gateway 3.0): thử /api/health tối đa 3 lần, mỗi lần chờ 90 giây (gói free ngủ sau 15 phút).
 #  3. Backend Local: cấu hình đã nghiệm thu chỉ có tác vụ CFP6789-Health (mỗi giờ) và CFP6789-Backup, KHÔNG có máy chủ API
 #     chạy thường trực; báo trạng thái hai tác vụ, dòng HEALTH gần nhất, cổng 8000 có mở không. Gateway 3.0 chạy trên
 #     Render, Lenovo gọi qua https; trên Lenovo không có Gateway riêng.
-#  4. Supervisor: trạng thái, kiểu đăng nhập, cửa sổ ẩn, heartbeat; in KẾ HOẠCH chạy nền S4U (không -Apply).
+#  4. Supervisor (chỉ tác vụ chạy supervisor.ps1): trạng thái, kiểu đăng nhập, cửa sổ ẩn, heartbeat; in KẾ HOẠCH chạy nền
+#     S4U (không -Apply). Tác vụ pilot Temporal cũ chạy Run.ps1 (CFP505 Temporal Pilot) báo riêng, không coi là Supervisor.
 #  5. Worker: tác vụ và tiến trình thật phải TẮT. Token: chỉ báo có hay không.
 # Evidence: %LOCALAPPDATA%\CFP-HUB69\giao-lenovo-evidence\<thời gian>-phan-thieu\cong-khai (che tên máy, tên người dùng).
 param([string]$Python = "python", [string]$PythonBackend, [string]$EvidenceRoot, [string]$RepoRoot)
@@ -54,11 +56,9 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $ev = [ordered]@{ schema = "cfp-phan-thieu-6776/1"; t_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     cai_lai = $false; sua_tac_vu = $false; worker_bat = $false; buoc = [ordered]@{} }
 
-# 1. Nghiệm thu khô, đối chiếu bốn lỗi, thí điểm khô Team, bằng Python của Backend
-if (-not $PythonBackend) {
-    $lab = Join-Path $local "CFP\6789-quant-lab"; $cur = Join-Path $lab "current.txt"
-    if (Test-Path $cur) { $rel = (Doc $cur).Trim(); $cand = Join-Path $lab "releases\$rel\venv\Scripts\python.exe"; if (Test-Path $cand) { $PythonBackend = $cand } }
-}
+# 1. Nghiệm thu khô, đối chiếu bốn lỗi, thí điểm khô Team
+# Lenovo 21/12 04:25Z: không có bản Backend 6789 cài sẵn (%LOCALAPPDATA%\CFP\6789-quant-lab không có). Không đi tìm Python
+# Backend nữa: dùng Python có sẵn; Backend là mã của worktree (Lô 12 không cần numpy, config.py không cần PyYAML).
 if (-not $PythonBackend) { $PythonBackend = $Python }
 $ev.buoc.python_backend = An $PythonBackend
 $bk = @{ CFP_BACKEND_PATH = (Join-Path $repo "sandbox/6789-quant-lab") }
@@ -96,7 +96,9 @@ if ($lg.Count) { $hl = @((Doc $lg[0].FullName) -split "`n" | Where-Object { $_ -
 $ev.buoc.backend_local = [ordered]@{ thu_muc_co = (Test-Path $lab); ban = $(if (Test-Path (Join-Path $lab "current.txt")) { (Doc (Join-Path $lab "current.txt")).Trim() } else { "" })
     cfp6789_health = (Tac "CFP6789-Health"); cfp6789_backup = (Tac "CFP6789-Backup"); cong_8000 = (Cong 8000)
     health_gan_nhat = [string]$hl
-    ghi_chu = "Cấu hình đã nghiệm thu không có máy chủ API thường trực; cổng 8000 đóng là bình thường. Gateway 3.0 chạy trên Render." }
+    backend_worktree = (An $bk.CFP_BACKEND_PATH)
+    ghi_chu = $(if (Test-Path $lab) { "Cấu hình đã nghiệm thu không có máy chủ API thường trực; cổng 8000 đóng là bình thường. Gateway 3.0 chạy trên Render." }
+        else { "Máy này không có bản Backend 6789 cài sẵn; nghiệm thu dùng mã Backend của worktree. Gateway 3.0 chạy trên Render; Backend Local thường trực là đề xuất riêng, chờ anh quyết." }) }
 Write-Host ("[3] Backend Local: bản {0}, CFP6789-Health {1}, cổng 8000 {2}" -f $ev.buoc.backend_local.ban, $ev.buoc.backend_local.cfp6789_health.trang_thai, $ev.buoc.backend_local.cong_8000)
 
 # 4. Temporal, Supervisor (tìm trên MỌI thư mục của Task Scheduler, theo tên và theo lệnh chạy), giám sát một lượt
@@ -106,7 +108,12 @@ $lenhTac = { param($t) (@($t.Actions | ForEach-Object { "$($_.Execute) $($_.Argu
 $cfp = @($ds | Where-Object { $_.TaskName -like "CFP*" -or $_.TaskName -like "*Supervisor*" -or ((& $lenhTac $_) -match 'supervisor\.ps1|windows-supervisor|\\Run\.ps1') })
 $ev.buoc.tac_vu_cfp = @($cfp | ForEach-Object { [ordered]@{ ten = $_.TaskName; thu_muc = [string]$_.TaskPath; trang_thai = [string]$_.State
     kieu_dang_nhap = [string]$_.Principal.LogonType; lenh = (An (& $lenhTac $_)) } })
-$supT = @($cfp | Where-Object { (& $lenhTac $_) -match 'supervisor\.ps1|\\Run\.ps1' } | Sort-Object { $_.TaskName -ne "CFP-Supervisor" })
+# Lenovo 21/12 04:31Z: mẫu \Run.ps1 nhận nhầm "CFP505 Temporal Pilot" (Pilot505\Run.ps1) là Supervisor. Supervisor chỉ là tác vụ chạy
+# supervisor.ps1; tác vụ chạy Run.ps1 là pilot Temporal cũ, báo riêng (register-supervisor a95fa9e cũng không đụng nó).
+$supT = @($cfp | Where-Object { (& $lenhTac $_) -match 'supervisor\.ps1' } | Sort-Object { $_.TaskName -ne "CFP-Supervisor" })
+$pilot = @($cfp | Where-Object { ((& $lenhTac $_) -match '\\Run\.ps1') -and -not ((& $lenhTac $_) -match 'supervisor\.ps1') })
+$ev.buoc.temporal_pilot = @($pilot | ForEach-Object { $x = Tac $_.TaskName; $x.ten = $_.TaskName; $x.lenh = (An (& $lenhTac $_))
+    $x.ghi_chu = "Tác vụ pilot Temporal cũ, không phải Supervisor. Chỉ đọc, không sửa."; $x })
 $sd = $null; $arg = ""
 if ($supT.Count) { $arg = & $lenhTac $supT[0]; if ($arg -match '-File\s+"?([^"]*\.ps1)') { $sd = Split-Path $Matches[1] } }
 $supP = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'supervisor\.ps1|windows-supervisor' })
@@ -127,10 +134,11 @@ $ev.buoc.giam_sat = Tac "CFP-HUB69-GiamSat"
 # Giám sát một lượt với đường dẫn đúng: heartbeat tìm được, Backend 6789 đang cài (releases\<bản>\src) để so với Render
 $labSrc = ""; if ($ev.buoc.backend_local.ban) { $labSrc = Join-Path $lab ("releases\" + $ev.buoc.backend_local.ban + "\src") }
 $gsEnv = @{ CFP_GIAM_SAT_DIR = (Join-Path $dir "giam-sat"); CFP_LENOVO_STATE_DIR = $(if ($hbTep.Count) { Split-Path $hbTep[0].FullName } else { "" })
-    CFP_BACKEND_PATH = $(if ($labSrc -and (Test-Path $labSrc)) { $labSrc } else { "" }) }
+    CFP_BACKEND_PATH = $(if ($labSrc -and (Test-Path $labSrc)) { $labSrc } else { $bk.CFP_BACKEND_PATH }) }
 $g = Py $Python @((Join-Path $v2 "giam_sat.py"), "--mot-lan") $gsEnv
 Ghi (Join-Path $dir "giam-sat-mot-luot.json") $g.ra
-$ev.buoc.giam_sat_mot_luot = [ordered]@{ ma = $g.ma; heartbeat_dir_dat = [bool]$gsEnv.CFP_LENOVO_STATE_DIR; backend_src_dat = [bool]$gsEnv.CFP_BACKEND_PATH }
+$ev.buoc.giam_sat_mot_luot = [ordered]@{ ma = $g.ma; heartbeat_dir_dat = [bool]$gsEnv.CFP_LENOVO_STATE_DIR; backend_src_dat = [bool]$gsEnv.CFP_BACKEND_PATH
+    backend_src_nguon = $(if ($gsEnv.CFP_BACKEND_PATH -eq $bk.CFP_BACKEND_PATH) { "worktree" } else { "ban_cai" }) }
 if ($sd -and (Test-Path (Join-Path $sd "register-supervisor.ps1")) -and -not $ev.buoc.supervisor.chay_nen_khi_chua_dang_nhap) {
     $kh = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sd "register-supervisor.ps1") -Logon S4U -Mode Observe -KhongTuChayLai 2>&1 | Out-String
     Ghi (Join-Path $dir "ke-hoach-supervisor-s4u.txt") $kh
