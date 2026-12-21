@@ -56,4 +56,5 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
 - Theo 87783 (0013): chặn mọi dạng địa chỉ CSDL (luật is_pg_url của core cộng luật chặt của cầu nối: postgres*,
   +driver, chữ hoa, ://, @, chuỗi khoá=giá trị) ở cả kiem_may.py và open_gateway; Gateway chỉ là
   https://cfp-forum-office-sandbox-p0.onrender.com, không user:mật khẩu; hồ sơ máy chỉ nhận khoá trong danh sách cho phép.
+- Điều kiện 4 cấp token: open_gateway mặc định chặn http://localhost và http://127.0.0.1; chỉ test bật được loopback.
 - `max_tasks_per_hour: 120` là trần kỹ thuật, không phải năng lực thật; chưa kiểm thử tải.

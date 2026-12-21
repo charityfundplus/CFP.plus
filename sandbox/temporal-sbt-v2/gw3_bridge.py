@@ -59,9 +59,9 @@ def is_db_url(v, core=None):
             or bool(re.match(r"^[a-z_]+\s*=", low)))
 
 
-def check_gw3_url(url, allow_loopback=True):
+def check_gw3_url(url, allow_loopback=False):
     """Gateway chỉ được là https://cfp-forum-office-sandbox-p0.onrender.com (cổng mặc định), không user:mật khẩu.
-    Loopback (127.0.0.1/localhost) chỉ để kiểm thử trên cùng máy; kiem_may không cho."""
+    Loopback (127.0.0.1/localhost) mặc định bị chặn; chỉ test truyền allow_loopback=True (điều kiện 4 cấp token)."""
     u = urllib.parse.urlparse(str(url))
     if u.username or u.password or "@" in u.netloc:
         raise ValueError("Địa chỉ Gateway không được chứa tên đăng nhập hay mật khẩu")
@@ -83,13 +83,13 @@ def _import_backend_cached():
     return core.Gateway3, core.GatewayError, core.BRANCHES
 
 
-def open_gateway(cfg, clock=None, known_ids=None):
+def open_gateway(cfg, clock=None, known_ids=None, _loopback_kiem_thu=False):
     """Mặc định qua HTTP API của Gateway 3.0 (CFP_GW3_URL + token tác nhân): Worker không có quyền CSDL trực tiếp,
     PostgreSQL Sandbox chỉ chạm qua Gateway. Chế độ trong tiến trình (SQLite) chỉ dùng cho kiểm thử."""
     url = cfg["gw3"].get("url") or ""
     db = str(cfg["gw3"]["db"])
     if url:
-        check_gw3_url(url)
+        check_gw3_url(url, allow_loopback=_loopback_kiem_thu)   # Worker thật: chỉ máy Sandbox qua https
         import gw3_http
         return gw3_http.GatewayHttp(url, os.environ.get("CFP_GW3_TOKEN", ""), lease_s=cfg["gw3"]["lease_s"])
     if is_db_url(db):

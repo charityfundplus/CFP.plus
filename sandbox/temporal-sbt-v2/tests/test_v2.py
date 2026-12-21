@@ -178,10 +178,23 @@ class TestGateway3Bridge(unittest.TestCase):
             with self.assertRaises(ValueError, msg=xau):
                 gw3_bridge.check_gw3_url(xau, allow_loopback=False)
         with self.assertRaises(ValueError):
-            gw3_bridge.check_gw3_url("https://u:p@127.0.0.1:9")               # loopback cũng không được có mật khẩu
+            gw3_bridge.check_gw3_url("https://u:p@127.0.0.1:9", allow_loopback=True)   # loopback cũng không có mật khẩu
         cfg = load_config(); cfg["gw3"]["url"] = "https://evil.example"
         with self.assertRaises(ValueError):
             gw3_bridge.open_gateway(cfg)
+
+    def test_dieu_kien_4_worker_that_khong_di_loopback(self):
+        # Điều kiện 4 trước khi cấp token: open_gateway mặc định không nhận http://localhost, http://127.0.0.1.
+        for u in ("http://127.0.0.1:8000", "http://localhost:8000", "https://127.0.0.1", "http://[::1]:8000"):
+            cfg = load_config(); cfg["gw3"]["url"] = u
+            with self.assertRaises(ValueError, msg=u):
+                gw3_bridge.open_gateway(cfg)
+            with self.assertRaises(ValueError, msg=u):
+                gw3_bridge.check_gw3_url(u)
+        import inspect
+        self.assertFalse(inspect.signature(gw3_bridge.open_gateway).parameters["_loopback_kiem_thu"].default)
+        import activities
+        self.assertNotIn("_loopback_kiem_thu", inspect.getsource(activities))   # đường chạy thật không bật loopback
 
     def test_0013_ho_so_may_chan_csdl_mat_khau_khoa_bi_mat(self):
         import kiem_may
@@ -323,7 +336,7 @@ class TestHttp(unittest.TestCase):
 
     def test_mot_lan_chay_va_409_giu_thong_diep(self):
         import threading
-        gws = [gw3_bridge.open_gateway(self.cfg) for _ in range(2)]
+        gws = [gw3_bridge.open_gateway(self.cfg, _loopback_kiem_thu=True) for _ in range(2)]
         self.assertEqual(gws[0].backend, "http")
         for i, g in enumerate(gws):
             gw3_bridge.register(self.cfg, g, f"h{i}", ["selftest"])
@@ -340,7 +353,7 @@ class TestHttp(unittest.TestCase):
         self.assertIn("Không có việc", str(cm.exception))
 
     def test_thieu_hoac_sai_nhiem_vu_khong_bao_xong(self):
-        g = gw3_bridge.open_gateway(self.cfg); gw3_bridge.register(self.cfg, g, "h9", ["selftest"])
+        g = gw3_bridge.open_gateway(self.cfg, _loopback_kiem_thu=True); gw3_bridge.register(self.cfg, g, "h9", ["selftest"])
         ok = lambda p, s: {"all_checks_pass": True}
         with self.assertRaises(RuntimeError):                       # thiếu mission_key: từ chối gửi
             gw3_bridge.run_step(g, step("k-thieu"), "h9", ok)
@@ -355,7 +368,7 @@ class TestHttp(unittest.TestCase):
             gw3_bridge.open_gateway(cfg)
         os.environ.pop("CFP_GW3_TOKEN", None)
         with self.assertRaises(ValueError):
-            gw3_bridge.open_gateway(self.cfg)
+            gw3_bridge.open_gateway(self.cfg, _loopback_kiem_thu=True)
         cfg2 = load_config(); cfg2["gw3"]["url"] = "http://may-khac.example:8000"
         os.environ["CFP_GW3_TOKEN"] = "x"
         with self.assertRaises(ValueError):       # chỉ https, trừ máy cục bộ
