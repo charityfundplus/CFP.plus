@@ -1,6 +1,6 @@
 """Bộ giám sát bằng code cho Lenovo Local (Observe): không dùng SI AI, không sửa gì, không tự phục hồi.
 Mỗi chu kỳ (mặc định 10 giây) kiểm: heartbeat Supervisor, API Render Sandbox, phiên bản Backend so với Render,
-kết nối Temporal local, hàng đợi Gateway (cần token, chưa cấp thì ghi rõ), tài nguyên máy.
+kết nối Temporal local, hàng đợi Gateway (cần token, chưa cấp thì ghi rõ), tài nguyên máy (CPU, RAM, ổ đĩa).
 Sự cố (đổi từ đạt sang lỗi) ghi ngay vào su-co.jsonl kèm thời điểm, tính bằng giây; mỗi giờ gộp một tệp tong-hop-<giờ>.json.
 Mạng: mỗi chu kỳ gọi https://cfp-forum-office-sandbox-p0.onrender.com (/api/health, /505/) và cổng Temporal trên máy này;
 tối đa mỗi giờ một lần tải SHA256SUMS của commit Render từ https://raw.githubusercontent.com/charityfundplus/CFP.plus
@@ -101,6 +101,24 @@ def kiem_hang_doi():
     return {"ok": None, "ly_do": "cần token tác nhân do Human Governance cấp; chưa đọc hàng đợi Gateway"}
 
 
+def _cpu_mau():
+    """(bận, tổng) tích luỹ của CPU; Windows qua GetSystemTimes, Linux qua /proc/stat."""
+    if os.name == "nt":
+        import ctypes
+        ft = [ctypes.c_ulonglong() for _ in range(3)]
+        ctypes.windll.kernel32.GetSystemTimes(*[ctypes.byref(x) for x in ft])
+        ranh, nhan, nguoi = (x.value for x in ft)   # nhân (kernel) đã gồm thời gian rảnh
+        return nhan + nguoi - ranh, nhan + nguoi
+    v = [int(x) for x in open("/proc/stat").readline().split()[1:]]
+    ranh = v[3] + (v[4] if len(v) > 4 else 0)
+    return sum(v) - ranh, sum(v)
+
+
+def cpu_pct(cua_so_s=0.25, mau=_cpu_mau):
+    b1, t1 = mau(); time.sleep(cua_so_s); b2, t2 = mau()
+    return round(100.0 * (b2 - b1) / (t2 - t1), 1) if t2 > t1 else 0.0
+
+
 def kiem_tai_nguyen(goc="."):
     du = shutil.disk_usage(os.path.abspath(goc))
     kq = {"dia_trong_gb": round(du.free / 2**30, 1), "dia_dung_pct": round(100 * du.used / du.total, 1)}
@@ -118,7 +136,11 @@ def kiem_tai_nguyen(goc="."):
             kq["ram_dung_pct"] = round(100 * (tong - con) / tong, 1)
     except Exception:
         pass
-    kq["ok"] = kq["dia_dung_pct"] < 95 and kq.get("ram_dung_pct", 0) < 95
+    try:
+        kq["cpu_pct"] = cpu_pct()
+    except Exception:
+        pass
+    kq["ok"] = kq["dia_dung_pct"] < 95 and kq.get("ram_dung_pct", 0) < 95 and kq.get("cpu_pct", 0) < 95
     return kq
 
 

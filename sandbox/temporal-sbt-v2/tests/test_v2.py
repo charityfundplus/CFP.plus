@@ -1,4 +1,4 @@
-import os, sys, tempfile, unittest
+import json, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(HERE, "..")
 sys.path.insert(0, BASE); sys.path.insert(0, HERE)
@@ -302,6 +302,88 @@ class TestGateway3Bridge(unittest.TestCase):
             self.assertEqual((th["so_chu_ky"], th["muc"]["api"], th["muc"]["hang_doi"]),
                              (3, {"dat": 2, "loi": 1, "chua_do": 0}, {"dat": 0, "loi": 0, "chua_do": 3}))
             self.assertTrue(gs.kiem_tai_nguyen(d)["dia_trong_gb"] >= 0)
+
+    def test_checkpoint_song_qua_khoi_dong_lai_observe(self):
+        import checkpoint as cp
+        with tempfile.TemporaryDirectory() as d:
+            nk = cp.NhatKy(os.path.join(d, "ck", "checkpoint.jsonl"))
+            nk.ghi("a", "da_gui", payload=step("a")); nk.ghi("a", "REVIEW_REQUIRED", task_id="T1")
+            nk.ghi("b", "da_gui", payload=step("b")); nk.ghi("c", "da_gui", payload=step("c")); nk.ghi("c", "tu_choi")
+            with open(nk.path, "a", encoding="utf-8") as f:
+                f.write('{"key": "d", "trang_tha')                          # mất điện giữa lúc ghi
+            nk2 = cp.NhatKy(nk.path)                                         # khởi động lại: đọc lại từ đĩa
+            self.assertEqual([x["key"] for x in nk2.chua_xong()], ["b"])
+            ph = cp.phuc_hoi(nk2)
+            self.assertEqual((ph["che_do"], ph["se_tiep_tuc"], ph["da_chay_lai"]), ("observe", ["b"], []))
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg); gw3_bridge.register(cfg, gw, "w-local", ["selftest"])
+            dem = []
+            ex = lambda k: (lambda p, s: dem.append(1) or {"all_checks_pass": True})
+            ph2 = cp.phuc_hoi(nk2, gw, "w-local", ex, cho_phep_chay_lai=True)  # chỉ sau nghiệm thu
+            self.assertEqual(ph2["da_chay_lai"], [{"key": "b", "status": "REVIEW_REQUIRED"}])
+            self.assertEqual(cp.phuc_hoi(nk2, gw, "w-local", ex, cho_phep_chay_lai=True)["da_chay_lai"], [])
+            self.assertEqual(len(dem), 1)                                    # không làm hai lần
+
+    def test_checkpoint_cat_giua_ky_tu_co_dau(self):
+        # 87783 (0017): dòng cắt giữa ký tự UTF-8 nhiều byte không làm hỏng việc đọc các dòng khác.
+        import checkpoint as cp
+        with tempfile.TemporaryDirectory() as d:
+            nk = cp.NhatKy(os.path.join(d, "ck.jsonl"))
+            nk.ghi("a", "da_gui", payload=step("a"), ghi_chu="ngoài")
+            b = json.dumps({"key": "b", "trang_thai": "da_gui", "ghi_chu": "ngoài trời"}, ensure_ascii=False).encode()
+            cat = b.index("ngo".encode()) + 4                                  # cắt giữa 3 byte của chữ "à"
+            with open(nk.path, "ab") as f:
+                f.write(b[:cat])
+            self.assertEqual([x["key"] for x in cp.NhatKy(nk.path).chua_xong()], ["a"])
+            nk.ghi("a", "REVIEW_REQUIRED")                                    # ghi tiếp sau dòng hỏng vẫn đọc được
+            nk.ghi("c", "da_gui", payload=step("c"))
+            self.assertEqual([x["key"] for x in cp.NhatKy(nk.path).chua_xong()], ["c"])
+            with open(nk.path, "ab") as f:
+                f.write(b"\xff\xfe[1,2]\n" + "null\n".encode())            # byte rác, JSON không phải bản ghi
+            self.assertEqual([x["key"] for x in cp.NhatKy(nk.path).chua_xong()], ["c"])
+
+    def test_nhom_worker_theo_ram_16gb(self):
+        import worker_pool as wp
+        self.assertEqual([wp.kich_thuoc(g) for g in (2, 4, 5.4, 5.5, 7, 8.5, 12, 16)], [0, 0, 0, 1, 2, 3, 4, 4])
+        self.assertEqual(wp.kich_thuoc(10, {"toi_da": 2}), 2)
+        with self.assertRaises(RuntimeError):
+            wp.NhomWorker(None, "w", 0, None)                                # RAM không đủ: tạm ngưng, không chạy
+        with tempfile.TemporaryDirectory() as d:
+            cfg = cfg_tmp(d); gw = gw3_bridge.open_gateway(cfg)
+            for i in range(3):
+                gw3_bridge.register(cfg, gw, f"w-pool-{i}", ["selftest"])
+            kq = wp.NhomWorker(gw, "w-pool", 3, lambda k: (lambda p, s: {"all_checks_pass": True})).chay(
+                [step(f"p-{i}", seed=i) for i in range(12)])
+            self.assertEqual(sorted(x["key"] for x in kq), sorted(f"p-{i}" for i in range(12)))
+            self.assertEqual({x["status"] for x in kq}, {"REVIEW_REQUIRED"})
+            self.assertGreater(wp.ram_trong_gb(), 0)
+
+    def test_nghiem_thu_kho_mot_luong(self):
+        import nghiem_thu_mot_luong as nt
+        with tempfile.TemporaryDirectory() as d:
+            ev = nt.chay(d)
+        self.assertTrue(nt.dat(ev), ev)
+        self.assertEqual((ev["worker_that"], ev["token_that"], ev["mang"]), (False, False, False))
+        c = {x["wo"]: x for x in ev["ca"]}
+        self.assertEqual(c["WO-NT-2"]["ly_do"], ["mission_key ngoài quyền"])
+        self.assertEqual(c["WO-NT-3"]["phan_hoi"]["chuyen_ve"]["nguyen_nhan"], "kết quả giả lập thiếu trường bắt buộc (ca thử)")
+        self.assertTrue(all(set(c[k]["ms"]) >= {"kiem_quyen", "giao_va_thuc_thi", "kiem_chung", "phan_hoi"}
+                            for k in ("WO-NT-1", "WO-NT-3")))
+
+    def test_giam_sat_co_cpu(self):
+        import giam_sat as gs
+        seq = iter([(100, 1000), (150, 1100)])
+        self.assertEqual(gs.cpu_pct(0, mau=lambda: next(seq)), 50.0)
+        self.assertIn("cpu_pct", gs.kiem_tai_nguyen("."))
+
+    def test_bo_cai_windows_powershell(self):
+        import shutil, subprocess
+        pw = shutil.which("pwsh")
+        if not pw:
+            self.skipTest("máy này không có pwsh")
+        r = subprocess.run([pw, "-NoProfile", "-File", os.path.join(BASE, "windows", "test-cai-dat.ps1")],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-1000:])
+        self.assertIn("KET QUA: DAT", r.stdout)
 
     def test_n2_nguyen_nhan_lay_dung_ghi_chu_kiem_chung(self):
         # 87783 n2 (b7): kiểm chính xác nội dung nguyên nhân, không chỉ khác rỗng (câu dự phòng luôn khác rỗng).

@@ -74,3 +74,21 @@ Phần còn lại giữ của 6873 Muse: config, registry, report, adapters dry-
   với commit Render (lấy từ trường build của /api/health; tối đa mỗi giờ một lần tải SHA256SUMS từ raw.githubusercontent.com), cổng Temporal trên máy, tài nguyên (đĩa, RAM). Hàng đợi Gateway chưa đọc vì cần token.
 - Sự cố (đạt → lỗi, lỗi → đạt) ghi ngay vào `su-co.jsonl` kèm giây; mỗi giờ một tệp `tong-hop-<ngày>-<giờ>.json`.
 - Không SI AI, không sửa, không tự phục hồi; một phép kiểm hỏng chỉ ghi lỗi của mục đó, không dừng bộ giám sát.
+
+## Bộ cài tự khởi động Lenovo và nghiệm thu một luồng (ưu tiên số 1, 21/12/2026)
+
+- `windows/cai-dat-lenovo.ps1`: mặc định chỉ in kế hoạch; `-Apply` mới đăng ký. Dùng lại tác vụ CFP đã có (không ghi đè,
+  không gỡ, không trùng). Đăng ký `CFP-HUB69-GiamSat` (khi đăng nhập, Observe, không tự chạy lại) và `CFP-HUB69-Worker` ở
+  trạng thái TẮT. Temporal và Gateway chỉ được kiểm và báo, không cài thêm. Không ghi đè lenovo-giam-sat.json đã có
+  (ghi lenovo-giam-sat.moi.json cạnh đó). Evidence công khai không ghi tên máy, tên người dùng hay thư mục cá nhân. Ghi Evidence vào
+  `%LOCALAPPDATA%\CFP-HUB69\giao-lenovo-evidence\<thời gian>\cong-khai\cai-dat-6776.json`.
+  Kiểm bằng `pwsh -File windows/test-cai-dat.ps1` (giả lập Task Scheduler, không đăng ký thật).
+- `worker_pool.py`: một nhóm Worker chung, kích thước theo RAM còn trống (giữ 4 GB, 1,5 GB mỗi Worker, tối đa 4); dưới
+  mức giữ lại thì tạm ngưng. Chỉ dùng khi Human Governance cấp quyền.
+- `checkpoint.py`: nhật ký chỉ ghi thêm, đọc theo byte và giải mã từng dòng (dòng cắt giữa ký tự có dấu chỉ hỏng riêng nó),
+  sống qua mất điện và khởi động lại; Observe chỉ báo bước sẽ tiếp tục, chạy lại
+  chỉ khi được phép (Gateway khử trùng, không làm hai lần).
+- `giam_sat.py` có thêm CPU (cùng RAM, ổ đĩa).
+- `python nghiem_thu_mot_luong.py [evidence.json]`: nghiệm thu khô một luồng Work Order → kiểm quyền → giao → thực thi giả
+  lập → kiểm chứng độc lập → phản hồi, có ca từ chối, ca kiểm trượt chuyển về Team và ca khởi động lại; không token, không
+  mạng, không Worker thật.
