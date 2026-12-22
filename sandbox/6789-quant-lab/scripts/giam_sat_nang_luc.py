@@ -11,8 +11,11 @@ thay đổi:
 Mỗi giờ ghi một tệp tổng hợp. Không gọi SI AI nào, không giao việc, không ghi gì lên Gateway, không in token.
 Chỉ thư viện chuẩn Python (chạy được trên Lenovo không cần cài thêm).
 
-Dùng: CFPQ_API_TOKEN=… python giam_sat_nang_luc.py --base https://cfp-forum-office-sandbox-p0.onrender.com/sbt-api \
-          --ra <thư mục ngoài kho> [--chu-ky-s 5] [--nguong-cho-s 60] [--mot-lan]
+Dùng: CFPQ_DOC_TOKEN=… python giam_sat_nang_luc.py --base https://cfp-forum-office-sandbox-p0.onrender.com/sbt-api \
+          --ra <thư mục ngoài kho> [--chu-ky-s …] [--nguong-cho-s 60] [--mot-lan]
+CFPQ_DOC_TOKEN là token tác nhân chỉ có quyền read do Human Governance cấp; không dùng token vận hành CFPQ_API_TOKEN.
+Chu kỳ mặc định: 5 giây với localhost; 300 giây (tối thiểu 60) với Sandbox Render để gói free không bị giữ thức liên tục.
+Không đi theo chuyển hướng HTTP, nên Authorization không bao giờ bị gửi sang host khác.
 """
 from __future__ import annotations
 
@@ -137,11 +140,28 @@ class GiamSat:
         self.dem = {}
 
 
+class _KhongChuyenHuong(urllib.request.HTTPRedirectHandler):
+    """87783 22/12: urllib mặc định đi theo chuyển hướng và mang Authorization theo; ở đây mọi 3xx là lỗi."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_MO = urllib.request.build_opener(_KhongChuyenHuong)
+CHU_KY_RENDER_S, CHU_KY_RENDER_MIN_S, CHU_KY_CUC_BO_S = 300.0, 60.0, 5.0
+
+
+def chu_ky(base: str, yeu_cau: float | None) -> float:
+    if urlsplit(base.strip()).hostname in SANDBOX_HOSTS:
+        return max(CHU_KY_RENDER_MIN_S, yeu_cau if yeu_cau is not None else CHU_KY_RENDER_S)
+    return max(1.0, yeu_cau if yeu_cau is not None else CHU_KY_CUC_BO_S)
+
+
 def doc_http(base: str, token: str, timeout_s: float = 30.0) -> Callable[[], dict | None]:
     def doc():
         req = urllib.request.Request(base.rstrip("/") + "/gw3/nang-luc", headers={"Authorization": f"Bearer {token}"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout_s) as r:   # noqa: S310 (host đã kiểm base_ok)
+            with _MO.open(req, timeout=timeout_s) as r:   # noqa: S310 (host đã kiểm base_ok; không theo 3xx)
                 return json.loads(r.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, ValueError, OSError):
             return None
@@ -152,16 +172,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True)
     ap.add_argument("--ra", required=True)
-    ap.add_argument("--chu-ky-s", type=float, default=5.0)
+    ap.add_argument("--chu-ky-s", type=float, default=None)
     ap.add_argument("--nguong-cho-s", type=float, default=60.0)
     ap.add_argument("--mot-lan", action="store_true")
     a = ap.parse_args(argv)
     if not base_ok(a.base):
         print("Địa chỉ không phải Sandbox được phép: dừng", file=sys.stderr)
         return 5
-    tok = os.environ.get("CFPQ_API_TOKEN", "").strip()
+    tok = os.environ.get("CFPQ_DOC_TOKEN", "").strip()
     if not tok:
-        print("Thiếu token đọc trong biến môi trường CFPQ_API_TOKEN", file=sys.stderr)
+        print("Thiếu token tác nhân chỉ đọc trong biến môi trường CFPQ_DOC_TOKEN (không dùng token vận hành)",
+              file=sys.stderr)
         return 4
     gs = GiamSat(doc_http(a.base.strip(), tok), pathlib.Path(a.ra), a.nguong_cho_s)
     while True:
@@ -169,7 +190,7 @@ def main(argv=None) -> int:
             print(json.dumps(e, ensure_ascii=False))
         if a.mot_lan:
             return 0
-        time.sleep(max(1.0, a.chu_ky_s))
+        time.sleep(chu_ky(a.base, a.chu_ky_s))
 
 
 if __name__ == "__main__":

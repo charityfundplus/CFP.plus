@@ -68,7 +68,8 @@ def test_chi_sandbox(base, ok):
 
 
 def test_khong_token_thi_dung(tmp_path, monkeypatch):
-    monkeypatch.delenv("CFPQ_API_TOKEN", raising=False)
+    monkeypatch.delenv("CFPQ_DOC_TOKEN", raising=False)
+    monkeypatch.setenv("CFPQ_API_TOKEN", "x" * 40)      # token vận hành không được dùng thay token chỉ đọc
     assert main(["--base", "http://127.0.0.1:9", "--ra", str(tmp_path), "--mot-lan"]) == 4
     assert main(["--base", "https://cfp.plus", "--ra", str(tmp_path), "--mot-lan"]) == 5
 
@@ -92,3 +93,45 @@ def test_nang_luc_that_qua_testclient(tmp_path, monkeypatch):
     assert gs.luot() == []
     assert json.loads((tmp_path / "ra" / "hien-tai.json").read_text(encoding="utf-8"))["team"] == 0
     assert c.get("/gw3/dieu-phoi", headers=OP).json()["giao"] == 0
+
+
+def test_chu_ky_render_khong_giu_thuc():
+    from scripts.giam_sat_nang_luc import chu_ky
+    r = "https://cfp-forum-office-sandbox-p0.onrender.com/sbt-api"
+    assert chu_ky(r, None) == 300.0 and chu_ky(r, 5) == 60.0 and chu_ky(r, 900) == 900
+    assert chu_ky("http://127.0.0.1:8010", None) == 5.0
+
+
+def test_khong_theo_chuyen_huong_khong_lo_authorization():
+    """87783: 3xx sang host khác thì không gửi lại Authorization; lần đọc coi là lỗi."""
+    import http.server
+    import threading
+    from scripts.giam_sat_nang_luc import doc_http
+    nhan = []
+
+    class Dich(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            nhan.append(self.headers.get("Authorization"))
+            self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+
+        def log_message(self, *a):
+            pass
+
+    dich = http.server.HTTPServer(("127.0.0.1", 0), Dich)
+
+    class Nguon(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:{dich.server_port}/x"); self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    nguon = http.server.HTTPServer(("127.0.0.1", 0), Nguon)
+    for s in (dich, nguon):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        assert doc_http(f"http://127.0.0.1:{nguon.server_port}", "bi-mat", timeout_s=5)() is None
+        assert nhan == []
+    finally:
+        dich.shutdown(); nguon.shutdown()
