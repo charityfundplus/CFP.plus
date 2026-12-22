@@ -419,6 +419,12 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         return {**gw.status(), "kho_thuc_te": {**that, "ben_vung": that == {"gw3": "postgresql", "sbt": "postgresql"}},
                 "danh_muc_id": app.state.danh_muc_id}
 
+    @app.get("/gw3/nang-luc")
+    def gw3_nang_luc(p=Depends(who("read", operator_ok=True))) -> dict:
+        """6788: bản đồ năng lực nhận việc của các Team SBT (chỉ đọc, không giao việc)."""
+        from .gw3.nang_luc import ban_do
+        return ban_do(disp)
+
     # ---------- 6788: cổng MCP bọc đúng các hàm /gw3 trên (HG 21/12/2026 05:48Z), tắt mặc định ----------
     if gw3_mcp is None:
         gw3_mcp = os.environ.get("CFPQ_GW3_MCP", "") == "1"
