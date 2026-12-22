@@ -55,3 +55,50 @@ def build(repo_root: str | pathlib.Path | None, governance_file: str | pathlib.P
                            "conflict_range": i in existing_ids.CONFLICT_RANGE})
         out[i]["sources"].append(src)
     return out
+
+
+# ---------------- Lô 24 (22/12/2026): danh mục theo Registry 9397 cho kho bền ----------------
+# Chỉ đạo Human Governance (21/12 05:25Z, 22/12 02:59Z): đối chiếu danh mục ID với Registry 9397; không tự ghi 216 ID của
+# kho mã khi chưa được duyệt. Kho bền (Supabase) chỉ nạp danh mục từ bản chép Registry 9397 trong config, và chỉ khi
+# CFPQ_NAP_DANH_MUC=1 (đặt sau khi Human Governance duyệt). Không cấp ID: tệp chỉ chép ID đã có trong Sheet.
+REGISTRY_9397_FILE = pathlib.Path(__file__).resolve().parents[2] / "config" / "registry_9397_ids.json"
+NGUON_DANH_MUC = ("kho_ma", "registry_9397")
+
+
+def build_registry_9397(registry_file: str | pathlib.Path = REGISTRY_9397_FILE,
+                        repo_root: str | pathlib.Path | None = None) -> dict[str, dict]:
+    """{id: {"sources", "has_page", "conflict_range"}} từ bản chép Registry 9397. has_page lấy từ kho mã nếu có."""
+    import json
+
+    from ..core import ModelError
+    from .model import check_id
+
+    d = json.loads(pathlib.Path(registry_file).read_text(encoding="utf-8"))
+    trang = existing_ids.load(repo_root) if repo_root is not None else {}
+    out: dict[str, dict] = {}
+    for r in d["dong"]:
+        i = check_id(r["id"])
+        if i in out:
+            raise ModelError(f"Registry 9397 chép trùng ID {i}")
+        out[i] = {"sources": [f"Registry 9397 (Registry_SBT_Co_So) — STT {int(r['stt'])}"],
+                  "has_page": bool(trang.get(i, {}).get("has_page")),
+                  "conflict_range": i in existing_ids.CONFLICT_RANGE}
+    if len(out) != int(d["so_id"]):
+        raise ModelError(f"Registry 9397: so_id {d['so_id']} khác số dòng ID {len(out)}")
+    return out
+
+
+def chon_nguon(gia_tri: str | None, ben_vung: bool) -> str:
+    """CFPQ_DANH_MUC_ID: chưa đặt → registry_9397 ở chế độ kho bền, kho_ma nếu không. Kho bền chỉ nhận registry_9397."""
+    from ..core import ModelError
+    if not gia_tri:
+        return "registry_9397" if ben_vung else "kho_ma"
+    if gia_tri not in NGUON_DANH_MUC:
+        raise ModelError(f"CFPQ_DANH_MUC_ID phải là một trong {list(NGUON_DANH_MUC)}")
+    if ben_vung and gia_tri != "registry_9397":
+        raise ModelError("Chế độ kho bền chỉ nạp danh mục ID từ Registry 9397 (CFPQ_DANH_MUC_ID=registry_9397)")
+    return gia_tri
+
+
+def build_nguon(nguon: str, repo_root: str | pathlib.Path | None) -> dict[str, dict]:
+    return build_registry_9397(repo_root=repo_root) if nguon == "registry_9397" else build(repo_root)

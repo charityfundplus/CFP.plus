@@ -85,6 +85,7 @@ def test_tong_team_111_from_existing_ids(existing):
     tt.validate(all_ids)
     cov = tt.coverage()
     assert sum(cov["by_chapter"].values()) == 111
+    assert sum(cov["theo_registry"]["by_chapter"].values()) == sum(cov["theo_registry"]["by_group"].values()) == 111
 
 
 def test_tong_team_rejects_wrong_size_duplicates_and_new_ids(existing):

@@ -34,7 +34,8 @@ from sqlalchemy.pool import StaticPool
 
 from ..core import ModelError, canonical_json
 from .invariants import check_registry
-from .model import BRANCHES, CHAPTERS, LINK_BASE, TONG_TEAM_SIZE, Member, SieuBoTam, TeamSieuBoTam, check_id
+from .model import (BRANCHES, CHAPTERS, LINK_BASE, TONG_TEAM_SIZE, Member, SieuBoTam, TeamSieuBoTam, check_id,
+                    phu_theo_registry, vi_tri)
 
 GENESIS = "0" * 64
 BASE_SCOPE = ""            # phạm vi Team gốc; Team nhiệm vụ dùng mission_key
@@ -348,7 +349,7 @@ class SbtStore:
             row = s.get(Sbt, sbt_id)
             return {"id": m.id, "host_team": m.host_team, "link_mau": m.link_mau, "website": m.website,
                     "branches": m.branches, "chapter": row.chapter, "chapter_by_first_digit": m.chapter,
-                    "group_by_first_digit": m.group, "status": row.status,
+                    "group_by_first_digit": m.group, "vi_tri_registry": vi_tri(m.id), "status": row.status,
                     "team": self._members(s, sbt_id, BASE_SCOPE),
                     "missions": [{"mission_key": x.mission_key, "title": x.title, "cloned_from": x.cloned_from}
                                  for x in s.scalars(select(Mission).where(Mission.sbt_id == sbt_id)
@@ -571,6 +572,7 @@ class SbtStore:
                     "count": len(ids), "dry_run": f.dry_run,
                     "status": "DU_SUC_CHUA_CHO_HUMAN_GOVERNANCE" if full else "DANG_LAP",
                     "coverage_by_first_digit": {"by_chapter": ch, "by_group": dict(sorted(gr.items()))},
+                    "coverage_theo_registry": phu_theo_registry(ids),
                     "grid": FORMATIONS[kind][1]}
 
     def formations_hosted(self, host_team: str) -> list[dict]:

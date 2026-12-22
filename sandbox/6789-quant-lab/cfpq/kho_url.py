@@ -83,7 +83,10 @@ def loi_tls_pg(url) -> str | None:
     may = [m[1:m.index("]")] if m.startswith("[") and "]" in m else m.rsplit(":", 1)[0] if m.count(":") == 1 else m
            for m in netloc.split(",")]
     hosts = q["host"].replace("%2F", "/").replace("%2f", "/").split(",") if q.get("host") else may
-    if all(h.startswith("/") or h.strip("[]").lower() in _NOI_BO for h in hosts):
+    dia_chi = [a.strip("[]") for a in q.get("hostaddr", "").split(",") if a]
+    noi_bo = (all(h.startswith("/") or h.strip("[]").lower() in _NOI_BO for h in hosts)
+              and all(a in ("127.0.0.1", "::1") for a in dia_chi))     # hostaddr trỏ máy khác thì không miễn (87783)
+    if noi_bo:
         return None
     if q.get("sslmode") not in SSL_KIEM_CHUNG:
         return ("thiếu sslmode=verify-full (hoặc verify-ca) kèm sslrootcert cho máy chủ PostgreSQL ngoài máy này; "

@@ -289,6 +289,9 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
     env.setenv("CFPQ_SBT_DB", sbt_url)
     env.setenv("CFPQ_REQUIRE_PG", "1")
     env.setenv("CFPQ_KHO_THU_LAI_S", "0")
+    # Lô 24 (HG 22/12 02:59Z): kho bền chỉ nạp danh mục Registry 9397, và chỉ khi Human Governance duyệt (biến này)
+    env.setenv("CFPQ_NAP_DANH_MUC", "1")
+    env.delenv("CFPQ_DANH_MUC_ID", raising=False)
 
     # 1. Hiện trạng Supabase sau Lô 15: hai tài khoản NOLOGIN → 503, không tạo kho tạm, Diễn đàn không sập
     a0 = asgi_from_env()
@@ -302,12 +305,14 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
     h = _cho_200(c1, "/health")
     assert h.status_code == 200, h.text
     assert h.json()["kho"] == {"gw3": "postgresql", "sbt": "postgresql", "ben_vung": True}
-    assert c1.post("/sbt", json={"id": "368", "leads": LEADS}, headers={**OP, "X-CFP-Branch": "6789"}).status_code == 201
-    tok = c1.post("/auth/agents", json={"agent": "Lead SLT", "sbt_id": "368", "branch": "6789",
+    # 368 chỉ có trong kho mã, không có trong Registry 9397 → kho bền từ chối, không ghi
+    assert c1.post("/sbt", json={"id": "368", "leads": LEADS}, headers={**OP, "X-CFP-Branch": "6789"}).status_code == 409
+    assert c1.post("/sbt", json={"id": "6873", "leads": LEADS}, headers={**OP, "X-CFP-Branch": "6789"}).status_code == 201
+    tok = c1.post("/auth/agents", json={"agent": "Lead SLT", "sbt_id": "6873", "branch": "6789",
                                         "scopes": ["propose"]}, headers=OP)
     assert tok.status_code == 201, tok.text
     kind = sorted(KINDS)[0]
-    t = c1.post("/gw3/tasks", json={"kind": kind, "owner_sbt": "368", "seed": 16, "params": {}},
+    t = c1.post("/gw3/tasks", json={"kind": kind, "owner_sbt": "6873", "seed": 16, "params": {}},
                 headers={"Authorization": f"Bearer {tok.json()['token']}"})
     assert t.status_code in (200, 201), t.text
     task_id = t.json()["task_id"]
@@ -319,7 +324,7 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
     st2 = c2.get("/gw3/status", headers=OP).json()
     assert st1["counts"]["QUEUED"] == 1 and st2["counts"] == st1["counts"] and st2["audit"] == st1["audit"]
     assert c2.get(f"/gw3/tasks/{task_id}", headers=OP).json()["task_id"] == task_id
-    assert c2.get("/sbt/368", headers=OP).status_code == 200
+    assert c2.get("/sbt/6873", headers=OP).status_code == 200
     assert c2.get("/sbt/audit/verify", headers=OP).json()["ok"]
     assert _files(tmp_path) == []                                               # suốt quá trình: không tệp kho tạm nào
 
@@ -331,7 +336,7 @@ def test_pg_render_restart_persistence_and_store_outage(env, tmp_path, supa_like
     assert r.status_code == 503, r.text
     assert _files(tmp_path) == []
     # Lô 21 (HG 21/12 23:15Z): việc mới gửi lúc mất kho cũng bị từ chối, không rơi về SQLite, không ghi nơi khác
-    t_mat = c2.post("/gw3/tasks", json={"kind": kind, "owner_sbt": "368", "seed": 17, "params": {}},
+    t_mat = c2.post("/gw3/tasks", json={"kind": kind, "owner_sbt": "6873", "seed": 17, "params": {}},
                     headers={"Authorization": f"Bearer {tok.json()['token']}"})
     assert t_mat.status_code == 503, t_mat.text
     assert _files(tmp_path) == []

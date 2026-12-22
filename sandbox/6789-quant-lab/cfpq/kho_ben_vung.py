@@ -58,7 +58,13 @@ def danh_gia(env: dict | None = None) -> dict:
             if ly_do:
                 loi = f"{ten} {ly_do}"
                 break
-    return {"gw3": gw3, "sbt": sbt, "che_do_ben_vung": bat_buoc,
+    from .core import ModelError
+    from .sbt.catalog import chon_nguon
+    try:
+        danh_muc = chon_nguon(env.get("CFPQ_DANH_MUC_ID") or None, bat_buoc)
+    except ModelError as e:
+        danh_muc, loi = None, loi or str(e)
+    return {"gw3": gw3, "sbt": sbt, "che_do_ben_vung": bat_buoc, "danh_muc_id": danh_muc,
             "nguon_chinh_thuc": bat_buoc and loi is None, "loi_cau_hinh": loi}
 
 

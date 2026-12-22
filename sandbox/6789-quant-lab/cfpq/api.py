@@ -97,7 +97,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
                repo_root: str | None = None, agent_auth: bool | None = None, hg_token: str | None = None,
                legacy_shared_token: bool = False, upgrade_db: str | None = None,
                gw3_migrate: bool | None = None, han_muc: dict | None = None,
-               sbt_migrate: bool | None = None, gw3_mcp: bool | None = None) -> FastAPI:
+               sbt_migrate: bool | None = None, gw3_mcp: bool | None = None,
+               danh_muc: str = "kho_ma", nap_danh_muc: bool = True) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -114,7 +115,9 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     if repo_root is None:                                   # gói nằm trong CFP.plus/sandbox/6789-quant-lab
         guess = pathlib.Path(__file__).resolve().parents[3]
         repo_root = str(guess) if (guess / "registry").is_dir() else None
-    id_catalog = catalog.build(repo_root)                   # chỉ ID hiện hữu + ID Human Governance đã nêu tên
+    # chỉ ID hiện hữu + ID Human Governance đã nêu tên; kho bền: chỉ Registry 9397 (Lô 24, catalog.chon_nguon)
+    id_catalog = catalog.build_nguon(danh_muc, repo_root)
+    app.state.danh_muc_id = {"nguon": danh_muc, "so_id": len(id_catalog), "nap_vao_kho": nap_danh_muc}
     gw = Gateway3(gw3_path, known_ids=lambda i: i in id_catalog and not id_catalog[i]["conflict_range"],
                   migrate=gw3_migrate,   # ADDENDUM 01: tài khoản vận hành quyền tối thiểu → gw3_migrate=False
                   han_muc=han_muc)       # hạn mức SBT/nhánh/Team (None = không giới hạn); báo qua /gw3/status
@@ -203,7 +206,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
     if sbt_db:
         from .sbt.routes import build_router
         from .sbt.store import SbtStore
-        sbt_store = SbtStore(sbt_db, id_catalog, migrate=sbt_migrate)
+        # nap_danh_muc=False: không ghi danh mục vào kho (chờ Human Governance duyệt); kho chỉ có ID đã nạp trước đó
+        sbt_store = SbtStore(sbt_db, id_catalog if nap_danh_muc else None, migrate=sbt_migrate)
         if agent_auth:
             from .agent_auth import AgentAuth
             authz = AgentAuth(sbt_store, hg_token)
@@ -412,7 +416,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         # HG 22:58Z: báo loại kho THỰC TẾ đang mở (đọc từ kết nối, không từ cấu hình) để 87783 xác minh loại Backend.
         that = {"gw3": "postgresql" if gw.db.pg else gw.db.loai,
                 "sbt": None if sbt_store is None else sbt_store.engine.dialect.name}
-        return {**gw.status(), "kho_thuc_te": {**that, "ben_vung": that == {"gw3": "postgresql", "sbt": "postgresql"}}}
+        return {**gw.status(), "kho_thuc_te": {**that, "ben_vung": that == {"gw3": "postgresql", "sbt": "postgresql"}},
+                "danh_muc_id": app.state.danh_muc_id}
 
     # ---------- 6788: cổng MCP bọc đúng các hàm /gw3 trên (HG 21/12/2026 05:48Z), tắt mặc định ----------
     if gw3_mcp is None:
@@ -542,7 +547,10 @@ def app_from_env() -> FastAPI:
                       gw3_migrate=mac_dinh_migrate(os.getenv("CFPQ_GW3_MIGRATE"), ben_vung),
                       # CFPQ_SBT_MIGRATE=0: kho SBT + token tác nhân trên PostgreSQL không chạy DDL (migrate_sbt_pg.py)
                       sbt_migrate=mac_dinh_migrate(os.getenv("CFPQ_SBT_MIGRATE"), ben_vung),
-                      han_muc=han_muc_from_config())
+                      han_muc=han_muc_from_config(),
+                      # Lô 24: kho bền chỉ dùng danh mục Registry 9397; chỉ ghi danh mục vào kho khi CFPQ_NAP_DANH_MUC=1
+                      danh_muc=tt["danh_muc_id"],
+                      nap_danh_muc=(os.getenv("CFPQ_NAP_DANH_MUC") == "1") if ben_vung else True)
 
 
 def asgi_from_env():

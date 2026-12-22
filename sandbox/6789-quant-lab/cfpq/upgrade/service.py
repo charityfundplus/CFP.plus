@@ -143,7 +143,10 @@ class UpgradeService:
         tong_team.validate(existing)
         from ..sbt.model import CHAPTER_GROUP
         subs = [t.sbt.id for t in tong_team.teams]
+        from ..sbt.model import vi_tri
+        reg = rollup(self.ledger, subs, group_of=lambda s: "dac_cach" if vi_tri(s)["dac_cach"] else vi_tri(s)["nhom"])
         return {**rollup(self.ledger, subs, group_of=lambda s: CHAPTER_GROUP[s[0]]),
+                "by_group_theo_registry": reg["by_group"],
                 "formula": {"version": FORMULA_VERSION, "status": FORMULA_STATUS}}
 
     def integrity(self, external_anchors=None) -> dict:

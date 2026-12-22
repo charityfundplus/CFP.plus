@@ -39,6 +39,21 @@ def vi_tri(i: str) -> dict:
     return {"chuong": i[0], "nhom": CHAPTER_GROUP[i[0]], "dac_cach": False}
 
 
+def phu_theo_registry(ids) -> dict:
+    """Đếm phủ theo vị trí Registry (vi_tri): Chương và Nhóm; 505 tính vào Nhóm "D • V" và ô "khong_chuong",
+    58 vào ô "dac_cach". Bổ sung bên cạnh cách đếm theo chữ số đầu (giữ nguyên để đối chiếu)."""
+    ch = {c: 0 for c in CHAPTERS}
+    ch["khong_chuong"] = 0
+    gr = {g: 0 for g in sorted(set(CHAPTER_GROUP.values()))}
+    gr["D • V"] = 0
+    gr["dac_cach"] = 0
+    for i in ids:
+        v = vi_tri(i)
+        ch[v["chuong"] if v["chuong"] is not None else "khong_chuong"] += 1
+        gr["dac_cach" if v["dac_cach"] else v["nhom"]] += 1
+    return {"by_chapter": ch, "by_group": gr}
+
+
 def check_id(x: str, what: str = "ID") -> str:
     if not isinstance(x, str) or not _ID.match(x):
         raise ModelError(f"{what} không hợp lệ: {x!r} (chuỗi chữ số, giữ số 0 đầu)")
@@ -145,7 +160,7 @@ class TongTeam:
         for t in self.teams:
             ch[t.sbt.chapter] += 1
             gr[t.sbt.group] += 1
-        return {"by_chapter": ch, "by_group": gr}
+        return {"by_chapter": ch, "by_group": gr, "theo_registry": phu_theo_registry([t.sbt.id for t in self.teams])}
 
 
 def spawn_mission_team(team: TeamSieuBoTam, mission: str, needs: dict[str, int]) -> TeamSieuBoTam:
