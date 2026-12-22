@@ -51,6 +51,13 @@ def danh_gia(env: dict | None = None) -> dict:
     elif bat_buoc and (gw3 != "postgresql" or sbt != "postgresql"):
         loi = (f"Chế độ kho bền vững: Gateway 3.0 = {gw3}, kho SBT = {sbt}. Cả hai phải là PostgreSQL; "
                "không dùng kho tạm làm nguồn nhiệm vụ chính thức (fail-closed)")
+    elif bat_buoc:
+        from .kho_url import loi_tls_pg
+        for ten in ("CFPQ_GW3_DB", "CFPQ_SBT_DB"):
+            ly_do = loi_tls_pg(env.get(ten))
+            if ly_do:
+                loi = f"{ten} {ly_do}"
+                break
     return {"gw3": gw3, "sbt": sbt, "che_do_ben_vung": bat_buoc,
             "nguon_chinh_thuc": bat_buoc and loi is None, "loi_cau_hinh": loi}
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from ..sbt.model import CHAPTER_GROUP, CHAPTERS
+from ..sbt.model import CHAPTERS, vi_tri
 from ..upgrade import DIMENSIONS, classify
 from ..upgrade.formula import _valid_evidence, profile, support_plan
 
@@ -18,8 +18,13 @@ VN = timezone(timedelta(hours=7))
 
 
 def locate(subject: str) -> dict:
-    """Định vị một ID Số trong cấu trúc 5 Nhóm • 10 Chương (không cấp ID, chỉ đọc chữ số đầu)."""
-    return {"id": subject, "chapter": subject[0], "chapter_name": CHAPTERS[subject[0]], "group": CHAPTER_GROUP[subject[0]]}
+    """Định vị một ID Số trong cấu trúc 5 Nhóm • 10 Chương (không cấp ID): theo quyết định HG nếu có (505, 58), còn lại
+    theo chữ số đầu."""
+    v = vi_tri(subject)
+    out = {"id": subject, "chapter": v["chuong"], "chapter_name": CHAPTERS.get(v["chuong"] or ""), "group": v["nhom"]}
+    if v["dac_cach"]:
+        out["dac_cach"] = True          # chỉ 58: ID khác giữ nguyên dạng kết quả cũ
+    return out
 
 
 def run_cycle(svc, gw, subjects: list[str], now: datetime, verifiers_by_layer: dict[str, list[str]] | None = None) -> dict:

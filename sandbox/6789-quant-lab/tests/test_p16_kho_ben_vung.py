@@ -44,11 +44,11 @@ def _files(p: pathlib.Path) -> list[str]:
 def test_danh_gia_rules():
     assert kbv.danh_gia({})["che_do_ben_vung"] is False                         # chạy thử cục bộ: như trước
     assert kbv.danh_gia({"CFPQ_GW3_DB": "/d/gw3.db"})["nguon_chinh_thuc"] is False
-    lan = kbv.danh_gia({"CFPQ_GW3_DB": "/d/gw3.db", "CFPQ_SBT_DB": "postgresql+psycopg://h/d"})
+    lan = kbv.danh_gia({"CFPQ_GW3_DB": "/d/gw3.db", "CFPQ_SBT_DB": "postgresql+psycopg://h/d?sslmode=verify-full"})
     assert lan["che_do_ben_vung"] and lan["loi_cau_hinh"] and lan["gw3"] == "sqlite"
     assert kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_SBT_DB": "sqlite:///s.db"})["loi_cau_hinh"]
     assert kbv.danh_gia({"CFPQ_REQUIRE_PG": "1"})["gw3"] == "bo_nho"
-    ok = kbv.danh_gia({"CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql+psycopg://h/d"})
+    ok = kbv.danh_gia({"CFPQ_GW3_DB": "postgresql://h/d?sslmode=verify-full", "CFPQ_SBT_DB": "postgresql+psycopg://h/d?sslmode=verify-full"})
     assert ok["nguon_chinh_thuc"] and ok["loi_cau_hinh"] is None
     assert "h/d" not in str(lan) and "postgresql://" not in str(lan)             # không lộ URL
 
@@ -142,7 +142,7 @@ def test_durable_mode_builds_in_background_and_never_blocks_startup():
     def factory():
         cho.wait(10)                    # mô phỏng pooler chậm / không trả lời
         return inner
-    tt = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql://h/d"})
+    tt = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d?sslmode=verify-full", "CFPQ_SBT_DB": "postgresql://h/d?sslmode=verify-full"})
     t0 = time.monotonic()
     app = kbv.KhoBenVungApp(factory, tt)
     assert time.monotonic() - t0 < 0.5 and app.dang_dung and not app.san_sang   # khởi tạo không chờ kho
@@ -192,7 +192,7 @@ def test_recovers_after_retry_window_without_restart():
         if len(calls) < 3:
             raise psycopg.OperationalError("connection refused")
         return inner
-    tt = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql://h/d"})
+    tt = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d?sslmode=verify-full", "CFPQ_SBT_DB": "postgresql://h/d?sslmode=verify-full"})
     app = kbv.KhoBenVungApp(factory, tt, thu_lai_s=15, clock=clock, nen=False)
     c = TestClient(app)
     assert c.get("/health").status_code == 503 and len(calls) == 1             # chưa hết thời gian chờ: không thử lại
@@ -211,7 +211,7 @@ def test_non_durable_mode_keeps_old_behaviour():
         raise ValueError("lỗi lập trình")
     with pytest.raises(ValueError):
         kbv.KhoBenVungApp(boom, tt)
-    tt2 = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d", "CFPQ_SBT_DB": "postgresql://h/d"})
+    tt2 = kbv.danh_gia({"CFPQ_REQUIRE_PG": "1", "CFPQ_GW3_DB": "postgresql://h/d?sslmode=verify-full", "CFPQ_SBT_DB": "postgresql://h/d?sslmode=verify-full"})
     with pytest.raises(ValueError):                                             # lỗi không phải của kho: không che bằng 503
         kbv.KhoBenVungApp(boom, tt2, nen=False)
     app = kbv.KhoBenVungApp(boom, tt2)                                          # nền: vẫn đóng 503, ghi rõ tên lỗi

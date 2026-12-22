@@ -220,6 +220,16 @@ def make_engine(url: str = "sqlite://") -> Engine:
     # Lô 17: thời hạn kết nối mặc định như Gateway 3.0; URL tự ghi connect_timeout thì giữ của URL.
     from ..gw3.core import pg_connect_timeout
     kw = {} if "connect_timeout" in url else {"connect_args": {"connect_timeout": pg_connect_timeout()}}
+    # 87783 (21/12/2026 23:51Z): role vận hành Supabase có connlimit 5; đặt pool nhỏ qua biến môi trường
+    # (CFPQ_SBT_POOL_SIZE 1..20, CFPQ_SBT_POOL_MAX_OVERFLOW 0..20). Không đặt thì giữ mặc định SQLAlchemy (5 + 10).
+    import os
+    for bien, khoa, lo in (("CFPQ_SBT_POOL_SIZE", "pool_size", 1), ("CFPQ_SBT_POOL_MAX_OVERFLOW", "max_overflow", 0)):
+        v = os.environ.get(bien)
+        if v is None or v == "":
+            continue
+        if not v.isdigit() or not lo <= int(v) <= 20:
+            raise ModelError(f"{bien} phải là số nguyên {lo}..20")
+        kw[khoa] = int(v)
     return create_engine(url, pool_pre_ping=True, **kw)
 
 

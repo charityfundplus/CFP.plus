@@ -27,7 +27,7 @@ import threading
 import time
 from typing import Callable
 
-from ..sbt.model import CHAPTER_GROUP
+from ..sbt.model import vi_tri
 from .core import Gateway3, GatewayError
 
 TIERS = ("chu_nha", "du_phong_chuong", "du_phong_nhom", "du_phong")
@@ -94,11 +94,14 @@ class Dispatcher:
 
     @staticmethod
     def tier(owner_sbt: str, sbt_id: str) -> str:
+        """Tầng dự phòng theo vị trí trong Registry (quyết định HG 21/12 05:48Z), không theo chữ số đầu: 505 (Nhóm D • V,
+        không Chương) và 58 (đặc cách) chỉ khớp Chương/Nhóm khi vị trí ghi trong Registry trùng nhau."""
         if sbt_id == owner_sbt:
             return "chu_nha"
-        if sbt_id[:1] == owner_sbt[:1]:
+        a, b = vi_tri(owner_sbt), vi_tri(sbt_id)
+        if a["chuong"] is not None and a["chuong"] == b["chuong"]:
             return "du_phong_chuong"
-        if CHAPTER_GROUP.get(sbt_id[:1]) == CHAPTER_GROUP.get(owner_sbt[:1]):
+        if a["nhom"] is not None and a["nhom"] == b["nhom"]:
             return "du_phong_nhom"
         return "du_phong"
 

@@ -58,3 +58,34 @@ def bat_buoc_hop_le(ten: str, url) -> str:
     if loai == "khong_hop_le":
         raise ValueError(f"{ten}: {THONG_BAO}")
     return loai
+
+
+# ---------------- TLS bắt buộc tới máy chủ PostgreSQL ngoài máy này (87783 góp ý 21/12/2026 23:51Z) ----------------
+SSL_KIEM_CHUNG = ("verify-full", "verify-ca")
+_NOI_BO = ("localhost", "127.0.0.1", "::1", "")
+
+
+def loi_tls_pg(url) -> str | None:
+    """Chuỗi PostgreSQL tới máy chủ không phải máy này phải có sslmode=verify-full (hoặc verify-ca): kiểm chứng chỉ, không
+    chỉ mã hóa (sslmode=require không kiểm chứng chỉ). Kết nối qua socket cục bộ hoặc localhost không cần. Trả lý do
+    (không chứa giá trị) hoặc None."""
+    u = str(url)
+    if phan_loai(u) != "postgresql":
+        return None
+    than = u.split("://", 1)[1]
+    than, _, query = than.partition("?")
+    q = {}
+    for cap in query.split("&"):
+        k, _, v = cap.partition("=")
+        if k:
+            q[k] = v                                    # giá trị sau cùng thắng, như libpq
+    netloc = than.split("/", 1)[0].rsplit("@", 1)[-1]
+    may = [m[1:m.index("]")] if m.startswith("[") and "]" in m else m.rsplit(":", 1)[0] if m.count(":") == 1 else m
+           for m in netloc.split(",")]
+    hosts = q["host"].replace("%2F", "/").replace("%2f", "/").split(",") if q.get("host") else may
+    if all(h.startswith("/") or h.strip("[]").lower() in _NOI_BO for h in hosts):
+        return None
+    if q.get("sslmode") not in SSL_KIEM_CHUNG:
+        return ("thiếu sslmode=verify-full (hoặc verify-ca) kèm sslrootcert cho máy chủ PostgreSQL ngoài máy này; "
+                "sslmode=require không kiểm chứng chỉ; đóng khi lỗi (giá trị không in ra)")
+    return None

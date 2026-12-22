@@ -133,3 +133,46 @@ def test_gateway_sqlite_url_dung_tep_dung_ten(cwd):
     g.status()
     assert (cwd / "gw3.db").is_file() and not (cwd / "sqlite:").exists()
     assert {n for n in os.listdir(cwd) if not n.endswith(("-wal", "-shm", "-journal"))} == {"gw3.db"}
+
+
+# ---------------- 87783 góp ý 23:51Z: TLS kiểm chứng chỉ, pool nhỏ, CA Supabase trong kho ----------------
+POOLER = "aws-0-us-west-2.pooler.supabase.com:5432/postgres"
+
+
+@pytest.mark.parametrize("hau_to,loi", [
+    ("", True), ("?sslmode=require", True), ("?sslmode=prefer", True), ("?sslmode=disable", True),
+    ("?sslmode=verify-full&sslrootcert=config/supabase-prod-ca-2021.crt", False), ("?sslmode=verify-ca", False),
+])
+def test_che_do_ben_vung_doi_sslmode_kiem_chung_chi(hau_to, loi):
+    env = {"CFPQ_GW3_DB": f"postgresql://cfpq_gw3_app.ref:{MK}@{POOLER}{hau_to}",
+           "CFPQ_SBT_DB": f"postgresql+psycopg://cfpq_sbt_app.ref:{MK}@{POOLER}?sslmode=verify-full"}
+    tt = kbv.danh_gia(env)
+    assert bool(tt["loi_cau_hinh"]) is loi and MK not in str(tt)
+    if loi:
+        assert "CFPQ_GW3_DB" in tt["loi_cau_hinh"] and "verify-full" in tt["loi_cau_hinh"]
+        assert tt["nguon_chinh_thuc"] is False
+
+
+@pytest.mark.parametrize("url", ["postgresql://u@/d?host=/tmp/sock", "postgresql://u:p@localhost:5432/d",
+                                 "postgresql://u:p@127.0.0.1:1/d", "postgresql+psycopg://u@/d?host=/var/run/postgresql"])
+def test_ket_noi_cuc_bo_khong_can_tls(url):
+    from cfpq.kho_url import loi_tls_pg
+    assert loi_tls_pg(url) is None
+
+
+def test_pool_sbt_qua_bien_moi_truong(monkeypatch):
+    monkeypatch.setenv("CFPQ_SBT_POOL_SIZE", "2")
+    monkeypatch.setenv("CFPQ_SBT_POOL_MAX_OVERFLOW", "1")
+    eng = make_engine("postgresql+psycopg://u:p@127.0.0.1:1/d")
+    assert eng.pool.size() == 2 and eng.pool._max_overflow == 1
+    monkeypatch.setenv("CFPQ_SBT_POOL_SIZE", "50")
+    with pytest.raises(ModelError, match="CFPQ_SBT_POOL_SIZE"):
+        make_engine("postgresql+psycopg://u:p@127.0.0.1:1/d")
+
+
+def test_ca_supabase_trong_kho_dung_sha256():
+    import hashlib
+    import ssl
+    pem = (pathlib.Path(__file__).resolve().parents[1] / "config" / "supabase-prod-ca-2021.crt").read_text()
+    assert hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest() == \
+        "807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa"

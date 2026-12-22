@@ -24,6 +24,21 @@ LINK_BASE = "https://cfp.plus/"
 _ID = re.compile(r"^[0-9]{1,256}$")
 
 
+# Vị trí theo quyết định Human Governance 21/12/2026 05:48Z, đã ghi Registry 9397 (dòng 143 và ô E41, 87783 kiểm 22:56Z),
+# KHÔNG suy từ chữ số đầu: 505 là Trung Tâm Tổng Điều Phối thuộc Nhóm D • V, không thuộc Chương nào; 58 đặc cách xuyên
+# suốt 5 Nhóm • 10 Chương (không gắn riêng Chương hay Nhóm nào). ID khác giữ cách định vị theo chữ số đầu như trước.
+VI_TRI_HG = {"505": {"chuong": None, "nhom": "D • V", "dac_cach": False},
+             "58": {"chuong": None, "nhom": None, "dac_cach": True}}
+
+
+def vi_tri(i: str) -> dict:
+    """{"chuong", "nhom", "dac_cach"} của một ID Số: theo quyết định HG nếu có, còn lại theo chữ số đầu."""
+    check_id(i)
+    if i in VI_TRI_HG:
+        return dict(VI_TRI_HG[i])
+    return {"chuong": i[0], "nhom": CHAPTER_GROUP[i[0]], "dac_cach": False}
+
+
 def check_id(x: str, what: str = "ID") -> str:
     if not isinstance(x, str) or not _ID.match(x):
         raise ModelError(f"{what} không hợp lệ: {x!r} (chuỗi chữ số, giữ số 0 đầu)")
