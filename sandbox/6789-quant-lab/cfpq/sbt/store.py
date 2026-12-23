@@ -219,10 +219,14 @@ def make_engine(url: str = "sqlite://") -> Engine:
             conn.exec_driver_sql("BEGIN IMMEDIATE")
         return eng
     # Lô 17: thời hạn kết nối mặc định như Gateway 3.0; URL tự ghi connect_timeout thì giữ của URL.
-    from ..gw3.core import pg_connect_timeout
-    kw = {} if "connect_timeout" in url else {"connect_args": {"connect_timeout": pg_connect_timeout()}}
+    from ..gw3.core import TUYEN, pg_connect_timeout, ten_ket_noi, tuyen_ket_noi
+    ca: dict = {} if "connect_timeout" in url else {"connect_timeout": pg_connect_timeout()}
+    if "application_name" not in url:
+        ca["application_name"] = ten_ket_noi("sbt")
+    # Lô 25: pool mặc định nhỏ theo tuyến (connlimit 5 dùng chung); trước đây mặc định SQLAlchemy 5 + 10 = 15 > 5.
+    kw: dict = {"connect_args": ca, "pool_size": TUYEN[tuyen_ket_noi()][0], "max_overflow": TUYEN[tuyen_ket_noi()][1]}
     # 87783 (21/12/2026 23:51Z): role vận hành Supabase có connlimit 5; đặt pool nhỏ qua biến môi trường
-    # (CFPQ_SBT_POOL_SIZE 1..20, CFPQ_SBT_POOL_MAX_OVERFLOW 0..20). Không đặt thì giữ mặc định SQLAlchemy (5 + 10).
+    # (CFPQ_SBT_POOL_SIZE 1..20, CFPQ_SBT_POOL_MAX_OVERFLOW 0..20). Không đặt thì theo CFPQ_TUYEN (Lô 25).
     import os
     for bien, khoa, lo in (("CFPQ_SBT_POOL_SIZE", "pool_size", 1), ("CFPQ_SBT_POOL_MAX_OVERFLOW", "max_overflow", 0)):
         v = os.environ.get(bien)

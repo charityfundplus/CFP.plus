@@ -59,12 +59,17 @@ def danh_gia(env: dict | None = None) -> dict:
                 loi = f"{ten} {ly_do}"
                 break
     from .core import ModelError
+    from .gw3.core import GatewayError, tuyen_ket_noi
     from .sbt.catalog import chon_nguon
+    try:
+        tuyen = tuyen_ket_noi(env)
+    except GatewayError as e:                      # Lô 25: tên tuyến sai → lỗi cấu hình, 503, không đoán
+        tuyen, loi = None, loi or str(e)
     try:
         danh_muc = chon_nguon(env.get("CFPQ_DANH_MUC_ID") or None, bat_buoc)
     except ModelError as e:
         danh_muc, loi = None, loi or str(e)
-    return {"gw3": gw3, "sbt": sbt, "che_do_ben_vung": bat_buoc, "danh_muc_id": danh_muc,
+    return {"gw3": gw3, "sbt": sbt, "che_do_ben_vung": bat_buoc, "danh_muc_id": danh_muc, "tuyen": tuyen,
             "nguon_chinh_thuc": bat_buoc and loi is None, "loi_cau_hinh": loi}
 
 

@@ -73,6 +73,25 @@ _SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 TABLES = ("tasks", "workers", "reviews", "audit")
 
 
+# Lô 25 (HG 22/12 23:04Z): phân bổ kết nối. Mỗi role vận hành Supabase có connlimit 5, dùng chung cho mọi tuyến.
+# cfpq_gw3_app: mỗi tiến trình Gateway giữ đúng 1 kết nối → Cloud 1, Local 1, giám sát 1, sao lưu 1, dự phòng 1 (nối lại).
+# cfpq_sbt_app: Cloud 2 (1 + 1 tràn), Local 2 (1 + 1), giám sát / sao lưu 1 (1 + 0) → tổng 5.
+# CFPQ_TUYEN đặt tên kết nối (application_name) để giám sát đếm theo tuyến trong pg_stat_activity, và chọn pool mặc định.
+TUYEN = {"cloud": (1, 1), "local": (1, 1), "giam_sat": (1, 0), "sao_luu": (1, 0), "chua_dat": (1, 1)}
+
+
+def tuyen_ket_noi(env: dict | None = None) -> str:
+    v = (os.environ if env is None else env).get("CFPQ_TUYEN") or "chua_dat"
+    if v not in TUYEN:
+        raise GatewayError(f"CFPQ_TUYEN phải là một trong {sorted(k for k in TUYEN if k != 'chua_dat')}")
+    return v
+
+
+def ten_ket_noi(kho: str, env: dict | None = None) -> str:
+    """application_name: chỉ chữ thường và gạch nối, không chứa thông tin máy hay người dùng."""
+    return f"cfpq-{tuyen_ket_noi(env).replace('_', '-')}-{kho}"
+
+
 def pg_connect_timeout() -> int:
     """Giây chờ tối đa khi mở kết nối PostgreSQL (CFPQ_PG_CONNECT_TIMEOUT, mặc định 10, từ 1 tới 120)."""
     try:
@@ -143,6 +162,55 @@ class _Result:
         return iter(self._rows)
 
 
+class DongHoCsdl:
+    """Giờ theo máy chủ PostgreSQL cho lease, not_before, last_seen (Lô 25, HG 22/12 22:45Z mục 4).
+
+    Local (Lenovo) và Cloud (Render) cùng một kho: mỗi Gateway tính lease theo đồng hồ của chính máy mình thì hai máy lệch
+    giờ sẽ thu hồi lease sớm hoặc muộn (việc chạy hai lần; fence chỉ chặn được kết quả muộn). Ở đây giờ = time.time() cộng
+    độ lệch đo bằng clock_timestamp() của PostgreSQL (lấy điểm giữa lượt đi và về), đo lại mỗi lam_moi_s giây.
+    Mọi Gateway nối cùng kho vì vậy dùng chung một mốc giờ, sai số khoảng nửa thời gian một lượt mạng.
+    Đo lại lỗi (kho mất kết nối): giữ độ lệch cũ, ghi tên lỗi; các thao tác ghi khi đó tự lỗi 503 như trước.
+    Chưa đo được lần nào: độ lệch 0 (giờ máy, như trước Lô 25) và /gw3/status báo `so_lan_do` 0 kèm tên lỗi."""
+
+    def __init__(self, db: "_DB", lam_moi_s: float = 30.0, may: Callable[[], float] = time.time,
+                 mono: Callable[[], float] = time.monotonic):
+        if not 1 <= lam_moi_s <= 3600:
+            raise GatewayError("CFPQ_GW3_DONG_HO_LAM_MOI_S trong 1..3600 giây")
+        self.db, self.lam_moi_s, self._may, self._mono = db, lam_moi_s, may, mono
+        self.lech_s, self.rtt_ms, self.loi, self.so_lan_do = 0.0, None, None, 0
+        self._lan_do: float | None = None   # đo ở lần dùng đầu tiên: khởi tạo Gateway không phát thêm lệnh nào
+
+    def do(self) -> None:
+        t0, m0 = self._may(), self._mono()
+        r = self.db.execute("SELECT EXTRACT(EPOCH FROM clock_timestamp())").fetchone()[0]
+        t1, m1 = self._may(), self._mono()
+        self.lech_s = float(r) - (t0 + t1) / 2
+        self.rtt_ms = round((m1 - m0) * 1000, 2)
+        self._lan_do, self.loi = m1, None
+        self.so_lan_do += 1
+
+    def __call__(self) -> float:
+        if self._lan_do is None or self._mono() - self._lan_do >= self.lam_moi_s:
+            try:
+                self.do()
+            except Exception as e:          # giữ độ lệch cũ; không in thông điệp gốc (có thể chứa chi tiết kết nối)
+                self.loi = type(e).__name__
+                self._lan_do = self._mono()
+        return self._may() + self.lech_s
+
+    def trang_thai(self) -> dict:
+        return {"nguon": "csdl", "lech_s": round(self.lech_s, 3), "rtt_ms": self.rtt_ms,
+                "lam_moi_s": self.lam_moi_s, "so_lan_do": self.so_lan_do, "loi": self.loi}
+
+
+def dong_ho_lam_moi_s(env: dict | None = None) -> float:
+    v = (os.environ if env is None else env).get("CFPQ_GW3_DONG_HO_LAM_MOI_S", "30")
+    try:
+        return float(v)
+    except ValueError:
+        raise GatewayError("CFPQ_GW3_DONG_HO_LAM_MOI_S phải là số giây 1..3600") from None
+
+
 class _DB:
     """Một kết nối dùng chung, an toàn đa luồng, cho SQLite hoặc PostgreSQL.
 
@@ -182,6 +250,8 @@ class _DB:
         # không có CREATE. Lược đồ do migration riêng (tài khoản owner) tạo: migrate_pg() / scripts/migrate_gw3_pg.py.
         # Lô 17: thời hạn kết nối mặc định (không treo vô hạn khi pooler không trả lời); URL tự ghi thì giữ của URL.
         kw = {} if "connect_timeout" in self._url else {"connect_timeout": pg_connect_timeout()}
+        if "application_name" not in self._url:
+            kw["application_name"] = ten_ket_noi("gw3")          # Lô 25: giám sát đếm kết nối theo tuyến
         self.conn = psycopg.connect(self._url, autocommit=True, prepare_threshold=None, row_factory=_pg_rows, **kw)
         self.conn.execute(f"SET search_path TO {self.schema}")
 
@@ -395,23 +465,30 @@ class Gateway3:
     REJECT_MAX = 10
     _REJECT_EVENTS = ("RESULT_REJECTED", "STALE_RESULT_REJECTED")
 
-    def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] = time.time,
+    def __init__(self, path: str | pathlib.Path = ":memory:", clock: Callable[[], float] | None = None,
                  lease_s: float = 300.0, backoff_s: float = 5.0,
                  known_ids: Callable[[str], bool] | None = None, pg_schema: str = "cfpq_gw3",
-                 migrate: bool | None = None, han_muc: dict | None = None):
+                 migrate: bool | None = None, han_muc: dict | None = None,
+                 dong_ho_may: Callable[[], float] | None = None):
         """known_ids: hàm kiểm ID Số có trong danh mục hiện hữu (87783, 17/12: chặn đăng ký người kiểm với ID không tồn tại).
         path: tệp SQLite, ":memory:", hoặc postgresql://… (lưu bền; bảng nằm trong schema pg_schema).
         migrate (chỉ PostgreSQL, ADDENDUM 01): lược đồ đã đủ → KHÔNG phát lệnh DDL nào, chạy được với tài khoản quyền
         tối thiểu. Lược đồ thiếu: migrate=False → từ chối, báo chạy migration owner; None/True → thử migration (cần
-        quyền owner; thiếu quyền → báo lỗi rõ, không chạy nửa chừng)."""
+        quyền owner; thiếu quyền → báo lỗi rõ, không chạy nửa chừng).
+        clock: None (mặc định) → PostgreSQL dùng giờ máy chủ CSDL (DongHoCsdl, Lô 25), SQLite dùng time.time.
+        clock đặt tường minh → dùng đúng đồng hồ đó (bài kiểm tất định), không căn theo CSDL.
+        dong_ho_may (chỉ PostgreSQL, khi clock None): đồng hồ của máy chạy Gateway mà DongHoCsdl căn theo CSDL;
+        mặc định time.time. Dùng để mô phỏng máy lệch giờ qua đúng cơ chế thật."""
         self.known_ids = known_ids
         self.han_muc = load_han_muc(han_muc, known_ids)   # None = không giới hạn (hành vi cũ)
         raw = str(path)
-        self.clock = clock
+        self.clock = clock if clock is not None else time.time
         self.lease_s = lease_s
         self.backoff_s = backoff_s
         self.db = _DB(raw, pg_schema)
         self.backend = "postgresql" if self.db.pg else "sqlite"
+        if clock is None and self.db.pg:
+            self.clock = DongHoCsdl(self.db, dong_ho_lam_moi_s(), may=dong_ho_may or time.time)
         self.path = _redact(raw) if self.db.pg else raw       # không giữ mật khẩu CSDL trong thuộc tính công khai
         if not self.db.pg:
             self.db.execute("PRAGMA journal_mode=WAL" if raw != ":memory:" else "PRAGMA journal_mode=MEMORY")
@@ -1209,7 +1286,9 @@ class Gateway3:
         workers = self.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0]
         return {"counts": counts, "oldest_queued_age_s": (now - oldest) if oldest else 0.0,
                 "expired_leases": expired, "workers": workers, "audit": self.verify_audit(),
-                "han_muc": self.han_muc_status(), "self_ack_possible": False}
+                "han_muc": self.han_muc_status(), "self_ack_possible": False,
+                "dong_ho": self.clock.trang_thai() if isinstance(self.clock, DongHoCsdl) else {"nguon": "may"},
+                "ket_noi": {"tuyen": tuyen_ket_noi(), "gw3_so_ket_noi": 1 if self.db.pg else 0}}
 
     def list_tasks(self, owner_sbt: str | None = None, limit: int = 200) -> list[dict]:
         """Chỉ đọc: việc mới nhất (của 1 Siêu Bộ Tam nếu có owner_sbt) kèm số lượt kiểm, cho bảng giao/nhận/kiểm chứng."""
