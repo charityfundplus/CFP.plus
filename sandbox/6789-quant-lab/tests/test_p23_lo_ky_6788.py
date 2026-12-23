@@ -29,6 +29,9 @@ from cfpq.sbt.store import Audit  # noqa: E402
 from tests.test_p3_agent_auth import bearer, hg_mission, mk, tok  # noqa: E402
 
 MT = "cfp-sandbox-gmnsmggqvbwlgluvscfh"
+# 87783 (BAO_CAO_87783_lo26b_ed0727a.md): máy không có ssh-keygen (OpenSSH ≥ 8.1) thì bỏ qua cả tệp, không báo đỏ. Thêm ở bản trong kho.
+import shutil  # noqa: E402
+pytestmark = pytest.mark.skipif(not shutil.which("ssh-keygen"), reason="cần ssh-keygen (OpenSSH ≥ 8.1) để tạo chữ ký thật")
 
 
 def _tao_khoa(d, ten):
