@@ -235,7 +235,7 @@ class OpsStore:
             return {**self._proposal(db, pid), "duplicate": False}
 
     def decide(self, proposal_id: str, decision: str, hg_ref: str, note: str = "") -> dict:
-        """Ghi quyết định Human Governance. Chỉ được gọi sau khi tầng API đã kiểm X-HG-Token.
+        """Ghi quyết định Human Governance. Chỉ được gọi sau khi tầng API đã kiểm X-HG-Token hoặc tài liệu ký cfp-quyet-dinh/1 (cfpq.lo_ky).
         Không áp dụng thay đổi nào (applied luôn False)."""
         if decision not in ("APPROVED", "REJECTED"):
             raise OpsError("decision phải là APPROVED hoặc REJECTED")

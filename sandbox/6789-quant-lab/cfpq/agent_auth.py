@@ -39,6 +39,9 @@ SCOPES = ("read", "propose", "offline_access", "execute_approved", "write_noncan
 DEFAULT_SCOPES = ("read", "propose")
 # Hợp nhất 18/12/2026 (phương án A): quyền kiểm chứng/thu hồi bằng chứng của Công thức 87788 cũng chỉ cấp qua cổng HG.
 HG_SCOPES = ("execute_approved", "write_noncanonical", "verify_evidence", "revoke_evidence")
+# Dấu nội bộ cho cfpq.lo_ky: lô / lệnh đã qua chữ ký Human Governance và mọi điều kiện. Chỉ là một đối tượng Python trong tiến trình;
+# header X-HG-Token luôn là chuỗi nên không bao giờ trùng (so bằng "is"). Không route nào truyền được giá trị này.
+DA_XAC_MINH_LO_KY = object()
 EVIDENCE_LAYERS = ("code", "test", "data", "domain", "safety", "ethics")   # = cfpq.upgrade.ledger.LAYERS
 TTL_DEFAULT_S = 3600.0
 TTL_OFFLINE_MAX_S = 7 * 86400.0             # ADDENDUM-12 điểm 3: tối đa 7 ngày
@@ -111,7 +114,19 @@ class AgentAuth:
             require_schema(store.engine, (AgentCredential.__tablename__, HgGrant.__tablename__))
         else:
             Base.metadata.create_all(store.engine)
+            from .lo_ky import tao_bang                    # SQLite / có quyền DDL: sổ lô ký (PostgreSQL vận hành: migration owner)
+            tao_bang(store.engine)
         store.team_hooks.append(self._on_team_removed)
+
+    def ap_lo_ky(self, lo: bytes, chu_ky: str, bien_ky: str | None, bien_ph: str | None, moi_truong: str) -> dict:
+        """Lô có chữ ký Human Governance (cfp-lo-ky/1): không cần CFPQ_HG_TOKEN. bien_*: giá trị THÔ của biến môi trường. Xem cfpq.lo_ky."""
+        from .lo_ky import ap_lo_ky
+        return ap_lo_ky(self, lo, chu_ky, bien_ky, bien_ph, moi_truong)
+
+    def ap_lenh_khoa(self, lenh: bytes, chu_ky: str, bien_ky: str | None, bien_ph: str | None, moi_truong: str) -> dict:
+        """Lệnh khóa cfp-lenh-khoa/1: thu hồi, thay khóa, khóa phục hồi. Xem cfpq.lo_ky."""
+        from .lo_ky import ap_lenh_khoa
+        return ap_lenh_khoa(self.store.engine, lenh, chu_ky, bien_ky, bien_ph, moi_truong, auth=self)
 
     # ---------- thu hồi trong cùng giao dịch ----------
     def _revoke_cred(self, s, c: AgentCredential, reason: str) -> None:
@@ -186,10 +201,19 @@ class AgentAuth:
         """execute_approved: bắt buộc vai trò (executor | reviewer), đúng 1 nhiệm vụ, có thời hạn (≤ 7 ngày).
         Người thực hiện phải thuộc Siêu Bộ Tam sở hữu nhiệm vụ; người kiểm chứng phải thuộc Siêu Bộ Tam khác;
         một tác nhân không giữ cả hai vai trò trên cùng nhiệm vụ."""
+        if supplied_hg_token is DA_XAC_MINH_LO_KY:          # lối vào lô ký (cfpq.lo_ky): không cần CFPQ_HG_TOKEN
+            return self._cap_noi_bo(credential_id, scope, hg_ref, role=role, mission_key=mission_key, ttl_s=ttl_s)
         if not self.hg_token:
             raise AuthError("Cổng Human Governance chưa cấu hình (CFPQ_HG_TOKEN) — đóng")
-        if not supplied_hg_token or not hmac.compare_digest(supplied_hg_token, self.hg_token):
+        if not isinstance(supplied_hg_token, str) or not supplied_hg_token or \
+                not hmac.compare_digest(supplied_hg_token, self.hg_token):
             raise AuthError("X-HG-Token không hợp lệ")
+        return self._cap_noi_bo(credential_id, scope, hg_ref, role=role, mission_key=mission_key, ttl_s=ttl_s)
+
+    def _cap_noi_bo(self, credential_id: str, scope: str, hg_ref: str, role: str = "", mission_key: str = "",
+                    ttl_s: float | None = None) -> dict:
+        """Cấp quyền HG sau khi lối vào đã xác minh Human Governance (X-HG-Token cũ, hoặc lô có chữ ký: cfpq.lo_ky).
+        Không có route nào gọi thẳng hàm này. Luật tách người, SBT nhiệm vụ, thời hạn ≤ 7 ngày giữ nguyên."""
         if scope not in HG_SCOPES:
             raise AuthError(f"Cổng này chỉ cấp {HG_SCOPES}")
         if len(hg_ref.strip()) < 3:
@@ -225,6 +249,11 @@ class AgentAuth:
                 raise AuthError("Thời hạn revoke_evidence phải trong (0, 7 ngày]")
         elif role or mission_key:
             raise AuthError("Vai trò và nhiệm vụ chỉ dùng cho execute_approved / verify_evidence")
+        elif ttl_s is not None:
+            # write_noncanonical có hạn riêng khi lối vào đưa ttl_s (lô ký: min(ttl_s, hạn lô − giờ CSDL)), không lấy hạn token
+            ttl = float(ttl_s)
+            if not 0 < ttl <= TTL_EXEC_MAX_S:
+                raise AuthError("Thời hạn write_noncanonical phải trong (0, 7 ngày]")
         else:
             ttl = None
         with self.store._tx() as s:

@@ -36,7 +36,8 @@ def attach_ops(app: FastAPI, token: str | None, ops_db: str = ":memory:", sandbo
                   **thresholds)
     app.state.ops_store = ops
     app.state.ops_monitor = mon
-    app.include_router(build_ops_router(mon, ops, token, hg_token, lambda: list(KINDS), __version__))
+    app.include_router(build_ops_router(mon, ops, token, hg_token, lambda: list(KINDS), __version__,
+                                        lo_ky=lambda: (getattr(app.state, "agent_auth", None), getattr(app.state, "hg_lo_ky", None))))
     return app
 
 

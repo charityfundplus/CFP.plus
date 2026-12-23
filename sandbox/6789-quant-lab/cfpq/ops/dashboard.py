@@ -4,8 +4,9 @@
   (CFPQ_API_TOKEN) mà người dùng dán vào trang; token chỉ lưu trong sessionStorage của tab.
 - Giao việc đi qua API sẵn có `/sbt/{ID}/gw3/tasks` bằng token riêng của tác nhân (phạm vi propose) — bảng điều phối
   không có đường ghi việc riêng, không vượt quyền của Backend.
-- Khôi phục chỉ các hành động an toàn, chỉ trong Sandbox. Quyết định đề xuất chỉ qua X-HG-Token (cổng Human
-  Governance); bỏ trống CFPQ_HG_TOKEN thì cổng đóng (503).
+- Khôi phục chỉ các hành động an toàn, chỉ trong Sandbox. Quyết định đề xuất của Human Governance đi qua tài liệu ký
+  cfp-quyet-dinh/1 (Lô 26, `POST /ops/api/proposals/{id}/decision-signed`, cùng khóa và sổ chống phát lại của lô ký),
+  không cần CFPQ_HG_TOKEN. Cổng X-HG-Token cũ còn giữ cho tương thích: bỏ trống CFPQ_HG_TOKEN thì đóng (503).
 - Đường dẫn trong trang đều tương đối, nên chạy được khi gắn dưới tiền tố (ví dụ /sbt-api của Diễn đàn).
 """
 
@@ -38,6 +39,11 @@ def _page() -> tuple[str, str]:
     return html, csp
 
 
+class SignedDecisionIn(BaseModel):
+    lo_b64: str = Field(min_length=4, max_length=90_000)
+    sig: str = Field(min_length=40, max_length=8192)
+
+
 class DecisionIn(BaseModel):
     decision: str = Field(pattern="^(APPROVED|REJECTED)$")
     hg_ref: str = Field(min_length=1, max_length=256)
@@ -45,7 +51,7 @@ class DecisionIn(BaseModel):
 
 
 def build_ops_router(monitor: Monitor, ops: OpsStore, token: str | None, hg_token: str | None,
-                     kinds: Callable[[], list[str]], version: str) -> APIRouter:
+                     kinds: Callable[[], list[str]], version: str, lo_ky=None) -> APIRouter:
     r = APIRouter()
 
     def op_auth(authorization: str = Header(default="")) -> None:
@@ -84,7 +90,7 @@ def build_ops_router(monitor: Monitor, ops: OpsStore, token: str | None, hg_toke
         return {"status": STATUS, "version": version, "sandbox": monitor.sandbox,
                 "auto_recover": monitor.sandbox, "gateway": st, "ops": ops.summary(),
                 "last_check": None if last is None else {k: last[k] for k in ("run_id", "ts", "overall")},
-                "hg_gate_open": bool(hg_token), "self_ack_possible": False,
+                "hg_gate_open": bool(hg_token), "hg_lo_ky_configured": bool(lo_ky and (lo_ky()[1] or {}).get("bien_ky")), "self_ack_possible": False,
                 "actions": Monitor.actions(), "kinds": sorted(kinds())}
 
     @r.get("/ops/api/tasks", dependencies=[Depends(op_auth)])
@@ -134,6 +140,20 @@ def build_ops_router(monitor: Monitor, ops: OpsStore, token: str | None, hg_toke
     def decide(proposal_id: str, body: DecisionIn) -> dict:
         """Ghi quyết định Human Governance. Không áp dụng thay đổi (applied=False)."""
         return ops_err(ops.decide, proposal_id, body.decision, body.hg_ref, body.note)
+
+    @r.post("/ops/api/proposals/{proposal_id}/decision-signed", dependencies=[Depends(op_auth)])
+    def decide_signed(proposal_id: str, body: SignedDecisionIn) -> dict:
+        """Quyết định Human Governance bằng tài liệu ký cfp-quyet-dinh/1 (không cần CFPQ_HG_TOKEN). Không áp dụng thay đổi."""
+        authz, cfg = lo_ky() if lo_ky else (None, None)
+        if authz is None or not cfg:
+            raise HTTPException(503, "Backend chưa bật xác thực tác nhân và cổng lô ký — đóng")
+        from ..api import b64_tai_lieu, loi_lo_ky_http
+        from ..lo_ky import ap_quyet_dinh_ky
+
+        def ghi(pid, decision, hg_ref, note):
+            return ops.decide(pid, decision, hg_ref, note)
+        return loi_lo_ky_http(ap_quyet_dinh_ky, authz, b64_tai_lieu(body.lo_b64), body.sig, cfg["bien_ky"], cfg["bien_ph"],
+                              cfg["moi_truong"], ghi, proposal_id)
 
     @r.get("/ops/api/journal/verify", dependencies=[Depends(op_auth)])
     def journal() -> dict:

@@ -98,7 +98,9 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
                legacy_shared_token: bool = False, upgrade_db: str | None = None,
                gw3_migrate: bool | None = None, han_muc: dict | None = None,
                sbt_migrate: bool | None = None, gw3_mcp: bool | None = None,
-               danh_muc: str = "kho_ma", nap_danh_muc: bool = True) -> FastAPI:
+               danh_muc: str = "kho_ma", nap_danh_muc: bool = True,
+               hg_khoa_cong_khai: str | None = None, hg_moi_truong: str | None = None,
+               hg_khoa_phuc_hoi: str | None = None) -> FastAPI:
     """sbt_db: URL SQLAlchemy cho Backend Siêu Bộ Tam (vd sqlite:///sbt.db). Khi bật, Gateway 3.0 chỉ nhận
     tác nhân / việc của Siêu Bộ Tam đã có trong backend.
 
@@ -219,7 +221,7 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         app.state.sbt_store = sbt_store
         app.state.agent_auth = authz
     if authz is not None:
-        _mount_agent_auth(app, auth, authz)
+        _mount_agent_auth(app, auth, authz, hg_khoa_cong_khai, hg_moi_truong, hg_khoa_phuc_hoi)
 
     def _require_sbt(sbt_id: str) -> None:
         if sbt_store is not None:
@@ -556,7 +558,13 @@ def app_from_env() -> FastAPI:
                       han_muc=han_muc_from_config(),
                       # Lô 24: kho bền chỉ dùng danh mục Registry 9397; chỉ ghi danh mục vào kho khi CFPQ_NAP_DANH_MUC=1
                       danh_muc=tt["danh_muc_id"],
-                      nap_danh_muc=(os.getenv("CFPQ_NAP_DANH_MUC") == "1") if ben_vung else True)
+                      nap_danh_muc=(os.getenv("CFPQ_NAP_DANH_MUC") == "1") if ben_vung else True,
+                      # Lô 26: lô có chữ ký Human Governance; máy chủ chỉ giữ khóa CÔNG KHAI (không phải bí mật)
+                      # Chống phát lại xuyên Local và Cloud: sổ lô nằm trong kho SBT dùng chung, nên chỉ mở cổng khi kho bền
+                      # Khóa chỉ dùng được khi vân tay ghim trong mã (cfpq.lo_ky.HG_VAN_TAY_GHIM / ..._PHUC_HOI_GHIM); hàm áp tự lọc
+                      hg_khoa_cong_khai=(os.getenv("CFPQ_HG_KHOA_CONG_KHAI") or None) if ben_vung else None,
+                      hg_khoa_phuc_hoi=(os.getenv("CFPQ_HG_KHOA_PHUC_HOI") or None) if ben_vung else None,
+                      hg_moi_truong=(os.getenv("CFPQ_HG_MOI_TRUONG") or None) if ben_vung else None)
 
 
 def asgi_from_env():
@@ -565,6 +573,33 @@ def asgi_from_env():
     from .kho_ben_vung import KhoBenVungApp, danh_gia
     return KhoBenVungApp(app_from_env, danh_gia(),
                          thu_lai_s=float(os.getenv("CFPQ_KHO_THU_LAI_S", "15")))
+
+
+class HgLotIn(BaseModel):
+    lo_b64: str = Field(min_length=4, max_length=90_000)      # 64 KiB sau giải mã
+    sig: str = Field(min_length=40, max_length=8192)
+
+
+def b64_tai_lieu(s: str) -> bytes:
+    import base64 as _b64
+    import binascii
+    try:
+        return _b64.b64decode(s, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(422, "lo_b64 không phải base64") from e
+
+
+def loi_lo_ky_http(fn, *a, **k):
+    """QuaTanSuat → 429 (không audit), KhoLoChuaSan → 503, LoiLoKy → 403 (có audit)."""
+    from .lo_ky import KhoLoChuaSan, LoiLoKy, QuaTanSuat
+    try:
+        return fn(*a, **k)
+    except QuaTanSuat as e:
+        raise HTTPException(429, str(e)) from e
+    except KhoLoChuaSan as e:
+        raise HTTPException(503, str(e)) from e
+    except LoiLoKy as e:
+        raise HTTPException(403, str(e)) from e
 
 
 class IssueIn(BaseModel):
@@ -585,8 +620,21 @@ class HgGrantIn(BaseModel):
     ttl_s: float | None = None
 
 
-def _mount_agent_auth(app: FastAPI, auth, authz) -> None:
+def _mount_agent_auth(app: FastAPI, auth, authz, hg_khoa_cong_khai: str | None = None,
+                      hg_moi_truong: str | None = None, hg_khoa_phuc_hoi: str | None = None) -> None:
     from .agent_auth import AuthError
+    from . import lo_ky as LK
+    # Lô ký (bản 4): hàm áp nhận giá trị THÔ của biến môi trường và tự lọc theo ghim trong mã (cfpq.lo_ky.HG_VAN_TAY_GHIM ...)
+    cfg = {"bien_ky": hg_khoa_cong_khai, "bien_ph": hg_khoa_phuc_hoi, "moi_truong": hg_moi_truong or "", "khoi_dong": None,
+           "loi": None}
+    ky_g, ph_g = LK._ghim(hg_khoa_cong_khai, hg_khoa_phuc_hoi)
+    if cfg["moi_truong"] and (ky_g or ph_g):
+        try:
+            if LK.co_bang(authz.store.engine):        # mỗi lần khởi động ghi danh sách vân tay; đổi → cảnh báo; nhật ký lệnh hỏng → cảnh báo
+                cfg["khoi_dong"] = LK.ghi_audit_khoi_dong(authz, hg_khoa_cong_khai, hg_khoa_phuc_hoi, cfg["moi_truong"])["su_kien"]
+        except Exception as e:                        # không ghi được audit khởi động → đóng cổng lô ký, không đoán
+            cfg.update(bien_ky=None, bien_ph=None, loi=f"không ghi được audit khởi động khóa ({type(e).__name__}) — đóng")
+    app.state.hg_lo_ky = cfg
 
     def err(fn, *a, **k):
         try:
@@ -611,6 +659,41 @@ def _mount_agent_auth(app: FastAPI, auth, authz) -> None:
             raise HTTPException(503, "Cổng Human Governance chưa cấu hình (CFPQ_HG_TOKEN) — đóng")
         return err(authz.hg_grant, x_hg_token, body.credential_id, body.scope, body.hg_ref, body.role,
                    body.mission_key, body.ttl_s)
+
+    @app.post("/auth/hg-lots", dependencies=[Depends(auth)])
+    def hg_lot(body: HgLotIn) -> dict:
+        """Lô có chữ ký Human Governance (cfp-lo-ky/1, Lô 26): thay cổng X-HG-Token. lo_b64 = base64 đúng từng byte lo.json
+        anh đã ký; sig = nội dung lo.json.sig (SSHSIG). Máy chủ chỉ có khóa công khai. Sai → 403 (có audit);
+        cổng chưa sẵn sàng (chưa có khóa, môi trường, bảng sổ, gói cryptography) → 503."""
+        return loi_lo_ky_http(authz.ap_lo_ky, b64_tai_lieu(body.lo_b64), body.sig, cfg["bien_ky"], cfg["bien_ph"],
+                              cfg["moi_truong"])
+
+    @app.get("/auth/hg-lots/status", dependencies=[Depends(auth)])
+    def hg_lot_status() -> dict:
+        """Trạng thái cổng lô ký (không bí mật: vân tay khóa công khai)."""
+        try:
+            gh = LK.gioi_han_cho(authz.store.engine)
+            tan_suat = {"toi_da_60s": gh.toi_da, "bi_chan": gh.bi_chan}
+        except Exception as e:
+            tan_suat = {"loi": str(e)}
+        ky_g, ph_g = LK._ghim(cfg["bien_ky"], cfg["bien_ph"])
+        bang = LK.co_bang(authz.store.engine)
+        hl, canh_bao = {}, []
+        if bang and cfg["moi_truong"]:
+            with authz.store.engine.connect() as c:
+                hl, _, canh_bao = LK.tap_khoa(c, ky_g, ph_g, cfg["moi_truong"])
+        bo_qua = len(LK.doc_khoa_cong_khai(cfg["bien_ky"])) - len(ky_g) + len(LK.doc_khoa_cong_khai(cfg["bien_ph"])) - len(ph_g)
+        return {"mo": bool(cfg["moi_truong"] and hl and bang and not cfg["loi"]), "moi_truong": cfg["moi_truong"],
+                "khoa_ky_hieu_luc": sorted(hl), "khoa_ky_ghim": sorted(ky_g), "khoa_phuc_hoi_ghim": sorted(ph_g),
+                "bo_qua_khong_ghim": bo_qua, "nhat_ky_dong_khong_hop_le": len(canh_bao), "bang_so": bang, "loi": cfg["loi"],
+                "audit_khoi_dong": cfg["khoi_dong"], "tan_suat": tan_suat, "can_CFPQ_HG_TOKEN": False}
+
+    @app.post("/auth/hg-key-commands", dependencies=[Depends(auth)])
+    def hg_key_command(body: HgLotIn) -> dict:
+        """Lệnh khóa cfp-lenh-khoa/1 (namespace cfp-hg-khoa@cfp.plus): khóa ký tự thu hồi / thay một khóa; khóa phục hồi
+        (CFPQ_HG_KHOA_PHUC_HOI, ghim trong mã) thu hồi / thêm khóa ký. lo_b64 = base64 tệp lệnh, sig = tệp .sig."""
+        return loi_lo_ky_http(authz.ap_lenh_khoa, b64_tai_lieu(body.lo_b64), body.sig, cfg["bien_ky"], cfg["bien_ph"],
+                              cfg["moi_truong"])
 
     @app.post("/auth/hg-grants/{grant_id}/revoke")
     def hg_revoke(grant_id: str, x_hg_token: str = Header(default="")) -> dict:
