@@ -164,7 +164,8 @@ def test_mcp_du_sau_buoc_qua_kenh_mcp(mtm):
     ini = _rpc(c, tk, "initialize").json()["result"]
     assert ini["capabilities"]["tools"] and ini["serverInfo"]["name"] == "cfp-gw3-6788"
     names = {t["name"] for t in _rpc(c, tk, "tools/list").json()["result"]["tools"]}
-    assert names == {"nhan_viec", "xac_nhan_viec", "tu_choi_viec", "gia_han", "nop_ket_qua", "xem_viec", "kiem_chung"}
+    assert names == {"nhan_viec", "xac_nhan_viec", "tu_choi_viec", "gia_han", "nop_ket_qua", "xem_viec", "kiem_chung",
+                     "tra_cuu_id"}
     ev = _chay(mtm, "A1-gemini", tk, tac_nhan=TacNhanMCP(tk))
     assert ev["ket_luan"] == "HOAT_DONG", ev
     t = c.get(f"/gw3/tasks/{ev['task_id']}", headers={"Authorization": "Bearer op-t0k"}).json()

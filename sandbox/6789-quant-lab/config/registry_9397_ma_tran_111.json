@@ -1,0 +1,14 @@
+{
+  "nguon": "Google Sheet Registry 9397, trang 'HUB 69 • Ma trận nền tảng 111', cột A:B (Nền tảng, ID tham chiếu), dòng 2:20, đọc 24/12/2026 ~22:00Z",
+  "spreadsheet_id": "1fSWbb1ZbV3IAkC5hAT8w1b-r4CHgyew7a02GGknQ9pc",
+  "ghi_chu": ["Chỉ chép ID tham chiếu đã có trong Sheet; dòng ghi 'Chưa đối chiếu' không chép, không tự cấp ID",
+              "Có mặt ở đây không có nghĩa đã kích hoạt hay đã xác minh chủ nhà"],
+  "dong": [
+    {"dong": 2, "id": "691181", "nen_tang": "ChatGPT"},
+    {"dong": 3, "id": "368", "nen_tang": "Dot"},
+    {"dong": 5, "id": "466", "nen_tang": "Gemini"},
+    {"dong": 9, "id": "275", "nen_tang": "Copilot"},
+    {"dong": 11, "id": "686", "nen_tang": "Notion"},
+    {"dong": 16, "id": "6873", "nen_tang": "Muse"}
+  ]
+}

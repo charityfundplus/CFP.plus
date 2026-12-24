@@ -432,6 +432,7 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
         gw3_mcp = os.environ.get("CFPQ_GW3_MCP", "") == "1"
     if gw3_mcp and authz is not None:
         from .gw3 import mcp as _mcp
+        from .gw3.tra_cuu import tra_cuu as _tra_cuu
 
         def _same_p(p):
             """Công cụ ghi cần đúng phạm vi execute_approved như đường HTTP gốc (cổng chỉ kiểm read khi vào)."""
@@ -456,6 +457,8 @@ def create_app(token: str | None, gw3_path: str = ":memory:", sbt_db: str | None
             "kiem_chung": lambda p, x: gw3_review(x["task_id"], Gw3ReviewIn(reviewer_worker=p.agent,
                                                                              verdict=x["verdict"],
                                                                              note=x.get("note", "")), _same_p(p)),
+            # HUB 69 V9.0: tra cứu chỉ đọc (cổng đã kiểm phạm vi read khi vào), không cần execute_approved
+            "tra_cuu_id": lambda p, x: _tra_cuu(x["id"], sbt_store),
         })
 
     # ---------- Công thức nâng cấp 87788 (hợp nhất 18/12/2026) ----------

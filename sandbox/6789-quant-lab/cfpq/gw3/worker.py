@@ -18,7 +18,16 @@ def _selftest(params: dict, seed: int) -> dict:
                     domain="system")
 
 
-KINDS = {**{k: m.run for k, m in ALL_MODELS.items()}, "selftest": _selftest}
+def _viec_si_ai(params: dict, seed: int) -> dict:
+    """HUB 69 V9.0: việc do SI AI tự làm bên ngoài rồi nộp kết quả qua Gateway; tác nhân cục bộ không chạy được."""
+    raise ModelError("Việc của SI AI (bàn giao / QC phản biện): tác nhân nhận việc tự làm và nộp kết quả, "
+                     "không chạy cục bộ")
+
+
+# HUB 69 V9.0 (24/12/2026): hai loại việc của SI AI, giao theo năng lực đã đăng ký của từng tác nhân.
+KINDS_SI_AI = ("ban_giao", "qc_phan_bien")
+KINDS = {**{k: m.run for k, m in ALL_MODELS.items()}, "selftest": _selftest,
+         **{k: _viec_si_ai for k in KINDS_SI_AI}}
 
 
 def run_once(gw: Gateway3, worker_id: str, missions=None) -> dict | None:

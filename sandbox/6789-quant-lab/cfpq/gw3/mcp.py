@@ -53,6 +53,12 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"task_id": _STR, "verdict": {"enum": ["PASS", "FAIL"]},
                                                       "note": {"type": "string", "maxLength": 2000}},
                      "required": ["task_id", "verdict"], "additionalProperties": False}},
+    {"name": "tra_cuu_id", "title": "Tra cứu ID hiện hữu",
+     "description": "Tra ID trong Registry 9397 (Registry_SBT_Co_So, Ma trận nền tảng 111) và mã điều phối; cho biết "
+                    "đã tìm ở đâu và Team chủ nhà nếu đã dựng. Chỉ đọc, không cấp ID mới.",
+     "inputSchema": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^[0-9]{1,256}$"}},
+                     "required": ["id"], "additionalProperties": False},
+     "annotations": {"readOnlyHint": True}},
 ]
 _NAMES = {t["name"] for t in TOOLS}
 _SCHEMA = {t["name"]: t["inputSchema"] for t in TOOLS}
