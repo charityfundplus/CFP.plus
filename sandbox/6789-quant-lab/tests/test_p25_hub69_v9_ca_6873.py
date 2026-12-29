@@ -97,11 +97,17 @@ def _viec(h, tok, tid):
 
 
 def test_tra_cuu_bon_id_deu_co_nguon(hub):
-    for i, nguon in (("505", "Registry_SBT_Co_So"), ("466", "Ma trận nền tảng 111"),
-                     ("6873", "Registry_SBT_Co_So"), ("87783", "Registry_SBT_Co_So")):
+    for i, kl, nguon in (("505", "CO", "Registry_SBT_Co_So"), ("466", "THAM_CHIEU", "Ma trận nền tảng 111"),
+                         ("6873", "CO", "Registry_SBT_Co_So"), ("87783", "CO", "Registry_SBT_Co_So"),
+                         ("267", "CO", "Registry_SBT_Co_So"), ("691181", "THAM_CHIEU", "Ma trận nền tảng 111")):
         r = _rpc(hub["c"], hub["ai69"], "tra_cuu_id", {"id": i})
-        assert not r["loi"] and r["ket_luan"] == "CO", (i, r)
+        assert not r["loi"] and r["ket_luan"] == kl, (i, r)
+        assert r["co_the_cap_grant"] is False
         assert any(nguon in x["nguon"] for x in r["co_trong"]), (i, r)
+    # 87783 (29/12): ID tham chiếu nền tảng không được gộp như ID Team
+    r = _rpc(hub["c"], hub["ai69"], "tra_cuu_id", {"id": "691181"})
+    assert all(x["loai"] != "team" for x in r["co_trong"]) and r["team_chu_nha"] is None
+    assert _rpc(hub["c"], hub["ai69"], "tra_cuu_id", {"id": "753"})["ket_luan"] == "KHONG_TIM_THAY"
     for i, dong in (("691181", 2), ("368", 3), ("466", 5), ("275", 9), ("686", 11), ("6873", 16)):
         r = _rpc(hub["c"], hub["ai69"], "tra_cuu_id", {"id": i})       # số dòng Ma trận nền tảng 111 theo Sheet 9397
         assert dong in [x.get("dong") for x in r["co_trong"]], (i, r)
